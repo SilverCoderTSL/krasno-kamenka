@@ -498,7 +498,9 @@ KK.UIManager = class UIManager {
       gunshop: "OBLAST TOWN ARMORY & GUN SHOP",
       harbor: "OCEAN PORT — BOAT DOCK & HOVERCRAFT SUMMON",
       hangar: "AIRSTRIP HANGAR — AIRCRAFT SUMMON & AEROBATIC SMOKE",
-      players: "ONLINE LOBBY — FRIENDS & CASH TRANSFER [TAB]"
+      players: "ONLINE LOBBY — FRIENDS & CASH TRANSFER [TAB]",
+      house_plot: "KAMENKA PINES — PLOT BUILDER & HOME CUSTOMIZATION",
+      kitchen: "HOME KITCHEN & BBQ — COOK MEALS FOR [E] INVENTORY"
     };
     document.getElementById("modal-title").textContent = titles[name] || "MENU";
     if (name === "garage") {
@@ -520,6 +522,8 @@ KK.UIManager = class UIManager {
     if (name === "hangar") this.renderHangar();
     if (name === "inventory") this.renderInventory();
     if (name === "players") this.renderOnlinePlayers();
+    if (name === "house_plot" && this.renderHousePlotModal) this.renderHousePlotModal();
+    if (name === "kitchen" && this.renderKitchenModal) this.renderKitchenModal();
     if (name === "map") { if (this.mapCtrl) this.mapCtrl.open(); else this.renderMap(); }
     if (name === "field_repair") this.renderFieldRepair();
     if (name === "coop_pit") this.renderCoopPitCrew();

@@ -1512,6 +1512,7 @@ Object.assign(KK.World.prototype, {
         if (!blocked && Math.hypot(gx - 69650, gz - (-67200)) < 110) blocked = true; // Anomaly Crater
       }
       if (!blocked && KK.FAT_APE_FARM && Math.hypot(gx - KK.FAT_APE_FARM.x, gz - KK.FAT_APE_FARM.z) < KK.FAT_APE_FARM.radius + 10) blocked = true;
+      if (!blocked && KK.HOUSING_DISTRICT && Math.abs(gx - KK.HOUSING_DISTRICT.x) < 152 && Math.abs(gz - KK.HOUSING_DISTRICT.z) < 92) blocked = true;
       if (!blocked && KK.TROPIKA_PADDYFIELDS && gx > 58000 && gz > 52000) {
         for (let pi = 0; pi < KK.TROPIKA_PADDYFIELDS.length; pi++) {
           const pf = KK.TROPIKA_PADDYFIELDS[pi];
@@ -1798,6 +1799,7 @@ Object.assign(KK.World.prototype, {
       let blocked = false;
       for (const lm of KK.LANDMARKS) { if (Math.hypot(gx - lm.x, gz - lm.z) < 42) { blocked = true; break; } }
       if (!blocked && KK.FAT_APE_FARM && Math.hypot(gx - KK.FAT_APE_FARM.x, gz - KK.FAT_APE_FARM.z) < KK.FAT_APE_FARM.radius + 12) blocked = true;
+      if (!blocked && KK.HOUSING_DISTRICT && Math.abs(gx - KK.HOUSING_DISTRICT.x) < 154 && Math.abs(gz - KK.HOUSING_DISTRICT.z) < 94) blocked = true;
       if (!blocked && KK.TROPIKA_PADDYFIELDS && gx > 58000 && gz > 52000) {
         for (let pi = 0; pi < KK.TROPIKA_PADDYFIELDS.length; pi++) {
           const pf = KK.TROPIKA_PADDYFIELDS[pi];

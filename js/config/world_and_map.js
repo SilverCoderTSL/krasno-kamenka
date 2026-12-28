@@ -730,6 +730,78 @@ KK.BUTTONS_MESA = {
 };
 
 // ============================================================================
+// KAMENKA PINES RESIDENTIAL DISTRICT — 10-Plot Street Grid & 5 Walk-In Houses!
+// ============================================================================
+KK.HOUSING_DISTRICT = {
+  id: "kamenka_pines",
+  name: "Kamenka Pines Neighborhood",
+  x: -780,
+  z: -860,
+  radius: 175,
+  streetHalfLen: 120,
+  plotSpacingX: 48,
+  rowOffsetZ: 34,
+  desc: "Peaceful 10-plot Mainland residential neighborhood on Solnechnaya Street — claim a plot, build 5 walk-in house variants (1 to 4 bedrooms), cook meals for your [E] Inventory, toggle room lights, swim, and host parties!"
+};
+
+KK.HOUSE_VARIANTS = {
+  dacha: {
+    id: "dacha", name: "Cozy Country Dacha", price: 15000, bedrooms: 1, floors: 1, hasPool: false, hasHelipad: false, hasDj: false,
+    wallColor: "#b8895c", accentColor: "#4a3222", roofColor: "#5c2c24",
+    desc: "Warm rustic timber cabin with front porch, living/kitchenette, woodstove, 1 cozy bedroom & backyard campfire."
+  },
+  cottage: {
+    id: "cottage", name: "Kamenka Family Cottage", price: 85000, bedrooms: 2, floors: 1, hasPool: false, hasHelipad: false, hasDj: false,
+    wallColor: "#e6dcc8", accentColor: "#526856", roofColor: "#3d4c59",
+    desc: "Classic suburban clapboard home with 2 bedrooms, full kitchen, living lounge, covered carport & backyard BBQ grill."
+  },
+  townhouse: {
+    id: "townhouse", name: "Mid-Century Townhouse", price: 220000, bedrooms: 2, floors: 2, hasPool: false, hasHelipad: false, hasDj: false,
+    wallColor: "#f2e9dc", accentColor: "#c87d55", roofColor: "#334155",
+    desc: "Two-story MiSide-style home with walkable interior staircase, upstairs master + study bedroom, balcony, kitchen & dining room."
+  },
+  villa: {
+    id: "villa", name: "Zolotoy Modern Villa", price: 550000, bedrooms: 3, floors: 2, hasPool: true, hasHelipad: false, hasDj: false,
+    wallColor: "#edf2f7", accentColor: "#a47148", roofColor: "#1e293b",
+    desc: "Sleek 2-story concrete & cedar glass villa with 3 bedrooms, island kitchen, swimmable glowing backyard pool & loungers."
+  },
+  estate: {
+    id: "estate", name: "Oblast Mega-Estate", price: 1250000, bedrooms: 4, floors: 2, hasPool: true, hasHelipad: true, hasDj: true,
+    wallColor: "#f8fafc", accentColor: "#1e293b", roofColor: "#0f172a",
+    desc: "Grand 2-story luxury residence with 4 bedrooms, chef's kitchen, huge lit pool & diving board, DJ party deck & rooftop helipad!"
+  }
+};
+KK.HOUSE_VARIANT_ORDER = ["dacha", "cottage", "townhouse", "villa", "estate"];
+
+KK.FOOD_RECIPES = {
+  coffee: {
+    id: "coffee", name: "Hot Oblast Coffee", icon: "☕", cost: 0, maxStack: 6,
+    durSec: 480, healHp: 15, maxHp: 100, sprintMult: 1.24, payMult: 1.0, dmgResist: 0,
+    buffLabel: "CAFFEINATED (+24% Sprint, Clears Shellshock)",
+    desc: "Freshly brewed stove espresso. Drink anywhere from [E] Inventory for +24% sprint speed & instant shellshock recovery (8m)."
+  },
+  borscht: {
+    id: "borscht", name: "Babushka's Borscht", icon: "🍲", cost: 40, maxStack: 6,
+    durSec: 720, healHp: 65, maxHp: 125, sprintMult: 1.05, payMult: 1.05, dmgResist: 0.15,
+    buffLabel: "WARM BORSCHT (125 Max HP, +15% Armor)",
+    desc: "Rich crimson beet soup. Restores +65 HP (overheals up to 125 HP!) & grants +15% damage resistance for 12 minutes."
+  },
+  pelmeni: {
+    id: "pelmeni", name: "Golden Pelmeni", icon: "🥟", cost: 65, maxStack: 6,
+    durSec: 720, healHp: 50, maxHp: 115, sprintMult: 1.08, payMult: 1.20, dmgResist: 0.22,
+    buffLabel: "HEARTY PELMENI (+20% Pay, +22% Resist)",
+    desc: "Steaming Siberian dumplings with sour cream. Grants +20% delivery cash/XP & +22% impact resistance for 12 minutes."
+  },
+  shashlik: {
+    id: "shashlik", name: "Charcoal Shashlik", icon: "🍢", cost: 110, maxStack: 6,
+    durSec: 900, healHp: 125, maxHp: 125, sprintMult: 1.15, payMult: 1.18, dmgResist: 0.25,
+    buffLabel: "SHASHLIK FEAST (Full 125 HP, +15% Sprint, +18% Pay)",
+    desc: "Fire-grilled skewers. Full 125 HP overheal + +15% sprint + +18% delivery pay + +25% damage resistance for 15 minutes!"
+  }
+};
+KK.FOOD_RECIPE_ORDER = ["coffee", "borscht", "pelmeni", "shashlik"];
+
+// ============================================================================
 // TIRE COMPOUNDS & BRANDS (Tunable in Garage [G] -> 2D Blueprint -> Tires!)
 // ============================================================================
 

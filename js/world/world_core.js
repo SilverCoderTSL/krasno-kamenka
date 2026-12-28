@@ -620,6 +620,13 @@ KK.World = class World {
       if (rcB.seg && rcB.dist < jb.radius + 80) bH = Math.max(bH, rcB.waterY + 2.6);
       jb._baseH = bH;
     }
+    if (KK.HOUSING_DISTRICT) {
+      const hd = KK.HOUSING_DISTRICT;
+      let hH = sampleRingAvg(hd.x, hd.z, hd.radius * 0.72);
+      const rcH = this.getRiverChannel(hd.x, hd.z);
+      if (rcH.seg && rcH.dist < hd.radius + 90) hH = Math.max(hH, rcH.waterY + 3.2);
+      hd._baseH = Math.max((KK.SEA_LEVEL || -32) + 8.0, hH);
+    }
     if (KK.ZOLOTOY_CITY) {
       const zc = KK.ZOLOTOY_CITY;
       zc._baseH = Math.max((KK.SEA_LEVEL || -32) + 8.0, sampleRingAvg(zc.cx, zc.cz, 180));
@@ -1111,6 +1118,17 @@ KK.World = class World {
         const blend = dB < jb.radius - 6 ? 1.0 : Math.max(0, 1.0 - (dB - (jb.radius - 6)) / 61.0);
         const s = blend * blend * (3 - 2 * blend);
         h = h * (1 - s) + jb._baseH * s;
+      }
+    }
+    if (KK.HOUSING_DISTRICT && KK.HOUSING_DISTRICT._baseH !== undefined) {
+      const hd = KK.HOUSING_DISTRICT;
+      const dxH = Math.abs(gx - hd.x), dzH = Math.abs(gz - hd.z);
+      const exH = Math.max(0, dxH - 142), ezH = Math.max(0, dzH - 84);
+      const dH = Math.hypot(exH, ezH);
+      if (dH < 64) {
+        const blend = dH <= 0 ? 1.0 : Math.max(0, 1.0 - dH / 64.0);
+        const s = blend * blend * (3 - 2 * blend);
+        h = h * (1 - s) + hd._baseH * s;
       }
     }
     if (KK.BUTTONS_MESA && KK.BUTTONS_MESA._baseH !== undefined) {

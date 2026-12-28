@@ -294,6 +294,8 @@ Object.assign(KK.Game.prototype, {
     if (inAnyVeh || this.playerDead || this._wastedTimer > 0) return;
 
     let rem = Math.max(2, Number(dmg) || 12);
+    const foodResist = this.getHomeDmgResist ? this.getHomeDmgResist() : 0;
+    if (foodResist > 0) rem = Math.max(1, rem * (1.0 - foodResist));
     if ((this.playerArmor || 0) > 0) {
       const armDef = (this.playerArmorTier && KK.BODY_ARMORS) ? KK.BODY_ARMORS[this.playerArmorTier] : null;
       const mit = armDef ? (isBlast ? (armDef.blastMit || 0.1) : (armDef.ballisticMit || 0.15)) : 0.12;

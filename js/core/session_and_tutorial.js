@@ -587,7 +587,10 @@ Object.assign(KK.Game.prototype, {
       progression: this.progression ? this.progression.exportSave() : null,
       tutorialV17Done: !!this.tutorialComplete,
       seenTutorialTips: this.seenTutorialTips || {},
-      tipsEnabled: this.tipsEnabled !== false
+      tipsEnabled: this.tipsEnabled !== false,
+      foodInventory: this.foodInventory || {},
+      ownedHouseVariants: this.ownedHouseVariants || {},
+      savedHousePlot: this.savedHousePlot || null
     };
   },
 
@@ -599,6 +602,25 @@ Object.assign(KK.Game.prototype, {
       this.seenTutorialTips = Object.assign({}, d.seenTutorialTips);
     }
     if (typeof d.tipsEnabled === "boolean") this.tipsEnabled = d.tipsEnabled;
+    if (d.foodInventory && typeof d.foodInventory === "object") {
+      this.foodInventory = Object.assign({}, d.foodInventory);
+    }
+    if (d.ownedHouseVariants && typeof d.ownedHouseVariants === "object") {
+      this.ownedHouseVariants = Object.assign({}, d.ownedHouseVariants);
+    }
+    if (d.savedHousePlot && typeof d.savedHousePlot === "object" && d.savedHousePlot.plotId && d.savedHousePlot.variantId) {
+      this.savedHousePlot = Object.assign({}, d.savedHousePlot);
+      if (this.housingDistrict) {
+        this.housingDistrict.setPlotHouse(this.savedHousePlot.plotId, {
+          variantId: this.savedHousePlot.variantId,
+          ownerName: (this.network && this.network.callsign) || (this.account && this.account.username) || "YOU",
+          ownerIsLocal: true,
+          wallColor: this.savedHousePlot.wallColor,
+          accentColor: this.savedHousePlot.accentColor,
+          roofColor: this.savedHousePlot.roofColor
+        });
+      }
+    }
     try {
       if (localStorage.getItem("kk_tutorial_skipped_v1") === "1") this.tutorialComplete = true;
     } catch (_) {}

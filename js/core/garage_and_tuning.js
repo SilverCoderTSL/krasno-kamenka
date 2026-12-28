@@ -906,8 +906,9 @@ Object.assign(KK.Game.prototype, {
     const rankMult = (this.progression && this.progression.getContractPayoutMult) ? this.progression.getContractPayoutMult() : 1.0;
     const isRookieSigning = (this.stats.deliveries || 0) < 3;
     const rookieBonusMult = isRookieSigning ? 1.5 : 1.0;
+    const homePayMult = this.getHomeDeliveryPayMult ? this.getHomeDeliveryPayMult() : 1.0;
     const ratePerUnit = c.ratePerUnit || Math.round(c.reward / Math.max(1, c.units || 1));
-    const payout = Math.round(ratePerUnit * deliveredUnits * intScale * rankMult * rookieBonusMult);
+    const payout = Math.round(ratePerUnit * deliveredUnits * intScale * rankMult * rookieBonusMult * homePayMult);
     this.money += payout;
     this.stats.deliveries += 1;
     this.audio.playCash();
@@ -919,7 +920,8 @@ Object.assign(KK.Game.prototype, {
       this.network.send({ type: "convoy_complete", convoyId: this.activeConvoyId });
       this.network.send({ type: "chat_msg", sender: "DISPATCH", text: `${this.network.callsign} delivered Convoy "${c.title}" for $${payout.toLocaleString()}!`, system: true });
     }
-    this.ui.toast(`DELIVERY COMPLETE! Earned $${payout.toLocaleString()}${isRookieSigning ? " (🎓 +50% ROOKIE BONUS & 2× XP!)" : ""} (Cargo ${this.vehicle.cargoIntegrity.toFixed(0)}% intact)!`);
+    const homeBonusTag = homePayMult > 1.01 ? ` (🏡 +${Math.round((homePayMult - 1) * 100)}% HOME/MEAL BOOST!)` : "";
+    this.ui.toast(`DELIVERY COMPLETE! Earned $${payout.toLocaleString()}${isRookieSigning ? " (🎓 +50% ROOKIE BONUS & 2× XP!)" : ""}${homeBonusTag} (Cargo ${this.vehicle.cargoIntegrity.toFixed(0)}% intact)!`);
     this.activeContract = null; this.activeConvoyId = null; this.vehicle.cargoCount = 0;
     this.vehicleRig.setCargoVisual(0, "standard", true); if (this.trailer && this.trailerRig) { this.trailer.cargoCount = 0; this.trailerRig.setCargoVisual(0, "logs", true); } this.waypoint = null;
     if (!this.tutorialComplete && this.tutorialStep >= 1 && this.tutorialStep < 4) {

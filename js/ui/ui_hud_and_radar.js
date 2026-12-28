@@ -93,6 +93,9 @@ Object.assign(KK.UIManager.prototype, {
       if (KK.FAT_APE_FARM && Math.hypot(KK.FAT_APE_FARM.x - px, KK.FAT_APE_FARM.z - pz) < 4500) {
         plotMarker(KK.FAT_APE_FARM.x, KK.FAT_APE_FARM.z, "FARM", "#80ed99", false);
       }
+      if (KK.HOUSING_DISTRICT && Math.hypot(KK.HOUSING_DISTRICT.x - px, KK.HOUSING_DISTRICT.z - pz) < 5500) {
+        plotMarker(KK.HOUSING_DISTRICT.x, KK.HOUSING_DISTRICT.z, "HOMES", "#38bdf8", false);
+      }
       if (KK.CAPTAIN_SLOW_BAR && Math.hypot(KK.CAPTAIN_SLOW_BAR.x - px, KK.CAPTAIN_SLOW_BAR.z - pz) < 4500) {
         plotMarker(KK.CAPTAIN_SLOW_BAR.x, KK.CAPTAIN_SLOW_BAR.z, "PUB", "#ffb703", false);
       }
@@ -256,6 +259,9 @@ Object.assign(KK.UIManager.prototype, {
       }
       if (KK.FAT_APE_FARM && Math.hypot(KK.FAT_APE_FARM.x - px, KK.FAT_APE_FARM.z - pz) < radarRange) {
         rctx.fillStyle = "#80ed99"; rctx.beginPath(); rctx.arc(radX(KK.FAT_APE_FARM.x, KK.FAT_APE_FARM.z), radY(KK.FAT_APE_FARM.x, KK.FAT_APE_FARM.z), 5.2, 0, Math.PI * 2); rctx.fill();
+      }
+      if (KK.HOUSING_DISTRICT && Math.hypot(KK.HOUSING_DISTRICT.x - px, KK.HOUSING_DISTRICT.z - pz) < radarRange) {
+        rctx.fillStyle = "#38bdf8"; rctx.beginPath(); rctx.arc(radX(KK.HOUSING_DISTRICT.x, KK.HOUSING_DISTRICT.z), radY(KK.HOUSING_DISTRICT.x, KK.HOUSING_DISTRICT.z), 5.4, 0, Math.PI * 2); rctx.fill();
       }
       if (KK.CAPTAIN_SLOW_BAR && Math.hypot(KK.CAPTAIN_SLOW_BAR.x - px, KK.CAPTAIN_SLOW_BAR.z - pz) < radarRange) {
         rctx.fillStyle = "#ffb703"; rctx.beginPath(); rctx.arc(radX(KK.CAPTAIN_SLOW_BAR.x, KK.CAPTAIN_SLOW_BAR.z), radY(KK.CAPTAIN_SLOW_BAR.x, KK.CAPTAIN_SLOW_BAR.z), 4.8, 0, Math.PI * 2); rctx.fill();

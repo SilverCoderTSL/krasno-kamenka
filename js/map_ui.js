@@ -457,6 +457,9 @@ KK.MapController = class MapController {
       if (KK.BUTTONS_MESA) {
         list.push({ type: "zone", priority: 94, x: KK.BUTTONS_MESA.x, z: KK.BUTTONS_MESA.z, name: "Buttons' Mesa (Safe)", sub: "Sandwyrm-Safe Rock Plateau • BTR-80 KPVT Rearm & Oliver!", color: "#f4a261", icon: "🏜", r: KK.BUTTONS_MESA.radius });
       }
+      if (KK.HOUSING_DISTRICT) {
+        list.push({ type: "zone", priority: 97, x: KK.HOUSING_DISTRICT.x, z: KK.HOUSING_DISTRICT.z, name: "Kamenka Pines (10 House Plots)", sub: "Claim a Plot • 5 Walk-In Houses • Cook, Sleep, Pool & Parties!", color: "#38bdf8", icon: "🏡", r: KK.HOUSING_DISTRICT.radius });
+      }
       for (const tz of (KK.SMOOTH_TARMAC_ZONES || [])) {
         list.push({
           type: "tarmac", priority: 104,
@@ -901,6 +904,12 @@ KK.MapController = class MapController {
         const rPx = Math.max(6, (hm.radius / spanX) * W);
         ctx.fillStyle = "rgba(244, 162, 97, 0.26)"; ctx.beginPath(); ctx.arc(hx, hy, rPx, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = "#f4a261"; ctx.lineWidth = 2; ctx.stroke();
+      }
+      if (KK.HOUSING_DISTRICT) {
+        const hd = KK.HOUSING_DISTRICT, [hx, hy] = this._toPx(hd.x, hd.z, W, H);
+        const rPx = Math.max(6, (hd.radius / spanX) * W);
+        ctx.fillStyle = "rgba(56, 189, 248, 0.22)"; ctx.beginPath(); ctx.arc(hx, hy, rPx, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2; ctx.stroke();
       }
       for (const tz of (KK.SMOOTH_TARMAC_ZONES || [])) {
         if (tz.waypoints && tz.waypoints.length >= 3) {

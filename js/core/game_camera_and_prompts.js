@@ -181,6 +181,13 @@ Object.assign(KK.Game.prototype, {
         else if (dTruck < 6.5) prompt = "[F] Enter Your Rig  •  [T] Hook Winch";
         else if (nearFrCar) prompt = `[Shift+V] Ride Shotgun with ${nearFrCar.callsign}${nearFrCar.onFoot ? "  •  [F] Co-op Pit Crew" : ""}`;
       }
+      if (!prompt && this.playerFoot && this.playerFoot.seated) {
+        prompt = `🛋️ Sitting on ${this.playerFoot.seated.label || "Seat"} — Move [WASD] or press [Space] to stand up`;
+      }
+      if (!prompt && this.housingDistrict && this.playerFoot) {
+        const hItem = this.housingDistrict.findNearestInteractable(this.playerFoot.x, this.playerFoot.y, this.playerFoot.z);
+        if (hItem && hItem.getLabel) prompt = hItem.getLabel();
+      }
       const nearLmF = this.world.getNearbyLandmark(this.playerFoot.x, this.playerFoot.z);
       if (!prompt && nearLmF && !this.claimedLandmarks[nearLmF.landmark.id]) {
         prompt = `[E] CLAIM $${nearLmF.landmark.rewardCash.toLocaleString()} STASH AT ${nearLmF.landmark.name.toUpperCase()}!`;

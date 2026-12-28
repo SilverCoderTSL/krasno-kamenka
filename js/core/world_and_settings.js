@@ -524,5 +524,188 @@ Object.assign(KK.Game.prototype, {
   _hideSleepOverlay() {
     const ov = document.getElementById("motel-sleep-overlay");
     if (ov) ov.style.display = "none";
+  },
+
+  // ============================================================================
+  // KAMENKA PINES — HOUSES, COOKING, [E] INVENTORY MEALS & HOME BUFFS
+  // ============================================================================
+  getHomeDeliveryPayMult() {
+    const b = this.homeBuffs || {};
+    let mult = 1.0;
+    if ((b.wellRested || 0) > 0) mult *= 1.15;
+    if ((b.partyHype || 0) > 0) mult *= 1.20;
+    if (b.food && b.food.timer > 0 && b.food.payMult) mult *= b.food.payMult;
+    return mult;
+  },
+
+  getHomeSprintMult() {
+    const b = this.homeBuffs || {};
+    let mult = 1.0;
+    if ((b.poolRefreshed || 0) > 0) mult *= 1.14;
+    if (b.food && b.food.timer > 0 && b.food.sprintMult) mult *= b.food.sprintMult;
+    return mult;
+  },
+
+  getHomeDmgResist() {
+    const b = this.homeBuffs || {};
+    if (b.food && b.food.timer > 0 && b.food.dmgResist) return Math.min(0.45, b.food.dmgResist);
+    return 0;
+  },
+
+  cookMeal(recipeId) {
+    const rec = KK.FOOD_RECIPES && KK.FOOD_RECIPES[recipeId];
+    if (!rec) return;
+    this.foodInventory = this.foodInventory || {};
+    const cur = this.foodInventory[recipeId] || 0;
+    const maxStack = rec.maxStack || 6;
+    if (cur >= maxStack) {
+      this.ui.toast(`${rec.icon} Already carrying max ${maxStack}x ${rec.name} in [E] Inventory!`, true);
+      return;
+    }
+    const cost = rec.cost || 0;
+    if (cost > 0 && this.money < cost) {
+      this.ui.toast(`Need $${cost.toLocaleString()} for ingredients!`, true);
+      return;
+    }
+    if (cost > 0) this.money -= cost;
+    this.foodInventory[recipeId] = cur + 1;
+    if (this.audio && this.audio.playCash) this.audio.playCash();
+    this.ui.toast(`🍳 Cooked ${rec.icon} ${rec.name}! Stored in [E] Inventory (${cur + 1}/${maxStack}) — eat anywhere outside!`);
+    this._saveProgress(true);
+    if (this.ui && this.ui.activeModal === "kitchen" && this.ui.renderKitchenModal) this.ui.renderKitchenModal();
+    if (this.ui && this.ui.activeModal === "inventory" && this.ui.renderInventory) this.ui.renderInventory();
+  },
+
+  eatFoodItem(recipeId) {
+    const rec = KK.FOOD_RECIPES && KK.FOOD_RECIPES[recipeId];
+    if (!rec) return;
+    this.foodInventory = this.foodInventory || {};
+    const cur = this.foodInventory[recipeId] || 0;
+    if (cur <= 0) {
+      this.ui.toast(`You don't have any ${rec.name} — cook some at a house stove or BBQ!`, true);
+      return;
+    }
+    this.foodInventory[recipeId] = cur - 1;
+    const capHp = Math.max(100, rec.maxHp || 100);
+    if (rec.healHp) {
+      this.playerHp = Math.min(capHp, Math.max(this.playerHp || 100, 0) + rec.healHp);
+    }
+    this._shellShockTimer = 0;
+    this.shellshockTimer = 0;
+    this.homeBuffs = this.homeBuffs || {};
+    this.homeBuffs.food = {
+      id: recipeId,
+      name: rec.name,
+      icon: rec.icon,
+      label: rec.buffLabel,
+      timer: rec.durSec || 300,
+      sprintMult: rec.sprintMult || 1.0,
+      payMult: rec.payMult || 1.0,
+      dmgResist: rec.dmgResist || 0
+    };
+    if (this.audio && this.audio.playCash) this.audio.playCash();
+    this.ui.toast(`${rec.icon} Ate ${rec.name}! ${rec.buffLabel} (${Math.round((rec.durSec || 300) / 60)}m)`);
+    this._saveProgress(true);
+    if (this.ui && this.ui.activeModal === "inventory" && this.ui.renderInventory) this.ui.renderInventory();
+  },
+
+  claimOrUpgradeHousePlot(plotId, variantId) {
+    if (!this.housingDistrict || !KK.HOUSE_VARIANTS || !KK.HOUSE_VARIANTS[variantId]) return;
+    const plot = this.housingDistrict.plots.find((p) => p.id === plotId);
+    if (!plot) return;
+    if (plot.variantId && !plot.ownerIsLocal) {
+      this.ui.toast(`Plot #${plotId} belongs to ${plot.ownerName}!`, true);
+      return;
+    }
+    const vDef = KK.HOUSE_VARIANTS[variantId];
+    this.ownedHouseVariants = this.ownedHouseVariants || {};
+    const alreadyOwned = !!this.ownedHouseVariants[variantId];
+    if (!alreadyOwned) {
+      if (this.money < vDef.price) {
+        this.ui.toast(`Need $${vDef.price.toLocaleString()} to unlock ${vDef.name}!`, true);
+        return;
+      }
+      this.money -= vDef.price;
+      this.ownedHouseVariants[variantId] = true;
+    }
+    // Clear any other plot owned locally so the player moves cleanly (1 active local home plot in Kamenka Pines)
+    for (let i = 0; i < this.housingDistrict.plots.length; i++) {
+      const op = this.housingDistrict.plots[i];
+      if (op.id !== plotId && op.ownerIsLocal && op.variantId) {
+        this.housingDistrict.clearPlot(op.id);
+      }
+    }
+    const wallColor = (this._houseColorDraft && this._houseColorDraft.wall) || plot.wallColor || vDef.defaultWall;
+    const accentColor = (this._houseColorDraft && this._houseColorDraft.accent) || plot.accentColor || vDef.defaultAccent;
+    const roofColor = (this._houseColorDraft && this._houseColorDraft.roof) || plot.roofColor || vDef.defaultRoof;
+    const myName = (this.network && this.network.callsign) || (this.account && this.account.username) || "YOU";
+    this.housingDistrict.setPlotHouse(plotId, {
+      variantId,
+      ownerName: myName,
+      ownerIsLocal: true,
+      wallColor,
+      accentColor,
+      roofColor,
+      locked: !!plot.locked,
+      partyOn: !!plot.partyOn
+    });
+    this.savedHousePlot = { plotId, variantId, wallColor, accentColor, roofColor };
+    if (this.audio && this.audio.playCash) this.audio.playCash();
+    this.ui.toast(`🏡 Built ${vDef.name} on Plot #${plotId}! Walk inside & press [F] on doors, lights, beds & stove!`);
+    this._saveProgress(true);
+    if (this.ui && this.ui.activeModal === "house_plot" && this.ui.renderHousePlotModal) this.ui.renderHousePlotModal();
+  },
+
+  setHousePlotColors(plotId, kind, hexColor) {
+    this._houseColorDraft = this._houseColorDraft || {};
+    this._houseColorDraft[kind] = hexColor;
+    if (!this.housingDistrict) return;
+    const plot = this.housingDistrict.plots.find((p) => p.id === plotId);
+    if (!plot || !plot.variantId || !plot.ownerIsLocal) {
+      if (this.ui && this.ui.activeModal === "house_plot" && this.ui.renderHousePlotModal) this.ui.renderHousePlotModal();
+      return;
+    }
+    const wallColor = kind === "wall" ? hexColor : plot.wallColor;
+    const accentColor = kind === "accent" ? hexColor : plot.accentColor;
+    const roofColor = kind === "roof" ? hexColor : plot.roofColor;
+    this.housingDistrict.setPlotHouse(plotId, {
+      variantId: plot.variantId,
+      ownerName: plot.ownerName,
+      ownerIsLocal: true,
+      wallColor,
+      accentColor,
+      roofColor,
+      locked: plot.locked,
+      partyOn: plot.partyOn
+    });
+    this.savedHousePlot = { plotId, variantId: plot.variantId, wallColor, accentColor, roofColor };
+    this._saveProgress(true);
+    if (this.ui && this.ui.activeModal === "house_plot" && this.ui.renderHousePlotModal) this.ui.renderHousePlotModal();
+  },
+
+  toggleHousePlotLock(plotId) {
+    if (!this.housingDistrict) return;
+    const plot = this.housingDistrict.plots.find((p) => p.id === plotId);
+    if (!plot || !plot.variantId || !plot.ownerIsLocal) return;
+    plot.locked = !plot.locked;
+    this.ui.toast(plot.locked ? `🔒 Plot #${plotId} doors LOCKED` : `🔓 Plot #${plotId} doors UNLOCKED (Friends Welcome!)`);
+    if (this.ui && this.ui.activeModal === "house_plot" && this.ui.renderHousePlotModal) this.ui.renderHousePlotModal();
+  },
+
+  toggleHousePlotParty(plotId) {
+    if (!this.housingDistrict) return;
+    this.housingDistrict.toggleParty(plotId, this);
+    if (this.ui && this.ui.activeModal === "house_plot" && this.ui.renderHousePlotModal) this.ui.renderHousePlotModal();
+  },
+
+  clearHousePlot(plotId) {
+    if (!this.housingDistrict) return;
+    const plot = this.housingDistrict.plots.find((p) => p.id === plotId);
+    if (!plot || !plot.ownerIsLocal) return;
+    this.housingDistrict.clearPlot(plotId);
+    if (this.savedHousePlot && this.savedHousePlot.plotId === plotId) this.savedHousePlot = null;
+    this.ui.toast(`Cleared Plot #${plotId} (your unlocked house blueprints stay owned!).`);
+    this._saveProgress(true);
+    if (this.ui && this.ui.activeModal === "house_plot" && this.ui.renderHousePlotModal) this.ui.renderHousePlotModal();
   }
 });

@@ -1660,6 +1660,29 @@ Object.assign(KK.UIManager.prototype, {
         </div>`;
     }).join("");
 
+    const foodInv = g.foodInventory || {};
+    const hb = g.homeBuffs || {};
+    const activeBuffTags = [];
+    if (hb.food && hb.food.timer > 0) activeBuffTags.push(`${hb.food.icon || "🍲"} ${hb.food.name}: ${hb.food.label} (${Math.ceil(hb.food.timer / 60)}m)`);
+    if ((hb.wellRested || 0) > 0) activeBuffTags.push(`🛏️ Well-Rested +15% Pay (${Math.ceil(hb.wellRested / 60)}m)`);
+    if ((hb.partyHype || 0) > 0) activeBuffTags.push(`🎉 Party Hype +20% Pay (${Math.ceil(hb.partyHype / 60)}m)`);
+    if ((hb.poolRefreshed || 0) > 0) activeBuffTags.push(`🏊 Pool Refresh +14% Sprint (${Math.ceil(hb.poolRefreshed / 60)}m)`);
+
+    const foodRows = (KK.FOOD_RECIPE_ORDER || []).map((rid) => {
+      const rec = KK.FOOD_RECIPES && KK.FOOD_RECIPES[rid];
+      if (!rec) return "";
+      const qty = foodInv[rid] || 0;
+      return `
+        <div class="upg-row ${qty > 0 ? "installed" : ""}">
+          <div>
+            <b style="color:${qty > 0 ? "#2de08b" : "#94a3b8"};">${rec.icon} ${rec.name}</b>
+            <span class="badge" style="margin-left:6px;border-color:${qty > 0 ? "#2de08b" : "#475569"};color:${qty > 0 ? "#2de08b" : "#94a3b8"};">${qty} / ${rec.maxStack || 6}</span>
+            <div class="small muted">${rec.buffLabel} • Lasts ${Math.round((rec.durSec || 300) / 60)}m${rec.healHp ? ` • +${rec.healHp} HP` : ""}</div>
+          </div>
+          <button class="btn ${qty > 0 ? "primary" : ""} small" onclick="window.__GAME__.eatFoodItem('${rid}')" ${qty <= 0 ? "disabled" : ""}>🍽️ EAT</button>
+        </div>`;
+    }).join("");
+
     el.innerHTML = `
       <div class="info-box small" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
         <div>
@@ -1671,6 +1694,9 @@ Object.assign(KK.UIManager.prototype, {
           ? `<button class="btn accent small" onclick="window.__GAME__.ui.openModal('gunshop');">🔫 OPEN GUN SHOP</button>`
           : `<span class="small muted">Visit the crimson <b>GUN SHOP &amp; ARMORY</b> cabin in ANY town/village</span>`}
       </div>
+      <div class="small" style="color:#2de08b;font-weight:800;margin:6px 0 5px 0;letter-spacing:0.6px;">🍲 COOKED MEALS &amp; FIELD BOOSTS (COOK AT HOME STOVE/BBQ, EAT ANYWHERE!)</div>
+      ${activeBuffTags.length > 0 ? `<div class="info-box small" style="margin-bottom:6px;border-color:#2de08b;color:#a7f3d0;"><b>✨ ACTIVE BOOSTS:</b> ${activeBuffTags.join(" &nbsp;•&nbsp; ")}</div>` : ""}
+      <div class="upgrade-list" style="margin-bottom:12px;">${foodRows}</div>
       <div class="small" style="color:#ffd166;font-weight:800;margin:6px 0 5px 0;letter-spacing:0.6px;">FIREARMS (${Object.keys(owned).length} / ${(KK.WEAPON_ORDER || []).length || 7} OWNED)</div>
       <div class="upgrade-list" style="margin-bottom:12px;">${weaponRows}</div>
       <div class="small" style="color:#80faff;font-weight:800;margin:6px 0 5px 0;letter-spacing:0.6px;">FIELD SUPPLIES &amp; TOOLS</div>
@@ -2184,5 +2210,140 @@ Object.assign(KK.UIManager.prototype, {
       </div>`;
 
     if (tab === "controls") this._renderKeybindCards();
+  },
+
+  renderHousePlotModal() {
+    const el = document.getElementById("house-plot-content");
+    if (!el) return;
+    const g = this.game;
+    const hd = g.housingDistrict;
+    if (!hd) {
+      el.innerHTML = `<div class="info-box small muted">Kamenka Pines housing district is not initialized yet.</div>`;
+      return;
+    }
+    const plotId = g._activeHousePlotId || 1;
+    const plot = hd.plots.find((p) => p.id === plotId) || hd.plots[0];
+    const owned = g.ownedHouseVariants || {};
+    const curVar = plot.variantId ? (KK.HOUSE_VARIANTS && KK.HOUSE_VARIANTS[plot.variantId]) : null;
+    const isMine = !plot.variantId || !!plot.ownerIsLocal;
+    const draft = g._houseColorDraft || {};
+    const curWall = draft.wall || plot.wallColor || (curVar ? curVar.defaultWall : "#e2d5c1");
+    const curAccent = draft.accent || plot.accentColor || (curVar ? curVar.defaultAccent : "#5c4033");
+    const curRoof = draft.roof || plot.roofColor || (curVar ? curVar.defaultRoof : "#5d2e28");
+
+    const wallSwatches = ["#e2d5c1", "#efe5d5", "#f1f5f9", "#cbd5e1", "#e6c9a8", "#d4e2d4", "#d9c2b0", "#334155"];
+    const accentSwatches = ["#5c4033", "#3e5c47", "#334155", "#1e293b", "#7c2d12", "#0f766e", "#b45309", "#64748b"];
+    const roofSwatches = ["#5d2e28", "#2f3e46", "#1e293b", "#3f2e26", "#0f172a", "#4a5568", "#7f1d1d", "#14532d"];
+
+    const swatchRow = (kind, list, activeHex) => list.map((hex) => `
+      <button type="button" onclick="window.__GAME__.setHousePlotColors(${plot.id},'${kind}','${hex}')"
+        style="width:24px;height:24px;border-radius:6px;border:2px solid ${activeHex === hex ? "#00f5d4" : "rgba(255,255,255,0.22)"};background:${hex};cursor:pointer;"
+        title="${hex}"></button>`).join("");
+
+    const variantCards = (KK.HOUSE_VARIANT_ORDER || []).map((vid) => {
+      const v = KK.HOUSE_VARIANTS[vid];
+      if (!v) return "";
+      const isOwned = !!owned[vid];
+      const isActiveHere = plot.variantId === vid;
+      const canAfford = g.money >= v.price;
+      const features = [
+        `🛏️ ${v.bedrooms} Bed${v.bedrooms > 1 ? "s" : ""}`,
+        `${v.floors} Floor${v.floors > 1 ? "s" : ""}`,
+        v.hasPool ? "🏊 Pool" : null,
+        v.hasDj ? "🎉 DJ Booth" : null,
+        v.hasHelipad ? "🚁 Helipad" : null
+      ].filter(Boolean).join(" • ");
+      return `
+        <div class="upg-row ${isActiveHere ? "installed" : ""}">
+          <div>
+            <b style="color:${isActiveHere ? "#2de08b" : "#f8fafc"};">🏡 ${v.name}</b>
+            <span class="badge" style="margin-left:6px;border-color:${isOwned ? "#2de08b" : "#ffd166"};color:${isOwned ? "#2de08b" : "#ffd166"};">${isActiveHere ? "BUILT HERE" : (isOwned ? "OWNED" : "$" + v.price.toLocaleString())}</span>
+            <div class="small" style="color:#80faff;margin-top:2px;">${features}</div>
+            <div class="small muted">${v.desc}</div>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            ${isActiveHere
+              ? `<span class="tag-ok">ACTIVE</span>`
+              : (isMine
+                ? `<button class="btn ${isOwned || canAfford ? "primary" : ""} small" onclick="window.__GAME__.claimOrUpgradeHousePlot(${plot.id},'${vid}')" ${(!isOwned && !canAfford) ? "disabled" : ""}>${isOwned ? "BUILD FREE" : "BUY & BUILD"}</button>`
+                : `<span class="small muted">CLAIMED</span>`)}
+          </div>
+        </div>`;
+    }).join("");
+
+    el.innerHTML = `
+      <div class="info-box small" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div>
+          <b>🏡 KAMENKA PINES — PLOT #${plot.id}</b>
+          <div class="small muted">${curVar
+            ? `Currently built: <b style="color:#2de08b;">${curVar.name}</b> (${plot.ownerName}) • Walk inside &amp; press <b>[F]</b> on doors, light switches, couches, beds, TV &amp; kitchen stove!`
+            : `Empty residential plot on Solnechnaya Street. Pick any house variant below to claim &amp; build!`}</div>
+        </div>
+        <div style="font-weight:800;color:#2de08b;">CASH: $${Math.round(g.money || 0).toLocaleString()}</div>
+      </div>
+
+      ${curVar && isMine ? `
+        <div class="info-box small" style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn ${plot.partyOn ? "warn" : "accent"} small" onclick="window.__GAME__.toggleHousePlotParty(${plot.id})">${plot.partyOn ? "🎉 END PARTY" : "🎉 HOST HOUSE PARTY (+20% PAY)"}</button>
+            <button class="btn ${plot.locked ? "warn" : "primary"} small" onclick="window.__GAME__.toggleHousePlotLock(${plot.id})">${plot.locked ? "🔒 DOORS LOCKED" : "🔓 DOORS UNLOCKED"}</button>
+          </div>
+          <button class="btn ghost small" onclick="window.__GAME__.clearHousePlot(${plot.id})">🗑 CLEAR PLOT</button>
+        </div>` : ""}
+
+      <div class="small" style="color:#ffd166;font-weight:800;margin:6px 0 5px 0;letter-spacing:0.6px;">HOUSE VARIANTS (5 WALK-IN HOMES)</div>
+      <div class="upgrade-list" style="margin-bottom:12px;">${variantCards}</div>
+
+      ${isMine ? `
+        <div class="small" style="color:#80faff;font-weight:800;margin:6px 0 5px 0;letter-spacing:0.6px;">EXTERIOR PAINT &amp; ROOF PALETTE</div>
+        <div class="info-box small" style="display:grid;gap:8px;">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;"><span style="width:70px;font-weight:700;">WALLS:</span>${swatchRow("wall", wallSwatches, curWall)}</div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;"><span style="width:70px;font-weight:700;">TRIM:</span>${swatchRow("accent", accentSwatches, curAccent)}</div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;"><span style="width:70px;font-weight:700;">ROOF:</span>${swatchRow("roof", roofSwatches, curRoof)}</div>
+        </div>` : ""}`;
+  },
+
+  renderKitchenModal() {
+    const el = document.getElementById("kitchen-content");
+    if (!el) return;
+    const g = this.game;
+    const foodInv = g.foodInventory || {};
+    const label = g._activeKitchenLabel || "Home Kitchen";
+
+    const rows = (KK.FOOD_RECIPE_ORDER || []).map((rid) => {
+      const rec = KK.FOOD_RECIPES && KK.FOOD_RECIPES[rid];
+      if (!rec) return "";
+      const qty = foodInv[rid] || 0;
+      const maxStack = rec.maxStack || 6;
+      const full = qty >= maxStack;
+      const canAfford = (g.money || 0) >= (rec.cost || 0);
+      return `
+        <div class="upg-row ${qty > 0 ? "installed" : ""}">
+          <div>
+            <b style="color:#f8fafc;">${rec.icon} ${rec.name}</b>
+            <span class="badge" style="margin-left:6px;border-color:#ffd166;color:#ffd166;">${rec.cost > 0 ? "$" + rec.cost : "FREE"}</span>
+            <span class="badge" style="margin-left:4px;border-color:${qty > 0 ? "#2de08b" : "#64748b"};color:${qty > 0 ? "#2de08b" : "#94a3b8"};">IN BAG: ${qty}/${maxStack}</span>
+            <div class="small" style="color:#2de08b;margin-top:2px;">${rec.buffLabel} (${Math.round((rec.durSec || 300) / 60)} min)</div>
+            <div class="small muted">${rec.desc}</div>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button class="btn primary small" onclick="window.__GAME__.cookMeal('${rid}')" ${(full || !canAfford) ? "disabled" : ""}>${full ? "FULL" : "🍳 COOK"}</button>
+            ${qty > 0 ? `<button class="btn accent small" onclick="window.__GAME__.eatFoodItem('${rid}'); window.__GAME__.ui.renderKitchenModal();">🍽️ EAT NOW</button>` : ""}
+          </div>
+        </div>`;
+    }).join("");
+
+    el.innerHTML = `
+      <div class="info-box small" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div>
+          <b>🍳 ${label.toUpperCase()}</b>
+          <div class="small muted">Cook hot meals here and pack them into your <b>[E] Inventory</b> so you can eat them anywhere outside during deliveries or combat!</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span style="font-weight:800;color:#2de08b;">$${Math.round(g.money || 0).toLocaleString()}</span>
+          <button class="btn small" onclick="window.__GAME__.ui.openModal('inventory')">🎒 OPEN [E] BAG</button>
+        </div>
+      </div>
+      <div class="upgrade-list">${rows}</div>`;
   }
 });

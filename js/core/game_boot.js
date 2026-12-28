@@ -311,6 +311,20 @@ KK.Game = class Game {
     this.liveTrailer = KK.LiveTrailer ? new KK.LiveTrailer(this) : null;
     this.liveTrailerV2 = KK.LiveTrailerV2 ? new KK.LiveTrailerV2(this) : null;
     this.fatApeFarm = new KK.FatApeFarm(this.scene, this.world);
+    this.housingDistrict = KK.HousingDistrict ? new KK.HousingDistrict(this.scene, this.world) : null;
+    this.foodInventory = this.foodInventory || {};
+    this.ownedHouseVariants = this.ownedHouseVariants || {};
+    this.homeBuffs = this.homeBuffs || {};
+    if (this.housingDistrict && this.savedHousePlot && this.savedHousePlot.plotId && this.savedHousePlot.variantId) {
+      this.housingDistrict.setPlotHouse(this.savedHousePlot.plotId, {
+        variantId: this.savedHousePlot.variantId,
+        ownerName: (this.network && this.network.callsign) || (this.account && this.account.username) || "YOU",
+        ownerIsLocal: true,
+        wallColor: this.savedHousePlot.wallColor,
+        accentColor: this.savedHousePlot.accentColor,
+        roofColor: this.savedHousePlot.roofColor
+      });
+    }
     this.captainSlowBar = new KK.CaptainSlowBar(this.scene, this.world);
     this.buttonsMesa = new KK.ButtonsMesa(this.scene, this.world);
     this.milCamp = new KK.MilitaryCamp(this.scene, this.world);

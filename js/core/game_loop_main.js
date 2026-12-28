@@ -469,9 +469,23 @@ Object.assign(KK.Game.prototype, {
       const wantSprint = !!(this.keys.ShiftLeft || this.keys.ShiftRight) && isMoving;
       if (wantSprint && this.footCrouching) this.footCrouching = false;
       const isCrouching = !wantSprint && !!(this.footCrouching || this.keys.ControlLeft);
-      const spd = isCrouching ? 2.15 : (wantSprint ? 7.6 : 4.2);
+      const homeSpdMult = this.getHomeSprintMult ? this.getHomeSprintMult() : 1.0;
+      const spd = (isCrouching ? 2.15 : (wantSprint ? 7.6 : 4.2)) * homeSpdMult;
 
-      if (this.walkingOnBoat && this.boats) {
+      if (this.playerFoot && this.playerFoot.seated) {
+        if (isMoving || this.keys.Space) {
+          this.playerFoot.seated = null;
+        } else {
+          this.playerFoot.x = this.playerFoot.seated.x;
+          this.playerFoot.y = this.playerFoot.seated.y;
+          this.playerFoot.z = this.playerFoot.seated.z;
+          this.playerFoot.yaw = this.playerFoot.seated.yaw;
+        }
+      }
+
+      if (this.playerFoot && this.playerFoot.seated) {
+        // Seated on house couch/chair — skip ground gravity & movement until [WASD] or [Space]
+      } else if (this.walkingOnBoat && this.boats) {
         // Walk freely in boat-local coordinates on a moving ship deck!
         const wb = this.walkingOnBoat;
         const b = wb.isRemote ? this.boats.remoteBoats.get(wb.ownerPeerId) : wb.boat;
@@ -554,6 +568,7 @@ Object.assign(KK.Game.prototype, {
             }
           }
         }
+        if (this.housingDistrict) this.housingDistrict.resolveWallCollision(this.playerFoot);
           this.playerFoot.yaw = Math.atan2(dir.x, dir.z); this.playerFoot.walkPhase += dt * spd * 2.2;
         }
         // Prevent on-foot player from ever entering settlement centerpieces (even during knockback or corner slides)
@@ -592,7 +607,12 @@ Object.assign(KK.Game.prototype, {
           }
         }
         const refFootY = (this.playerFoot.y !== undefined ? this.playerFoot.y + 1.55 : Infinity);
-        const groundF = Math.max(seaL - 0.35, this.world.getTerrainInfo(this.playerFoot.x, this.playerFoot.z, true, refFootY).height);
+        let groundF = Math.max(seaL - 0.35, this.world.getTerrainInfo(this.playerFoot.x, this.playerFoot.z, true, refFootY).height);
+        if (this.housingDistrict) {
+          const curYPre = (this.playerFoot.y !== undefined ? this.playerFoot.y : groundF);
+          const hFloor = this.housingDistrict.getFloorHeightAt(this.playerFoot.x, this.playerFoot.z, curYPre);
+          if (hFloor !== null && hFloor > groundF) groundF = hFloor;
+        }
         // v20.0 REAL ON-FOOT CLIFF GRAVITY & FALL DAMAGE (No teleport-snapping down cliffs!)
         const curY = (this.playerFoot.y !== undefined ? this.playerFoot.y : groundF);
         if (this._footJumpVy > 0 || curY > groundF + 0.55) {
@@ -1743,6 +1763,18 @@ Object.assign(KK.Game.prototype, {
 
     if (runSlowPoi || (KK.FAT_APE_FARM && nearSq450(KK.FAT_APE_FARM.x, KK.FAT_APE_FARM.z))) {
       this.fatApeFarm.update(runSlowPoi && !(KK.FAT_APE_FARM && nearSq450(KK.FAT_APE_FARM.x, KK.FAT_APE_FARM.z)) ? poiDt : dt, this.vehicle, this.particles, this.audio, this.ui, this, focusGx, focusGz);
+    }
+    if (this.housingDistrict && (runSlowPoi || (KK.HOUSING_DISTRICT && nearSq450(KK.HOUSING_DISTRICT.x, KK.HOUSING_DISTRICT.z)))) {
+      this.housingDistrict.update(runSlowPoi && !(KK.HOUSING_DISTRICT && nearSq450(KK.HOUSING_DISTRICT.x, KK.HOUSING_DISTRICT.z)) ? poiDt : dt, focusGx, focusGz, this);
+    }
+    if (this.homeBuffs) {
+      if (this.homeBuffs.wellRested > 0) this.homeBuffs.wellRested = Math.max(0, this.homeBuffs.wellRested - dt);
+      if (this.homeBuffs.partyHype > 0) this.homeBuffs.partyHype = Math.max(0, this.homeBuffs.partyHype - dt);
+      if (this.homeBuffs.poolRefreshed > 0) this.homeBuffs.poolRefreshed = Math.max(0, this.homeBuffs.poolRefreshed - dt);
+      if (this.homeBuffs.food && this.homeBuffs.food.timer > 0) {
+        this.homeBuffs.food.timer = Math.max(0, this.homeBuffs.food.timer - dt);
+        if (this.homeBuffs.food.timer <= 0) this.homeBuffs.food = null;
+      }
     }
     if (runSlowPoi || (KK.CAPTAIN_SLOW_BAR && nearSq450(KK.CAPTAIN_SLOW_BAR.x, KK.CAPTAIN_SLOW_BAR.z))) {
       this.captainSlowBar.update(runSlowPoi && !(KK.CAPTAIN_SLOW_BAR && nearSq450(KK.CAPTAIN_SLOW_BAR.x, KK.CAPTAIN_SLOW_BAR.z)) ? poiDt : dt, this.vehicle, this, focusGx, focusGz);

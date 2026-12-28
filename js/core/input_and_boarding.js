@@ -1743,6 +1743,14 @@ Object.assign(KK.Game.prototype, {
     const nearLmFoot = this.world.getNearbyLandmark(fx, fz);
     if (nearLmFoot && !this.claimedLandmarks[nearLmFoot.landmark.id]) { this.claimLandmarkCash(nearLmFoot.landmark); return true; }
 
+    if (this.housingDistrict && this.playerFoot) {
+      const hItem = this.housingDistrict.findNearestInteractable(fx, this.playerFoot.y, fz);
+      if (hItem) {
+        this.housingDistrict.interact(hItem, this);
+        return true;
+      }
+    }
+
     const nearTown = this.world.getNearbyTownInteraction(fx, fz);
     if (nearTown && nearTown.type === "armory") { this.ui.openModal("gunshop"); return true; }
     if (nearTown && nearTown.type === "motel") { this.rentMotelRoom(nearTown.town); return true; }
