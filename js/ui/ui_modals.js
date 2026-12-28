@@ -431,13 +431,14 @@ Object.assign(KK.UIManager.prototype, {
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setSize(w, h);
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    renderer.domElement.style.cursor = "grab";
     host.innerHTML = "";
     host.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
     const cam = new THREE.PerspectiveCamera(34, w / h, 0.1, 20);
-    cam.position.set(0, 1.05, 3.05);
-    cam.lookAt(0, 0.92, 0);
+    if (typeof this._wbZoom !== "number") this._wbZoom = 3.05;
+    if (typeof this._wbYaw !== "number") this._wbYaw = 0.25;
 
     scene.add(new THREE.AmbientLight(0xffffff, 0.78));
     const key = new THREE.DirectionalLight(0xfff5e6, 0.95);
@@ -464,15 +465,56 @@ Object.assign(KK.UIManager.prototype, {
     this._wbRenderer = renderer;
     this._wbAvatar = av;
 
-    let ang = 0.25;
+    // Interactive Click-and-Drag 360° Spin + Scroll-Wheel Zoom!
+    let dragging = false, lastX = 0, manualHoldUntil = 0;
+    const dom = renderer.domElement;
+    dom.addEventListener("pointerdown", (e) => {
+      dragging = true;
+      lastX = e.clientX;
+      manualHoldUntil = performance.now() + 3000;
+      dom.style.cursor = "grabbing";
+      if (dom.setPointerCapture) { try { dom.setPointerCapture(e.pointerId); } catch (_) {} }
+    });
+    dom.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - lastX;
+      lastX = e.clientX;
+      this._wbYaw += dx * 0.015;
+      manualHoldUntil = performance.now() + 3000;
+    });
+    const endDrag = () => { dragging = false; dom.style.cursor = "grab"; };
+    dom.addEventListener("pointerup", endDrag);
+    dom.addEventListener("pointercancel", endDrag);
+    dom.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      this._wbZoom = Math.max(1.55, Math.min(3.55, this._wbZoom + Math.sign(e.deltaY) * 0.22));
+    }, { passive: false });
+
+    let walkP = 0;
     const tick = () => {
       if (!document.getElementById("wb-3d-preview") || this.activeModal !== "account") {
         this._stopWardrobePreview();
         return;
       }
-      ang += 0.014;
-      av.rotation.y = ang;
-      if (av.userData && av.userData.animate) av.userData.animate(0, false, false, false, false, null, null);
+      const nowMs = performance.now();
+      if (!dragging && nowMs > manualHoldUntil) this._wbYaw += 0.008;
+      av.rotation.y = this._wbYaw;
+      // Smoothly lift camera focus toward head/face when zoomed in!
+      const zFrac = Math.max(0, Math.min(1, (3.05 - this._wbZoom) / 1.5));
+      cam.position.set(0, 1.05 + zFrac * 0.44, this._wbZoom);
+      cam.lookAt(0, 0.92 + zFrac * 0.44, 0);
+
+      const pose = this._wbPose || "idle";
+      if (av.userData && av.userData.animate) {
+        if (pose === "sprint") {
+          walkP += 0.22;
+          av.userData.animate(walkP, true, false, false, true, null, { dt: 0.016 });
+        } else if (pose === "wave") {
+          av.userData.animate(0, false, false, false, false, null, { dt: 0.016, emote: "wave", emoteTimer: 1 });
+        } else {
+          av.userData.animate(0, false, false, false, false, null, { dt: 0.016 });
+        }
+      }
       renderer.render(scene, cam);
       this._wbRaf = requestAnimationFrame(tick);
     };
@@ -495,7 +537,7 @@ Object.assign(KK.UIManager.prototype, {
     const faces = (KK.CHARACTER_FACES || []).filter((f) => f.gender === gender || f.gender === "any");
     this._wardrobeSet({
       gender,
-      bodyType: pick(cat.bodyTypes || [{ id: "r15" }]).id,
+      bodyType: pick(cat.bodyTypes || [{ id: "standard" }]).id,
       faceId: pick(faces.length ? faces : [{ id: "m_smirk" }]).id,
       hairStyle: pick(cat.hairStyles || [{ id: "spiky" }]).id,
       outerwear: pick(cat.outerwear || [{ id: "hoodie" }]).id,
@@ -638,20 +680,29 @@ Object.assign(KK.UIManager.prototype, {
       let savedSlots = [];
       try { savedSlots = JSON.parse(localStorage.getItem("kk_saved_outfits_v1") || "[]"); } catch (_) {}
 
+      const pose = this._wbPose || "idle";
       el.innerHTML = `
         ${tabBar}
         <div style="display:grid;grid-template-columns:235px 1fr;gap:14px;align-items:start;">
           <div class="info-box" style="text-align:center;padding:10px;">
-            <div style="font-weight:800;font-size:12px;color:#38bdf8;letter-spacing:0.8px;margin-bottom:4px;">LIVE 3D AVATAR STUDIO</div>
+            <div style="font-weight:800;font-size:12px;color:#38bdf8;letter-spacing:0.8px;margin-bottom:2px;">LIVE 3D AVATAR STUDIO</div>
+            <div style="font-size:9px;color:#94a3b8;margin-bottom:4px;">Drag to spin • Scroll to zoom</div>
             <div id="wb-3d-preview" style="width:220px;height:275px;margin:0 auto;border-radius:10px;background:radial-gradient(circle at 50% 35%, rgba(56,189,248,0.22), rgba(15,23,42,0.92));overflow:hidden;"></div>
-            <button class="btn primary small" style="width:100%;margin-top:8px;" onclick="window.__GAME__.ui._wardrobeRandomize();">🎲 RANDOMIZE DRIP</button>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:6px;">
+              ${[{ id: "idle", lbl: "🧍 Idle" }, { id: "sprint", lbl: "🏃 Run" }, { id: "wave", lbl: "👋 Wave" }].map((ps) =>
+                `<button class="btn small ${pose === ps.id ? "primary" : ""}" style="font-size:10px;padding:4px 2px;" onclick="window.__GAME__.ui._wbPose='${ps.id}'; window.__GAME__.ui.renderAccountModal();">${ps.lbl}</button>`
+              ).join("")}
+            </div>
+            <button class="btn primary small" style="width:100%;margin-top:6px;" onclick="window.__GAME__.ui._wardrobeRandomize();">🎲 RANDOMIZE DRIP</button>
             <div style="margin-top:8px;text-align:left;">
-              <div class="small muted" style="font-size:10px;margin-bottom:4px;">SAVED OUTFIT SLOTS:</div>
-              ${[0, 1, 2].map((si) => `
-                <div style="display:flex;gap:4px;margin-bottom:4px;">
-                  <button class="btn small" style="flex:1;font-size:11px;padding:4px;" onclick="window.__GAME__.ui._wardrobeOutfitSlot(${si},'wear');">👔 Outfit ${si + 1}${savedSlots[si] ? " ✓" : ""}</button>
-                  <button class="btn small" style="font-size:11px;padding:4px 7px;" onclick="window.__GAME__.ui._wardrobeOutfitSlot(${si},'save');">💾</button>
-                </div>`).join("")}
+              <div class="small muted" style="font-size:10px;margin-bottom:4px;">SAVED OUTFIT SLOTS (4):</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
+                ${[0, 1, 2, 3].map((si) => `
+                  <div style="display:flex;gap:2px;">
+                    <button class="btn small" style="flex:1;font-size:10px;padding:4px 3px;" onclick="window.__GAME__.ui._wardrobeOutfitSlot(${si},'wear');">👔 #${si + 1}${savedSlots[si] ? " ✓" : ""}</button>
+                    <button class="btn small" style="font-size:10px;padding:4px 5px;" title="Save current outfit to Slot #${si + 1}" onclick="window.__GAME__.ui._wardrobeOutfitSlot(${si},'save');">💾</button>
+                  </div>`).join("")}
+              </div>
             </div>
           </div>
 

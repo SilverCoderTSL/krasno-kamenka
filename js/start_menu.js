@@ -1555,7 +1555,7 @@ KK.StartMenu = class StartMenu {
     const bots = (KK.PANTS_PATTERNS && KK.PANTS_PATTERNS[gender]) || [];
     this.game.applyCharacterProfile({
       gender,
-      bodyType: pick(cat.bodyTypes || [{ id: "r15" }]).id,
+      bodyType: pick(cat.bodyTypes || [{ id: "standard" }]).id,
       faceId,
       hairStyle: pick(cat.hairStyles || [{ id: "spiky" }]).id,
       outerwear: pick(cat.outerwear || [{ id: "hoodie" }]).id,
@@ -1578,6 +1578,26 @@ KK.StartMenu = class StartMenu {
     });
     this._refreshStageAvatar();
     this.renderTab();
+  }
+
+  charOutfitSlot(slotIdx, mode) {
+    let slots = [];
+    try { slots = JSON.parse(localStorage.getItem("kk_saved_outfits_v1") || "[]"); } catch (_) {}
+    if (!Array.isArray(slots)) slots = [];
+    const g = this.game;
+    if (mode === "save") {
+      slots[slotIdx] = Object.assign({}, KK.DEFAULT_CHARACTER || {}, g.characterProfile || {});
+      try { localStorage.setItem("kk_saved_outfits_v1", JSON.stringify(slots)); } catch (_) {}
+      if (g.ui && g.ui.toast) g.ui.toast(`💾 Saved current outfit to Slot #${slotIdx + 1}!`);
+      this.renderTab();
+    } else if (slots[slotIdx]) {
+      if (g.applyCharacterProfile) g.applyCharacterProfile(slots[slotIdx]);
+      this._refreshStageAvatar();
+      this.renderTab();
+      if (g.ui && g.ui.toast) g.ui.toast(`👔 Equipped Saved Outfit #${slotIdx + 1}!`);
+    } else if (g.ui && g.ui.toast) {
+      g.ui.toast(`Slot #${slotIdx + 1} is empty — click 💾 to save first!`, true);
+    }
   }
 
   continueAsFreelancer() {
@@ -2600,16 +2620,35 @@ KK.StartMenu = class StartMenu {
           </div>`;
       }
 
+      let savedSlots = [];
+      try { savedSlots = JSON.parse(localStorage.getItem("kk_saved_outfits_v1") || "[]"); } catch (_) {}
+      const pose = this._charPreviewPose || "idle";
+
       body.innerHTML = `
         <div class="sm-section-card">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
             <span class="sm-lbl" style="margin:0;color:#38bdf8;">OBLAST AVATAR STUDIO</span>
             <button class="btn primary small" onclick="window.__GAME__.startMenu.randomizeCharacter()">🎲 RANDOMIZE</button>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:6px;">
+            ${[{ id: "idle", lbl: "🧍 Idle" }, { id: "sprint", lbl: "🏃 Run" }, { id: "wave", lbl: "👋 Wave" }].map((ps) =>
+              `<button class="btn small ${pose === ps.id ? "primary" : ""}" style="padding:4px 3px;font-size:10px;" onclick="window.__GAME__.startMenu._charPreviewPose='${ps.id}'; window.__GAME__.startMenu.renderTab();">${ps.lbl}</button>`
+            ).join("")}
           </div>
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:10px;">
             ${subTabs.map((t) => `<button class="btn small ${subTab === t.id ? "primary" : ""}" style="padding:5px 4px;font-size:11px;" onclick="window.__GAME__.startMenu._charSubTab='${t.id}'; window.__GAME__.startMenu.renderTab();">${t.label}</button>`).join("")}
           </div>
-          <div style="min-height:220px;">${tabBody}</div>
+          <div style="min-height:205px;">${tabBody}</div>
+          <div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.08);">
+            <div class="sm-lbl" style="margin-bottom:4px;">SAVED OUTFIT SLOTS (4)</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
+              ${[0, 1, 2, 3].map((si) => `
+                <div style="display:flex;gap:3px;">
+                  <button class="btn small" style="flex:1;font-size:10px;padding:4px 3px;" onclick="window.__GAME__.startMenu.charOutfitSlot(${si},'wear');">👔 Outfit #${si + 1}${savedSlots[si] ? " ✓" : ""}</button>
+                  <button class="btn small" style="font-size:10px;padding:4px 6px;" title="Save current outfit to Slot #${si + 1}" onclick="window.__GAME__.startMenu.charOutfitSlot(${si},'save');">💾</button>
+                </div>`).join("")}
+            </div>
+          </div>
         </div>
         <div class="sm-deploy-actions">
           <button class="btn primary sm-deploy-btn" style="flex:1;" onclick="window.__GAME__.startMenu.goToTab('deploy')">DONE • BACK TO GARAGE</button>
@@ -3005,10 +3044,17 @@ KK.StartMenu = class StartMenu {
       }
       if (this._stageAvatar && this._stageAvatar.userData && this._stageAvatar.userData.animate) {
         try {
-          const extra = this._driverEmote
-            ? { emote: this._driverEmote, emoteTimer: this._driverEmoteTimer }
-            : null;
-          this._stageAvatar.userData.animate(0, false, false, false, false, null, extra);
+          const pose = (this.activeTab === "character") ? (this._charPreviewPose || "idle") : "idle";
+          if (this._driverEmote) {
+            this._stageAvatar.userData.animate(0, false, false, false, false, null, { dt, emote: this._driverEmote, emoteTimer: this._driverEmoteTimer });
+          } else if (pose === "sprint") {
+            this._charWalkP = (this._charWalkP || 0) + dt * 11.5;
+            this._stageAvatar.userData.animate(this._charWalkP, true, false, false, true, null, { dt });
+          } else if (pose === "wave") {
+            this._stageAvatar.userData.animate(0, false, false, false, false, null, { dt, emote: "wave", emoteTimer: 1 });
+          } else {
+            this._stageAvatar.userData.animate(0, false, false, false, false, null, { dt });
+          }
         } catch (_) {
           this._driverEmote = null;
           this._driverEmoteTimer = 0;

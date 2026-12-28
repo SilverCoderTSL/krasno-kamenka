@@ -55,7 +55,51 @@ KK.AvatarBuilder = {
         flHead:    new G.CylinderGeometry(0.036, 0.025, 0.065, 10),
         flLens:    new G.CircleGeometry(0.031, 10),
         whip:      new G.CylinderGeometry(0.006, 0.008, 0.42, 6),
-        unitBox:   new G.BoxGeometry(1, 1, 1)
+        unitBox:   new G.BoxGeometry(1, 1, 1),
+        // Cached accessory geometries (shared across all avatars for zero-hitch Wardrobe Studio!)
+        tieTorus:     new G.TorusGeometry(0.052, 0.020, 8, 12),
+        pigTieTorus:  new G.TorusGeometry(0.042, 0.016, 6, 10),
+        polCrown:     new G.CylinderGeometry(0.20, 0.165, 0.11, 10),
+        polBand:      new G.CylinderGeometry(0.172, 0.172, 0.032, 10),
+        hatCapDome:   new G.SphereGeometry(0.174, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.52),
+        hatBeanieDome:new G.SphereGeometry(0.176, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58),
+        hatPom:       new G.SphereGeometry(0.052, 8, 6),
+        hatBucketTop: new G.CylinderGeometry(0.155, 0.172, 0.12, 12),
+        hatBucketRim: new G.CylinderGeometry(0.175, 0.255, 0.06, 12, 1, true),
+        hatCrownBand: new G.CylinderGeometry(0.165, 0.155, 0.09, 10),
+        hatCrownPt:   new G.ConeGeometry(0.036, 0.09, 4),
+        hatCowboyBrim:new G.CylinderGeometry(0.28, 0.30, 0.028, 12),
+        hatCowboyCr:  new G.CylinderGeometry(0.13, 0.16, 0.15, 10),
+        hatCowboyBand:new G.CylinderGeometry(0.162, 0.162, 0.026, 10),
+        hatHeadArch:  new G.TorusGeometry(0.185, 0.022, 6, 14, Math.PI),
+        hatHeadCup:   new G.CylinderGeometry(0.068, 0.068, 0.055, 10),
+        hatHeadRing:  new G.CylinderGeometry(0.046, 0.046, 0.062, 10),
+        hatCatBand:   new G.TorusGeometry(0.17, 0.016, 6, 14, Math.PI),
+        hatCatEar:    new G.ConeGeometry(0.065, 0.14, 4),
+        hatCatInn:    new G.ConeGeometry(0.036, 0.09, 4),
+        hatHalo:      new G.TorusGeometry(0.17, 0.022, 8, 18),
+        eyeVisor:     new G.CylinderGeometry(0.172, 0.172, 0.072, 12, 1, true, -0.95, 1.9),
+        eyeRoundRim:  new G.TorusGeometry(0.044, 0.008, 6, 12),
+        eyeRoundLens: new G.CircleGeometry(0.041, 12),
+        eyeMask:      new G.CylinderGeometry(0.166, 0.166, 0.105, 12, 1, true, -1.05, 2.1),
+        jetTank:      new G.CylinderGeometry(0.068, 0.072, 0.44, 10),
+        jetNoz:       new G.ConeGeometry(0.065, 0.12, 8),
+        jetFlameOut:  new G.ConeGeometry(0.052, 0.22, 8),
+        jetFlameIn:   new G.ConeGeometry(0.028, 0.15, 6),
+        finBase:      new G.ConeGeometry(0.14, 0.34, 4),
+        finTip:       new G.ConeGeometry(0.085, 0.26, 4),
+        chainTorus:   new G.TorusGeometry(0.165, 0.017, 6, 16),
+        scarfTorus:   new G.TorusGeometry(0.155, 0.048, 8, 14),
+        bowtieWing:   new G.ConeGeometry(0.046, 0.085, 4),
+        shibaEar:     new G.ConeGeometry(0.024, 0.055, 4),
+        shibaEye:     new G.SphereGeometry(0.012, 6, 6),
+        guitarBoutL:  new G.CylinderGeometry(0.165, 0.165, 0.055, 14),
+        guitarBoutU:  new G.CylinderGeometry(0.125, 0.125, 0.055, 12),
+        bottleCyl:    new G.CylinderGeometry(0.036, 0.036, 0.14, 8),
+        cuffM:        new G.CylinderGeometry(0.084, 0.078, 0.065, 8),
+        cuffF:        new G.CylinderGeometry(0.068, 0.062, 0.065, 8),
+        pufArmM:      new G.CylinderGeometry(0.095, 0.095, 0.105, 8),
+        pufArmF:      new G.CylinderGeometry(0.078, 0.078, 0.105, 8)
       },
       mat: {
         boot:     new G.MeshStandardMaterial({ color: 0x1b1815, roughness: 0.92 }),
@@ -73,6 +117,12 @@ KK.AvatarBuilder = {
         polEpDef: new G.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.38, metalness: 0.65 }),
         polVisor: new G.MeshStandardMaterial({ color: 0x090c12, roughness: 0.14, metalness: 0.72 }),
         polGold:  new G.MeshStandardMaterial({ color: 0xf4c430, roughness: 0.25, metalness: 0.85 }),
+        lensTint: new G.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.08, metalness: 0.65, transparent: true, opacity: 0.58, side: G.DoubleSide }),
+        varsitySleeve: new G.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.74 }),
+        flameOut: new G.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.84 }),
+        flameIn:  new G.MeshBasicMaterial({ color: 0xfef08a }),
+        redCollar:new G.MeshStandardMaterial({ color: 0xef4444, roughness: 0.65 }),
+        haloGold: new G.MeshBasicMaterial({ color: 0xfde047 }),
         armor: {
           kevBase:  new G.MeshStandardMaterial({ color: 0x3b4450, roughness: 0.88, metalness: 0.08 }),
           kevTrim:  new G.MeshStandardMaterial({ color: 0x242a32, roughness: 0.78, metalness: 0.14 }),
@@ -218,8 +268,13 @@ KK.AvatarBuilder = {
     const matAccentGlow = trackOwned(new THREE.MeshBasicMaterial({ color: prof.accentColor || "#38bdf8" }));
     addThermalMat(matAccent);
 
-    // ── 10 SCULPTED LAYERED ROBLOX-UGC 3D HAIRSTYLES (Two-Tone Depth, Swept Bangs, Zero Flat Bricks!) ──
+    // ── 10 SCULPTED LAYERED 3D HAIRSTYLES (Two-Tone Depth, Swept Bangs, Auto-Tuck Under Hats!) ──
     const hairStyle = prof.hairStyle || (isNpc ? "classic" : "spiky");
+    const hatCoversCrown = !!(prof.hatStyle && (
+      prof.hatStyle === "police_cap" || prof.hatStyle === "ushanka" ||
+      prof.hatStyle === "cap" || prof.hatStyle === "cap_back" ||
+      prof.hatStyle === "beanie" || prof.hatStyle === "bucket" || prof.hatStyle === "cowboy"
+    ));
     if (hairStyle !== "bald") {
       const darkCol = new THREE.Color(prof.hairColor || "#2b211a").multiplyScalar(0.76);
       const matHairDark = trackOwned(new THREE.MeshStandardMaterial({ color: darkCol, roughness: 0.88 }));
@@ -236,8 +291,8 @@ KK.AvatarBuilder = {
       };
       const addBaseCap = (scaleY = 0.92, backDepth = 1.0) => {
         const cap = new THREE.Mesh(SGeo.hairCap, matHair);
-        cap.position.set(0, 0.275, -0.008);
-        cap.scale.set(1.02, scaleY, 1.04);
+        cap.position.set(0, hatCoversCrown ? 0.258 : 0.275, -0.008);
+        cap.scale.set(hatCoversCrown ? 0.95 : 1.02, hatCoversCrown ? scaleY * 0.72 : scaleY, hatCoversCrown ? 0.96 : 1.04);
         cap.castShadow = true;
         headPiv.add(cap);
         // Smooth rounded back-of-head volume (zero boxy slab!)
@@ -249,28 +304,30 @@ KK.AvatarBuilder = {
       };
 
       if (hairStyle === "spiky") {
-        // Layered Swept Messy Anime / Roblox Protagonist Hair!
+        // Layered Swept Messy Hair (tucks crown spikes cleanly when wearing a hat!)
         addBaseCap(0.95, 1.0);
         // Layered side-swept bangs framing the forehead
-        addTuft(-0.075, 0.315, 0.132, 0.72, 0.42, 0.48, 0.22, -0.25, 0.42, false);
-        addTuft( 0.015, 0.310, 0.145, 0.62, 0.48, 0.44, 0.28,  0.10, -0.22, false);
-        addTuft( 0.095, 0.305, 0.122, 0.68, 0.42, 0.46, 0.20,  0.28, -0.45, true);
-        // Sweeping layered crown tufts (curved overlapping locks, NOT porcupine cones!)
-        addTuft(-0.085, 0.385,  0.03, 0.85, 0.58, 1.10, -0.25, -0.30,  0.42, false);
-        addTuft( 0.005, 0.400,  0.01, 0.82, 0.62, 1.22, -0.18,  0.05, -0.12, false);
-        addTuft( 0.095, 0.380,  0.02, 0.85, 0.56, 1.08, -0.24,  0.32, -0.44, false);
-        addTuft(-0.120, 0.335, -0.06, 0.72, 0.55, 0.95,  0.22, -0.45,  0.52, true);
-        addTuft( 0.120, 0.335, -0.06, 0.72, 0.55, 0.95,  0.22,  0.45, -0.52, true);
-        addTuft( 0.000, 0.345, -0.12, 0.95, 0.62, 0.90,  0.35,  0.00,  0.00, true);
+        addTuft(-0.075, 0.310, 0.132, 0.72, 0.40, 0.48, 0.22, -0.25, 0.42, false);
+        addTuft( 0.015, 0.306, 0.144, 0.62, 0.44, 0.44, 0.28,  0.10, -0.22, false);
+        addTuft( 0.095, 0.302, 0.122, 0.68, 0.40, 0.46, 0.20,  0.28, -0.45, true);
+        if (!hatCoversCrown) {
+          addTuft(-0.085, 0.385,  0.03, 0.85, 0.58, 1.10, -0.25, -0.30,  0.42, false);
+          addTuft( 0.005, 0.400,  0.01, 0.82, 0.62, 1.22, -0.18,  0.05, -0.12, false);
+          addTuft( 0.095, 0.380,  0.02, 0.85, 0.56, 1.08, -0.24,  0.32, -0.44, false);
+          addTuft(-0.120, 0.335, -0.06, 0.72, 0.55, 0.95,  0.22, -0.45,  0.52, true);
+          addTuft( 0.120, 0.335, -0.06, 0.72, 0.55, 0.95,  0.22,  0.45, -0.52, true);
+          addTuft( 0.000, 0.345, -0.12, 0.95, 0.62, 0.90,  0.35,  0.00,  0.00, true);
+        }
       } else if (hairStyle === "curtains") {
-        // Fluffy K-Pop / E-Boy Middle-Parted Curtain Hair!
+        // Fluffy Middle-Parted Curtain Hair!
         addBaseCap(1.02, 1.05);
-        // Voluminous parted crown waves
-        addTuft(-0.085, 0.365, 0.03, 0.96, 0.68, 1.28,  0.08, -0.18,  0.32, false);
-        addTuft( 0.085, 0.365, 0.03, 0.96, 0.68, 1.28,  0.08,  0.18, -0.32, false);
+        if (!hatCoversCrown) {
+          addTuft(-0.085, 0.365, 0.03, 0.96, 0.68, 1.28,  0.08, -0.18,  0.32, false);
+          addTuft( 0.085, 0.365, 0.03, 0.96, 0.68, 1.28,  0.08,  0.18, -0.32, false);
+        }
         // Soft curved curtain bangs sweeping away from center part
-        addTuft(-0.098, 0.295, 0.128, 0.68, 0.78, 0.56, 0.16, -0.22,  0.36, false);
-        addTuft( 0.098, 0.295, 0.128, 0.68, 0.78, 0.56, 0.16,  0.22, -0.36, false);
+        addTuft(-0.098, 0.292, 0.128, 0.68, 0.76, 0.56, 0.16, -0.22,  0.36, false);
+        addTuft( 0.098, 0.292, 0.128, 0.68, 0.76, 0.56, 0.16,  0.22, -0.36, false);
         // Fluffy layered side waves
         for (const s of [-1, 1]) {
           addTuft(s * 0.158, 0.225,  0.02, 0.52, 1.05, 0.86, 0.05, 0, s * 0.14, false);
@@ -279,34 +336,31 @@ KK.AvatarBuilder = {
       } else if (hairStyle === "ponytail") {
         // Sleek High Ponytail w/ Swept Side Bangs & Multi-Layered Flowing Tail!
         addBaseCap(0.94, 0.95);
-        addTuft(-0.06, 0.318, 0.135, 0.92, 0.42, 0.46, 0.18, -0.18,  0.24, false);
-        addTuft( 0.08, 0.315, 0.125, 0.72, 0.40, 0.44, 0.16,  0.22, -0.28, true);
-        // Scrunchie hair tie
-        const tie = new THREE.Mesh(trackOwned(new THREE.TorusGeometry(0.052, 0.020, 8, 12)), matAccent);
-        tie.position.set(0, 0.30, -0.175); headPiv.add(tie);
-        // Sculpted curved flowing ponytail (3 overlapping teardrop puffs!)
-        addTuft(0, 0.275, -0.235, 0.80, 0.95, 0.85,  0.42, 0, 0, false);
-        addTuft(0, 0.165, -0.265, 0.72, 1.15, 0.72,  0.14, 0, 0, false);
-        addTuft(0, 0.045, -0.255, 0.48, 0.95, 0.52, -0.12, 0, 0, true);
+        addTuft(-0.06, 0.312, 0.135, 0.92, 0.40, 0.46, 0.18, -0.18,  0.24, false);
+        addTuft( 0.08, 0.310, 0.125, 0.72, 0.38, 0.44, 0.16,  0.22, -0.28, true);
+        const tie = new THREE.Mesh(SGeo.tieTorus, matAccent);
+        tie.position.set(0, hatCoversCrown ? 0.26 : 0.30, -0.175); headPiv.add(tie);
+        const pOff = hatCoversCrown ? -0.04 : 0;
+        addTuft(0, 0.275 + pOff, -0.235, 0.80, 0.95, 0.85,  0.42, 0, 0, false);
+        addTuft(0, 0.165 + pOff, -0.265, 0.72, 1.15, 0.72,  0.14, 0, 0, false);
+        addTuft(0, 0.045 + pOff, -0.255, 0.48, 0.95, 0.52, -0.12, 0, 0, true);
       } else if (hairStyle === "pigtails") {
         // Cute Twin Tails w/ Soft Fringe & Sculpted Flowing Twin Puffs!
         addBaseCap(0.94, 0.92);
-        addTuft(-0.07, 0.315, 0.135, 0.76, 0.44, 0.45, 0.18, -0.15,  0.22, false);
-        addTuft( 0.07, 0.315, 0.135, 0.76, 0.44, 0.45, 0.18,  0.15, -0.22, false);
+        addTuft(-0.07, 0.310, 0.135, 0.76, 0.42, 0.45, 0.18, -0.15,  0.22, false);
+        addTuft( 0.07, 0.310, 0.135, 0.76, 0.42, 0.45, 0.18,  0.15, -0.22, false);
+        const pOff = hatCoversCrown ? -0.04 : 0;
         for (const s of [-1, 1]) {
-          const tie = new THREE.Mesh(trackOwned(new THREE.TorusGeometry(0.042, 0.016, 6, 10)), matAccent);
-          tie.position.set(s * 0.175, 0.295, -0.04); tie.rotation.y = Math.PI * 0.5; headPiv.add(tie);
-          // 3-segment curved fluffy pigtail
-          addTuft(s * 0.225, 0.255, -0.05, 0.65, 0.88, 0.65, 0, 0,  s * 0.32, false);
-          addTuft(s * 0.250, 0.145, -0.06, 0.58, 1.05, 0.58, 0, 0,  s * 0.10, false);
-          addTuft(s * 0.240, 0.040, -0.05, 0.40, 0.82, 0.42, 0, 0, -s * 0.10, true);
+          const tie = new THREE.Mesh(SGeo.pigTieTorus, matAccent);
+          tie.position.set(s * 0.175, 0.295 + pOff, -0.04); tie.rotation.y = Math.PI * 0.5; headPiv.add(tie);
+          addTuft(s * 0.225, 0.255 + pOff, -0.05, 0.65, 0.88, 0.65, 0, 0,  s * 0.32, false);
+          addTuft(s * 0.250, 0.145 + pOff, -0.06, 0.58, 1.05, 0.58, 0, 0,  s * 0.10, false);
+          addTuft(s * 0.240, 0.040 + pOff, -0.05, 0.40, 0.82, 0.42, 0, 0, -s * 0.10, true);
         }
       } else if (hairStyle === "bob") {
         // Stylish Rounded Chin-Length Bob w/ Soft Curved Fringe!
         addBaseCap(0.98, 1.15);
-        // Smooth curved brow fringe
-        addTuft(0, 0.318, 0.136, 1.32, 0.42, 0.46, 0.16, 0, 0, false);
-        // Rounded cheek-hugging inward bob volume!
+        addTuft(0, 0.312, 0.136, 1.32, 0.40, 0.46, 0.16, 0, 0, false);
         for (const s of [-1, 1]) {
           addTuft(s * 0.162, 0.205,  0.01, 0.58, 1.32, 1.15, 0, 0, -s * 0.10, false);
           addTuft(s * 0.142, 0.105, -0.02, 0.56, 0.78, 1.05, 0, 0, -s * 0.22, true);
@@ -315,15 +369,12 @@ KK.AvatarBuilder = {
       } else if (hairStyle === "long_wavy") {
         // Cascading Multi-Tier Flowing Long Waves!
         addBaseCap(1.0, 1.10);
-        // Swept romantic bangs
-        addTuft(-0.07, 0.318, 0.136, 0.88, 0.46, 0.46, 0.18, -0.22,  0.28, false);
-        addTuft( 0.08, 0.314, 0.132, 0.78, 0.46, 0.46, 0.18,  0.22, -0.28, false);
-        // Shoulder-framing front wavy locks
+        addTuft(-0.07, 0.312, 0.136, 0.88, 0.42, 0.46, 0.18, -0.22,  0.28, false);
+        addTuft( 0.08, 0.310, 0.132, 0.78, 0.42, 0.46, 0.18,  0.22, -0.28, false);
         for (const s of [-1, 1]) {
           addTuft(s * 0.162, 0.19,  0.03, 0.54, 1.25, 0.76, 0, 0, s * 0.08, false);
           addTuft(s * 0.165, 0.03,  0.04, 0.48, 1.18, 0.64, 0.12, 0, -s * 0.08, true);
         }
-        // Cascading 3-column scalloped wavy back hair flowing down the back!
         for (const bx of [-0.105, 0, 0.105]) {
           const isMid = (bx === 0);
           addTuft(bx,  0.14, -0.145, isMid ? 0.90 : 0.75, 1.20, 0.70, 0.06, 0, 0, !isMid);
@@ -331,7 +382,7 @@ KK.AvatarBuilder = {
           addTuft(bx, -0.16, -0.150, isMid ? 0.68 : 0.55, 0.95, 0.52, -0.05, 0, 0, true);
         }
       } else if (hairStyle === "mohawk") {
-        // Sculpted Swept-Back Punk Rocker Crest!
+        // Sculpted Swept-Back Punk Rocker Crest (tucks top spikes under hats, keeps nape crest!)
         const mohawkPts = [
           [0, 0.375,  0.10, 0.42, 0.78, 0.68, -0.32],
           [0, 0.410,  0.03, 0.46, 0.92, 0.78, -0.28],
@@ -340,27 +391,42 @@ KK.AvatarBuilder = {
           [0, 0.285, -0.15, 0.40, 0.76, 0.62,  0.20],
           [0, 0.195, -0.16, 0.34, 0.68, 0.54,  0.28]
         ];
-        for (let mi = 0; mi < mohawkPts.length; mi++) {
+        const startIdx = hatCoversCrown ? 4 : 0;
+        for (let mi = startIdx; mi < mohawkPts.length; mi++) {
           const [mx, my, mz, sx, sy, sz, rx] = mohawkPts[mi];
           addTuft(mx, my, mz, sx, sy, sz, rx, 0, 0, mi % 2 === 1);
         }
       } else if (hairStyle === "afro") {
-        // Textured Fluffy Cloud Afro (Core + 8 Overlapping Soft Puffs!)
-        addTuft(0, 0.30, -0.03, 2.05, 1.95, 2.00, 0, 0, 0, true);
-        const puffs = [
-          [-0.12, 0.38,  0.06], [0.12, 0.38,  0.06], [0.0, 0.43,  0.00],
-          [-0.17, 0.28, -0.02], [0.17, 0.28, -0.02], [-0.11, 0.36, -0.13],
-          [ 0.11, 0.36, -0.13], [0.0,  0.24, -0.16]
-        ];
-        for (let pi = 0; pi < puffs.length; pi++) {
-          const [px, py, pz] = puffs[pi];
-          addTuft(px, py, pz, 1.12, 1.05, 1.12, 0, 0, 0, pi % 3 === 0);
+        // Textured Fluffy Cloud Afro (tucks top puffs cleanly under hats while keeping lower cloud volume!)
+        if (hatCoversCrown) {
+          addBaseCap(0.86, 1.05);
+          const lowPuffs = [
+            [-0.17, 0.24, -0.02], [0.17, 0.24, -0.02],
+            [-0.13, 0.22, -0.13], [0.13, 0.22, -0.13], [0.0, 0.20, -0.16]
+          ];
+          for (let pi = 0; pi < lowPuffs.length; pi++) {
+            const [px, py, pz] = lowPuffs[pi];
+            addTuft(px, py, pz, 0.95, 0.85, 0.95, 0, 0, 0, pi % 2 === 0);
+          }
+        } else {
+          addTuft(0, 0.30, -0.03, 2.05, 1.95, 2.00, 0, 0, 0, true);
+          const puffs = [
+            [-0.12, 0.38,  0.06], [0.12, 0.38,  0.06], [0.0, 0.43,  0.00],
+            [-0.17, 0.28, -0.02], [0.17, 0.28, -0.02], [-0.11, 0.36, -0.13],
+            [ 0.11, 0.36, -0.13], [0.0,  0.24, -0.16]
+          ];
+          for (let pi = 0; pi < puffs.length; pi++) {
+            const [px, py, pz] = puffs[pi];
+            addTuft(px, py, pz, 1.12, 1.05, 1.12, 0, 0, 0, pi % 3 === 0);
+          }
         }
       } else {
         // Classic Clean Taper Cut (Smooth Rounded Dome + Soft Swept Quiff!)
         addBaseCap(0.92, 0.95);
-        addTuft(-0.03, 0.338, 0.105, 1.15, 0.48, 0.68, -0.15, -0.12, 0.16, false);
-        addTuft( 0.06, 0.330, 0.095, 0.85, 0.42, 0.60, -0.10,  0.15, -0.18, true);
+        if (!hatCoversCrown) {
+          addTuft(-0.03, 0.338, 0.105, 1.15, 0.48, 0.68, -0.15, -0.12, 0.16, false);
+          addTuft( 0.06, 0.330, 0.095, 0.85, 0.42, 0.60, -0.10,  0.15, -0.18, true);
+        }
         if (isFem) {
           for (const s of [-1, 1]) {
             addTuft(s * 0.152, 0.18, 0.01, 0.48, 1.15, 0.72, 0, 0, s * 0.08, false);
@@ -370,14 +436,14 @@ KK.AvatarBuilder = {
       }
     }
 
-    // ── 11 3D HATS & HEADWEAR (Including Animated Floating Halo!) ──
+    // ── 11 3D HATS & HEADWEAR (Shared Cached Geometries + Animated Floating Halo!) ──
     let haloMesh = null;
     if (prof.hatStyle && prof.hatStyle !== "none") {
       if (prof.hatStyle === "police_cap") {
         const matCrown = trackOwned(new THREE.MeshStandardMaterial({ color: prof.hatColor || "#0b1a2e", roughness: 0.55 }));
-        const crown = new THREE.Mesh(trackOwned(new THREE.CylinderGeometry(0.20, 0.165, 0.11, 10)), matCrown);
+        const crown = new THREE.Mesh(SGeo.polCrown, matCrown);
         crown.position.set(0, 0.39, -0.005); crown.castShadow = true; headPiv.add(crown);
-        const band = new THREE.Mesh(trackOwned(new THREE.CylinderGeometry(0.172, 0.172, 0.032, 10)), SMat.polGold);
+        const band = new THREE.Mesh(SGeo.polBand, SMat.polGold);
         band.position.set(0, 0.345, -0.005); headPiv.add(band);
         addPartBox(headPiv, 0.28, 0.022, 0.16, SMat.polVisor, 0, 0.325, 0.17, 0.12);
         addPartBox(headPiv, 0.055, 0.055, 0.02, SMat.polGold, 0, 0.395, 0.175);
@@ -389,58 +455,58 @@ KK.AvatarBuilder = {
           addPartBox(headPiv, 0.35, 0.17, 0.35, matHat, 0, 0.38, 0);
           for (const sx of [-0.18, 0.18]) addPartBox(headPiv, 0.05, 0.19, 0.14, matHat, sx, 0.24, -0.01);
         } else if (prof.hatStyle === "cap" || prof.hatStyle === "cap_back") {
-          const dome = new THREE.Mesh(trackOwned(new THREE.SphereGeometry(0.174, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.52)), matHat);
+          const dome = new THREE.Mesh(SGeo.hatCapDome, matHat);
           dome.position.set(0, 0.32, 0); headPiv.add(dome);
           const brimZ = (prof.hatStyle === "cap_back") ? -0.18 : 0.18;
           addPartBox(headPiv, 0.28, 0.026, 0.16, matHat, 0, 0.325, brimZ, prof.hatStyle === "cap_back" ? -0.08 : 0.08);
         } else if (prof.hatStyle === "beanie") {
-          const knit = new THREE.Mesh(trackOwned(new THREE.SphereGeometry(0.176, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58)), matHat);
+          const knit = new THREE.Mesh(SGeo.hatBeanieDome, matHat);
           knit.position.set(0, 0.31, -0.01); headPiv.add(knit);
-          const pom = new THREE.Mesh(trackOwned(new THREE.SphereGeometry(0.052, 8, 6)), matAccent);
+          const pom = new THREE.Mesh(SGeo.hatPom, matAccent);
           pom.position.set(0, 0.49, -0.02); headPiv.add(pom);
         } else if (prof.hatStyle === "bucket") {
-          const top = new THREE.Mesh(trackOwned(new THREE.CylinderGeometry(0.155, 0.172, 0.12, 12)), matHat);
+          const top = new THREE.Mesh(SGeo.hatBucketTop, matHat);
           top.position.set(0, 0.38, 0); headPiv.add(top);
-          const rim = new THREE.Mesh(trackOwned(new THREE.CylinderGeometry(0.175, 0.255, 0.06, 12, 1, true)), matHat);
-          rim.material.side = THREE.DoubleSide;
+          const matHatDS = trackOwned(new THREE.MeshStandardMaterial({ color: prof.hatColor || "#ef4444", roughness: 0.72, side: THREE.DoubleSide }));
+          const rim = new THREE.Mesh(SGeo.hatBucketRim, matHatDS);
           rim.position.set(0, 0.32, 0); headPiv.add(rim);
         } else if (prof.hatStyle === "crown") {
-          const band = new THREE.Mesh(trackOwned(new THREE.CylinderGeometry(0.165, 0.155, 0.09, 10)), SMat.polGold);
+          const band = new THREE.Mesh(SGeo.hatCrownBand, SMat.polGold);
           band.position.set(0, 0.39, 0); headPiv.add(band);
           for (let ci = 0; ci < 5; ci++) {
             const ang = (ci / 5) * Math.PI * 2;
-            const pt = new THREE.Mesh(trackOwned(new THREE.ConeGeometry(0.036, 0.09, 4)), SMat.polGold);
+            const pt = new THREE.Mesh(SGeo.hatCrownPt, SMat.polGold);
             pt.position.set(Math.sin(ang) * 0.145, 0.47, Math.cos(ang) * 0.145);
             headPiv.add(pt);
           }
           addPartBox(headPiv, 0.045, 0.045, 0.025, matAccentGlow, 0, 0.39, 0.165);
         } else if (prof.hatStyle === "cowboy") {
-          const brim = new THREE.Mesh(trackOwned(new THREE.CylinderGeometry(0.28, 0.30, 0.028, 12)), matHat);
+          const brim = new THREE.Mesh(SGeo.hatCowboyBrim, matHat);
           brim.position.set(0, 0.34, 0); headPiv.add(brim);
-          const cr = new THREE.Mesh(trackOwned(new THREE.CylinderGeometry(0.13, 0.16, 0.15, 10)), matHat);
+          const cr = new THREE.Mesh(SGeo.hatCowboyCr, matHat);
           cr.position.set(0, 0.42, 0); headPiv.add(cr);
-          const band = new THREE.Mesh(trackOwned(new THREE.CylinderGeometry(0.162, 0.162, 0.026, 10)), SMat.polGold);
+          const band = new THREE.Mesh(SGeo.hatCowboyBand, SMat.polGold);
           band.position.set(0, 0.36, 0); headPiv.add(band);
         } else if (prof.hatStyle === "headphones") {
-          const arch = new THREE.Mesh(trackOwned(new THREE.TorusGeometry(0.185, 0.022, 6, 14, Math.PI)), matHat);
+          const arch = new THREE.Mesh(SGeo.hatHeadArch, matHat);
           arch.position.set(0, 0.24, 0); headPiv.add(arch);
           for (const s of [-1, 1]) {
-            const cup = new THREE.Mesh(trackOwned(new THREE.CylinderGeometry(0.068, 0.068, 0.055, 10)), matHat);
+            const cup = new THREE.Mesh(SGeo.hatHeadCup, matHat);
             cup.rotation.z = Math.PI * 0.5; cup.position.set(s * 0.18, 0.21, 0); headPiv.add(cup);
-            const ring = new THREE.Mesh(trackOwned(new THREE.CylinderGeometry(0.046, 0.046, 0.062, 10)), matAccentGlow);
+            const ring = new THREE.Mesh(SGeo.hatHeadRing, matAccentGlow);
             ring.rotation.z = Math.PI * 0.5; ring.position.set(s * 0.182, 0.21, 0); headPiv.add(ring);
           }
         } else if (prof.hatStyle === "cat_ears") {
-          const band = new THREE.Mesh(trackOwned(new THREE.TorusGeometry(0.17, 0.016, 6, 14, Math.PI)), matHat);
+          const band = new THREE.Mesh(SGeo.hatCatBand, matHat);
           band.position.set(0, 0.24, 0); headPiv.add(band);
           for (const s of [-1, 1]) {
-            const ear = new THREE.Mesh(trackOwned(new THREE.ConeGeometry(0.065, 0.14, 4)), matHat);
+            const ear = new THREE.Mesh(SGeo.hatCatEar, matHat);
             ear.position.set(s * 0.11, 0.42, 0.02); ear.rotation.z = -s * 0.25; headPiv.add(ear);
-            const inn = new THREE.Mesh(trackOwned(new THREE.ConeGeometry(0.036, 0.09, 4)), matAccentGlow);
+            const inn = new THREE.Mesh(SGeo.hatCatInn, matAccentGlow);
             inn.position.set(s * 0.11, 0.41, 0.045); inn.rotation.z = -s * 0.25; headPiv.add(inn);
           }
         } else if (prof.hatStyle === "halo") {
-          haloMesh = new THREE.Mesh(trackOwned(new THREE.TorusGeometry(0.17, 0.022, 8, 18)), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+          haloMesh = new THREE.Mesh(SGeo.hatHalo, SMat.haloGold);
           haloMesh.rotation.x = Math.PI * 0.5;
           haloMesh.position.set(0, 0.52, 0);
           headPiv.add(haloMesh);
@@ -448,34 +514,48 @@ KK.AvatarBuilder = {
       }
     }
 
-    // ── 6 3D EYEWEAR & FACE GEAR ──
+    // ── 6 3D EYEWEAR & FACE GEAR (With Temple Arms + Glossy Tinted Lenses!) ──
     if (prof.eyewear && prof.eyewear !== "none") {
+      const addTempleArms = (mat, y = 0.228) => {
+        for (const s of [-1, 1]) {
+          addPartBox(headPiv, 0.010, 0.010, 0.165, mat, s * 0.158, y, 0.088);
+          addPartBox(headPiv, 0.010, 0.028, 0.012, mat, s * 0.158, y - 0.014, 0.008, 0.35);
+          // Front hinge connecting frame corner to temple arm
+          addPartBox(headPiv, 0.056, 0.010, 0.012, mat, s * 0.132, y, 0.168);
+        }
+      };
       if (prof.eyewear === "aviators") {
         for (const s of [-1, 1]) {
-          addPartBox(headPiv, 0.088, 0.056, 0.018, SMat.polVisor, s * 0.058, 0.215, 0.168);
-          addPartBox(headPiv, 0.094, 0.008, 0.020, SMat.polGold, s * 0.058, 0.244, 0.168);
+          addPartBox(headPiv, 0.088, 0.056, 0.014, SMat.polVisor, s * 0.058, 0.214, 0.168);
+          addPartBox(headPiv, 0.094, 0.008, 0.018, SMat.polGold, s * 0.058, 0.244, 0.169);
+          addPartBox(headPiv, 0.092, 0.006, 0.016, SMat.polGold, s * 0.058, 0.186, 0.169);
         }
-        addPartBox(headPiv, 0.04, 0.008, 0.020, SMat.polGold, 0, 0.232, 0.168);
+        addPartBox(headPiv, 0.044, 0.008, 0.018, SMat.polGold, 0, 0.236, 0.169);
+        addPartBox(headPiv, 0.032, 0.006, 0.016, SMat.polGold, 0, 0.220, 0.169);
+        addTempleArms(SMat.polGold, 0.232);
       } else if (prof.eyewear === "pixel") {
-        addPartBox(headPiv, 0.25, 0.018, 0.022, SMat.polTrim, 0, 0.235, 0.17);
+        addPartBox(headPiv, 0.26, 0.018, 0.020, SMat.polTrim, 0, 0.235, 0.170);
         for (const s of [-1, 1]) {
-          addPartBox(headPiv, 0.095, 0.046, 0.022, SMat.polTrim, s * 0.062, 0.212, 0.17);
-          addPartBox(headPiv, 0.022, 0.016, 0.026, SMat.whiteSole, s * 0.078, 0.220, 0.172);
+          addPartBox(headPiv, 0.095, 0.046, 0.020, SMat.polTrim, s * 0.062, 0.212, 0.170);
+          addPartBox(headPiv, 0.022, 0.016, 0.024, SMat.whiteSole, s * 0.078, 0.220, 0.172);
         }
+        addTempleArms(SMat.polTrim, 0.235);
       } else if (prof.eyewear === "cyber_visor") {
-        const visor = new THREE.Mesh(trackOwned(new THREE.CylinderGeometry(0.172, 0.172, 0.072, 12, 1, true, -0.95, 1.9)), matAccentGlow);
-        visor.material.side = THREE.DoubleSide;
+        const matVis = trackOwned(new THREE.MeshBasicMaterial({ color: prof.accentColor || "#38bdf8", side: THREE.DoubleSide }));
+        const visor = new THREE.Mesh(SGeo.eyeVisor, matVis);
         visor.position.set(0, 0.218, 0); headPiv.add(visor);
       } else if (prof.eyewear === "round") {
         for (const s of [-1, 1]) {
-          const rim = new THREE.Mesh(trackOwned(new THREE.TorusGeometry(0.044, 0.008, 6, 12)), SMat.polGold);
+          const rim = new THREE.Mesh(SGeo.eyeRoundRim, SMat.polGold);
           rim.position.set(s * 0.058, 0.215, 0.168); headPiv.add(rim);
+          const lens = new THREE.Mesh(SGeo.eyeRoundLens, SMat.lensTint);
+          lens.position.set(s * 0.058, 0.215, 0.167); headPiv.add(lens);
         }
         addPartBox(headPiv, 0.032, 0.008, 0.012, SMat.polGold, 0, 0.218, 0.168);
+        addTempleArms(SMat.polGold, 0.218);
       } else if (prof.eyewear === "mask") {
-        const maskMat = trackOwned(new THREE.MeshStandardMaterial({ color: prof.outerwearColor || "#111827", roughness: 0.85 }));
-        const mask = new THREE.Mesh(trackOwned(new THREE.CylinderGeometry(0.166, 0.166, 0.105, 12, 1, true, -1.05, 2.1)), maskMat);
-        mask.material.side = THREE.DoubleSide;
+        const maskMat = trackOwned(new THREE.MeshStandardMaterial({ color: prof.outerwearColor || "#111827", roughness: 0.85, side: THREE.DoubleSide }));
+        const mask = new THREE.Mesh(SGeo.eyeMask, maskMat);
         mask.position.set(0, 0.132, 0); headPiv.add(mask);
       }
     }
@@ -517,24 +597,28 @@ KK.AvatarBuilder = {
     }
 
     const shoulderX = isFem ? 0.27 : 0.33;
-    // Rounded shoulder caps, jacket collar & tactical belt with buckle for richer silhouette
+    // ── 6 ZERO-CLIP LAYERED 3D OUTERWEAR STYLES (Matching Sleeves, 3D Cuffs & Tapered Torsos!) ──
+    const outerStyle = prof.outerwear || (isNpc ? "none" : "hoodie");
+    const matOuter = trackOwned(new THREE.MeshStandardMaterial({ color: prof.outerwearColor || "#1e293b", roughness: 0.78 }));
+    addThermalMat(matOuter);
+    const hasOuterSleeves = (outerStyle === "hoodie" || outerStyle === "varsity" || outerStyle === "puffer" || outerStyle === "trench");
+    const matSleeve = (outerStyle === "varsity") ? SMat.varsitySleeve : (hasOuterSleeves ? matOuter : matShirt);
+    const matCuff   = (outerStyle === "varsity") ? matAccent : (outerStyle === "puffer" ? SMat.polTrim : matOuter);
+
+    // Rounded shoulder caps (matched to outerwear sleeves!), jacket collar & tactical belt with buckle
     const shGeo = isFem ? SGeo.shCapF : SGeo.shCapM;
     for (const sx of [-shoulderX + 0.01, shoulderX - 0.01]) {
-      const shCap = new THREE.Mesh(shGeo, matShirt);
+      const shCap = new THREE.Mesh(shGeo, matSleeve);
       shCap.position.set(sx, 0.56, 0); shCap.castShadow = true; shCap.receiveShadow = true;
       torsoPiv.add(shCap);
     }
-    const collar = new THREE.Mesh(SGeo.collar, matShirt);
+    const collar = new THREE.Mesh(SGeo.collar, (outerStyle === "hoodie" || outerStyle === "puffer") ? matOuter : matShirt);
     collar.position.set(0, 0.64, 0); collar.castShadow = true; torsoPiv.add(collar);
     const belt = new THREE.Mesh(isFem ? SGeo.beltF : SGeo.beltM, SMat.belt);
     belt.position.set(0, 0.03, 0); belt.castShadow = true; torsoPiv.add(belt);
     const buckle = new THREE.Mesh(SGeo.buckle, SMat.buckle);
     buckle.position.set(0, 0.03, (isFem ? 0.12 : 0.14)); torsoPiv.add(buckle);
 
-    // ── 6 ZERO-CLIP LAYERED 3D OUTERWEAR STYLES (Tapered to Match Male & Female Torsos Cleanly!) ──
-    const outerStyle = prof.outerwear || (isNpc ? "none" : "hoodie");
-    const matOuter = trackOwned(new THREE.MeshStandardMaterial({ color: prof.outerwearColor || "#1e293b", roughness: 0.78 }));
-    addThermalMat(matOuter);
     // Exact outer clearance envelopes beyond torsoM (0.615w x 0.394d) & chestF (0.49w x 0.344d) — ZERO poke-through!
     const oW = isFem ? 0.50 : 0.62;
     const oD = isFem ? 0.34 : 0.40;
@@ -547,7 +631,6 @@ KK.AvatarBuilder = {
       );
       hShell.scale.set(isFem ? 1.14 : 1.08, 1, isFem ? 0.82 : 0.72);
       hShell.position.set(0, 0.35, 0); hShell.castShadow = true; torsoPiv.add(hShell);
-      // Hem rib + front kangaroo pocket cleanly outside shell + 3D resting hood behind collar + drawstrings!
       const hemRib = new THREE.Mesh(trackOwned(new THREE.CylinderGeometry(isFem ? 0.215 : 0.242, isFem ? 0.215 : 0.242, 0.065, 8)), matOuter);
       hemRib.scale.set(isFem ? 1.14 : 1.08, 1, isFem ? 0.82 : 0.72);
       hemRib.position.set(0, 0.065, 0); torsoPiv.add(hemRib);
@@ -586,15 +669,30 @@ KK.AvatarBuilder = {
       band.position.set(0, 0.42, 0); torsoPiv.add(band);
     }
 
-    // ── 9 3D BACK ACCESSORIES (Detailed 12-Feather Angel Wings, Dev Sovereign Aura, Katanas, Guitar, Jetpack!) ──
+    // ── 9 3D BACK ACCESSORIES (Detailed Angel Wings, Holographic Cyber Wings, Dev Sovereign Aura, Strapped Backpack & Guitar, Animated Jetpack!) ──
     let wingL = null, wingR = null;
     let devRingOuter = null, devRingInner = null, devOrbitGrp = null;
+    const jetFlames = [];
     const backItem = prof.backItem || "none";
     const backZ = -(isFem ? 0.205 : 0.238);
     if (backItem === "backpack") {
-      addPartBox(torsoPiv, 0.36, 0.42, 0.17, matOuter, 0, 0.35, backZ - 0.07);
-      addPartBox(torsoPiv, 0.28, 0.18, 0.07, matAccent, 0, 0.24, backZ - 0.17);
-      addPartBox(torsoPiv, 0.12, 0.03, 0.04, SMat.polGold, 0, 0.57, backZ - 0.07);
+      // Main pack + contoured top flap + accent front pocket + zipper + side water bottle + dual front shoulder straps!
+      addPartBox(torsoPiv, 0.36, 0.43, 0.17, matOuter, 0, 0.35, backZ - 0.07);
+      addPartBox(torsoPiv, 0.34, 0.06, 0.18, matOuter, 0, 0.56, backZ - 0.07);
+      addPartBox(torsoPiv, 0.28, 0.19, 0.075, matAccent, 0, 0.24, backZ - 0.17);
+      addPartBox(torsoPiv, 0.26, 0.016, 0.018, SMat.polGold, 0, 0.31, backZ - 0.21); // zipper line
+      addPartBox(torsoPiv, 0.12, 0.032, 0.04, SMat.polTrim, 0, 0.60, backZ - 0.07); // top grab loop
+      // Side mesh pocket + water bottle
+      const bottle = new THREE.Mesh(SGeo.bottleCyl, matAccent);
+      bottle.position.set(0.21, 0.25, backZ - 0.08); torsoPiv.add(bottle);
+      addPartBox(torsoPiv, 0.03, 0.025, 0.03, SMat.whiteSole, 0.21, 0.33, backZ - 0.08);
+      // Dual physical shoulder straps wrapping over collarbones & down front chest!
+      for (const s of [-1, 1]) {
+        const sx = s * (isFem ? 0.145 : 0.175);
+        addPartBox(torsoPiv, 0.052, 0.036, oD + 0.04, SMat.polTrim, sx, 0.625, 0.00);
+        addPartBox(torsoPiv, 0.052, 0.44,  0.028,     SMat.polTrim, sx, 0.415, frontZ + 0.005);
+        addPartBox(torsoPiv, 0.056, 0.030, 0.034,     SMat.polGold, sx, 0.34,  frontZ + 0.008); // strap buckle
+      }
     } else if (backItem === "katana") {
       for (const s of [-1, 1]) {
         addPartBox(torsoPiv, 0.040, 0.94, 0.040, SMat.polTrim, s * 0.04, 0.38, backZ - 0.04, 0, 0, s * 0.48);
@@ -602,14 +700,34 @@ KK.AvatarBuilder = {
         addPartBox(torsoPiv, 0.105, 0.024, 0.105, SMat.polGold, s * 0.18, 0.66, backZ - 0.04, 0, 0, s * 0.48);
       }
     } else if (backItem === "guitar") {
+      // Sculpted Double-Cutaway Electric Guitar + White Pickguard + Pickups + Fretboard + Diagonal Crossbody Strap!
       const gGrp = new THREE.Group();
-      gGrp.position.set(0, 0.36, backZ - 0.07);
+      gGrp.position.set(0, 0.36, backZ - 0.075);
       gGrp.rotation.z = 0.52;
-      addPartBox(gGrp, 0.30, 0.36, 0.08, matAccent, 0, -0.14, 0);
-      addPartBox(gGrp, 0.065, 0.56, 0.045, SMat.crate, 0, 0.28, 0.01);
-      addPartBox(gGrp, 0.10, 0.12, 0.05, SMat.polTrim, 0, 0.58, 0.01);
-      addPartBox(gGrp, 0.12, 0.03, 0.09, SMat.whiteSole, 0, -0.18, -0.01);
+      // Rounded lower & upper guitar bouts
+      const lowBout = new THREE.Mesh(SGeo.guitarBoutL, matAccent);
+      lowBout.rotation.x = Math.PI * 0.5; lowBout.position.set(0, -0.22, 0); lowBout.castShadow = true; gGrp.add(lowBout);
+      const upBout = new THREE.Mesh(SGeo.guitarBoutU, matAccent);
+      upBout.rotation.x = Math.PI * 0.5; upBout.position.set(0, -0.02, 0); upBout.castShadow = true; gGrp.add(upBout);
+      // Cutaway horns + sleek white pickguard + 3 chrome pickups + bridge
+      addPartBox(gGrp, 0.06, 0.12, 0.052, matAccent, -0.105, 0.04, 0, 0, 0,  0.22);
+      addPartBox(gGrp, 0.05, 0.09, 0.052, matAccent,  0.105, 0.02, 0, 0, 0, -0.25);
+      addPartBox(gGrp, 0.16, 0.24, 0.012, SMat.whiteSole, -0.02, -0.14, -0.032);
+      for (let pk = 0; pk < 3; pk++) {
+        addPartBox(gGrp, 0.09, 0.022, 0.018, SMat.polTrim, 0, -0.08 - pk * 0.065, -0.038);
+      }
+      addPartBox(gGrp, 0.11, 0.032, 0.022, SMat.wrench, 0, -0.27, -0.038); // chrome bridge
+      // Maple neck + dark fretboard + angled headstock with tuning pegs!
+      addPartBox(gGrp, 0.062, 0.54, 0.036, SMat.crate, 0, 0.30, 0.004);
+      addPartBox(gGrp, 0.054, 0.52, 0.014, SMat.polTrim, 0, 0.30, -0.018);
+      addPartBox(gGrp, 0.095, 0.13, 0.036, matAccent, 0.015, 0.61, 0.004, 0, 0, -0.14);
+      for (let tp = 0; tp < 3; tp++) {
+        addPartBox(gGrp, 0.028, 0.014, 0.014, SMat.wrench, -0.042, 0.57 + tp * 0.034, 0.004);
+      }
       torsoPiv.add(gGrp);
+      // Diagonal crossbody guitar strap across front chest!
+      addPartBox(torsoPiv, 0.056, 0.68, 0.024, SMat.polTrim, 0, 0.36, frontZ + 0.006, 0, 0, 0.56);
+      addPartBox(torsoPiv, 0.060, 0.036, oD + 0.03, SMat.polTrim, -0.16, 0.625, 0);
     } else if (backItem === "angel_wings") {
       // SCULPTED MULTI-FEATHERED ANGEL WINGS (7 Primary Flight Feathers + 5 Ivory-Gold Inner Coverts per Wing!)
       const matFeather = trackOwned(new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x222630, roughness: 0.42 }));
@@ -617,11 +735,9 @@ KK.AvatarBuilder = {
       const makeAngelWing = (s) => {
         const wPiv = new THREE.Group();
         wPiv.position.set(s * 0.09, 0.50, backZ - 0.02);
-        // Sculpted golden wing-shoulder joint & sweeping upper arch
         addPartBox(wPiv, 0.08, 0.08, 0.06, SMat.polGold, s * 0.04, 0.02, 0);
         addPartBox(wPiv, 0.36, 0.075, 0.042, matFeather, s * 0.20, 0.15, -0.04, 0, -s * 0.28, s * 0.42);
         addPartBox(wPiv, 0.34, 0.065, 0.036, matFeather, s * 0.44, 0.22, -0.11, 0, -s * 0.38, s * 0.06);
-        // 7 individual overlapping tapered primary flight feathers fanning gracefully outward & downward!
         for (let f = 0; f < 7; f++) {
           const u = f / 6;
           const fLen = 0.54 - u * 0.22;
@@ -636,7 +752,6 @@ KK.AvatarBuilder = {
           feather.castShadow = true;
           wPiv.add(feather);
         }
-        // 5 warm ivory-gold secondary inner covert feathers for rich layered depth!
         for (let c = 0; c < 5; c++) {
           const u = c / 4;
           const cov = new THREE.Mesh(SGeo.hairTuft, matCovert);
@@ -658,12 +773,10 @@ KK.AvatarBuilder = {
       const makeCyberWing = (s) => {
         const wPiv = new THREE.Group();
         wPiv.position.set(s * 0.09, 0.50, backZ - 0.02);
-        // Dark titanium mechanical shoulder mount & articulated upper/lower wing struts
         addPartBox(wPiv, 0.10, 0.14, 0.07, SMat.polTrim, s * 0.05, 0.02, 0);
-        addPartBox(wPiv, 0.05, 0.05, 0.08, matAccentGlow, s * 0.05, 0.02, -0.01); // glowing core node
+        addPartBox(wPiv, 0.05, 0.05, 0.08, matAccentGlow, s * 0.05, 0.02, -0.01);
         addPartBox(wPiv, 0.42, 0.048, 0.042, SMat.polTrim, s * 0.24, 0.16, -0.05, 0, -s * 0.30, s * 0.44);
         addPartBox(wPiv, 0.36, 0.038, 0.036, SMat.wrench,  s * 0.50, 0.24, -0.13, 0, -s * 0.42, s * 0.04);
-        // 5 swept translucent holographic energy feather-blades + glowing edge ribs!
         for (let b = 0; b < 5; b++) {
           const u = b / 4;
           const bLen = 0.58 - u * 0.20;
@@ -687,10 +800,8 @@ KK.AvatarBuilder = {
       auraAnchor.position.set(0, 0.46, backZ - 0.10);
       torsoPiv.add(auraAnchor);
 
-      // Counter-rotating celestial rings
       devRingOuter = new THREE.Mesh(trackOwned(new THREE.TorusGeometry(0.56, 0.022, 8, 28)), matDevGold);
       devRingInner = new THREE.Mesh(trackOwned(new THREE.TorusGeometry(0.42, 0.018, 8, 24)), matDevCyan);
-      // Add 4 diamond star pips around outer ring
       for (let d = 0; d < 4; d++) {
         const a = (d / 4) * Math.PI * 2;
         const pip = new THREE.Mesh(trackOwned(new THREE.OctahedronGeometry(0.055, 0)), matDevCyan);
@@ -699,7 +810,6 @@ KK.AvatarBuilder = {
       }
       auraAnchor.add(devRingOuter, devRingInner);
 
-      // 6 Sweeping Gold-Tipped Radiant Celestial Wing Blades
       const makeDevWing = (s) => {
         const wPiv = new THREE.Group();
         wPiv.position.set(s * 0.12, 0.04, 0.02);
@@ -716,7 +826,6 @@ KK.AvatarBuilder = {
       wingL = makeDevWing(1);
       wingR = makeDevWing(-1);
 
-      // 3 Orbiting Floating Crystal Shards revolving gently around the Dev!
       devOrbitGrp = new THREE.Group();
       devOrbitGrp.position.set(0, 0.52, 0);
       for (let oi = 0; oi < 3; oi++) {
@@ -728,59 +837,87 @@ KK.AvatarBuilder = {
       }
       torsoPiv.add(devOrbitGrp);
     } else if (backItem === "jetpack") {
+      // Twin-Tank Jetpack + Harness Straps + Animated Dual Thruster Flames!
       addPartBox(torsoPiv, 0.32, 0.34, 0.13, SMat.polTrim, 0, 0.38, backZ - 0.05);
+      addPartBox(torsoPiv, 0.14, 0.08, 0.04, matAccentGlow, 0, 0.44, backZ - 0.12);
       for (const s of [-1, 1]) {
-        const tank = new THREE.Mesh(trackOwned(new THREE.CylinderGeometry(0.068, 0.072, 0.44, 10)), SMat.wrench);
+        const tank = new THREE.Mesh(SGeo.jetTank, SMat.wrench);
         tank.position.set(s * 0.12, 0.38, backZ - 0.12); torsoPiv.add(tank);
-        const noz = new THREE.Mesh(trackOwned(new THREE.ConeGeometry(0.065, 0.12, 8)), matAccentGlow);
+        const noz = new THREE.Mesh(SGeo.jetNoz, SMat.polTrim);
         noz.position.set(s * 0.12, 0.12, backZ - 0.12); torsoPiv.add(noz);
+        // Animated thruster flame group (pulses at idle, flares brightly on sprint/jump!)
+        const fGrp = new THREE.Group();
+        fGrp.position.set(s * 0.12, 0.06, backZ - 0.12);
+        const fOut = new THREE.Mesh(SGeo.jetFlameOut, SMat.flameOut);
+        fOut.rotation.x = Math.PI; fOut.position.y = -0.11;
+        const fIn = new THREE.Mesh(SGeo.jetFlameIn, SMat.flameIn);
+        fIn.rotation.x = Math.PI; fIn.position.y = -0.075;
+        fGrp.add(fOut, fIn);
+        torsoPiv.add(fGrp);
+        jetFlames.push(fGrp);
       }
     } else if (backItem === "shark_fin") {
       // Sculpted Curved Dorsal Shark Fin (sweeps UP and BACK naturally!)
       const finMat = trackOwned(new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.45 }));
       const finGrp = new THREE.Group();
       finGrp.position.set(0, 0.34, backZ - 0.04);
-      const baseFin = new THREE.Mesh(trackOwned(new THREE.ConeGeometry(0.14, 0.34, 4)), finMat);
+      const baseFin = new THREE.Mesh(SGeo.finBase, finMat);
       baseFin.scale.set(0.28, 1.0, 1.35);
       baseFin.position.set(0, 0.12, -0.06);
-      baseFin.rotation.x = -0.35; // tilts cleanly UP & slightly BACK
-      const tipFin = new THREE.Mesh(trackOwned(new THREE.ConeGeometry(0.085, 0.26, 4)), finMat);
+      baseFin.rotation.x = -0.35;
+      const tipFin = new THREE.Mesh(SGeo.finTip, finMat);
       tipFin.scale.set(0.24, 1.0, 1.20);
       tipFin.position.set(0, 0.28, -0.17);
-      tipFin.rotation.x = -0.82; // graceful swept-back shark tip!
+      tipFin.rotation.x = -0.82;
       finGrp.add(baseFin, tipFin);
       torsoPiv.add(finGrp);
     }
 
     // ── 5 NECK & SHOULDER BUDDY FLAIR (Cleanly Seated Outside Outerwear!) ──
-    let shibaTail = null;
+    let shibaTail = null, shibaHead = null;
     const neckItem = prof.neckItem || "none";
     if (neckItem === "chain") {
       // Properly draped Gold Chain: wraps UP behind collar & hangs DOWN across the front chest!
-      const ch = new THREE.Mesh(trackOwned(new THREE.TorusGeometry(0.165, 0.017, 6, 16)), SMat.polGold);
+      const ch = new THREE.Mesh(SGeo.chainTorus, SMat.polGold);
       ch.rotation.x = Math.PI * 0.68;
       ch.position.set(0, 0.56, 0.035);
       torsoPiv.add(ch);
       addPartBox(torsoPiv, 0.072, 0.072, 0.024, SMat.polGold, 0, 0.44, frontZ + 0.02, 0, 0, Math.PI * 0.25);
     } else if (neckItem === "scarf") {
-      const sc = new THREE.Mesh(trackOwned(new THREE.TorusGeometry(0.155, 0.048, 8, 14)), matAccent);
+      const sc = new THREE.Mesh(SGeo.scarfTorus, matAccent);
       sc.rotation.x = Math.PI * 0.5; sc.position.set(0, 0.66, 0); torsoPiv.add(sc);
       addPartBox(torsoPiv, 0.095, 0.28, 0.036, matAccent, 0.08, 0.48, frontZ + 0.02, 0, 0, 0.08);
     } else if (neckItem === "bowtie") {
-      addPartBox(torsoPiv, 0.14, 0.06, 0.03, matAccent, 0, 0.62, frontZ + 0.01);
-      addPartBox(torsoPiv, 0.04, 0.04, 0.04, SMat.polGold, 0, 0.62, frontZ + 0.025);
+      // Sculpted Two-Wing Tailored Bowtie + Gleaming Gold Knot!
+      for (const s of [-1, 1]) {
+        const wing = new THREE.Mesh(SGeo.bowtieWing, matAccent);
+        wing.scale.set(1.0, 1.0, 0.45);
+        wing.position.set(s * 0.048, 0.618, frontZ + 0.012);
+        wing.rotation.z = s * Math.PI * 0.5;
+        torsoPiv.add(wing);
+      }
+      addPartBox(torsoPiv, 0.036, 0.036, 0.034, SMat.polGold, 0, 0.618, frontZ + 0.022);
     } else if (neckItem === "shiba_buddy") {
+      // Upgraded Shiba Shoulder Buddy w/ Glossy Eyes, Cute Brows, Red Collar + Gold Tag & Head-Bob!
       const sGrp = new THREE.Group();
       sGrp.position.set(shoulderX + 0.02, 0.67, 0.01);
       const sFur = trackOwned(new THREE.MeshStandardMaterial({ color: 0xd98a3c, roughness: 0.85 }));
       addPartBox(sGrp, 0.11, 0.10, 0.16, sFur, 0, 0.05, -0.02);
-      addPartBox(sGrp, 0.11, 0.11, 0.11, sFur, 0, 0.14, 0.05);
-      addPartBox(sGrp, 0.07, 0.05, 0.06, SMat.whiteSole, 0, 0.12, 0.10);
-      addPartBox(sGrp, 0.024, 0.020, 0.02, SMat.polTrim, 0, 0.135, 0.13);
-      for (const ex of [-0.035, 0.035]) {
-        const ear = new THREE.Mesh(trackOwned(new THREE.ConeGeometry(0.024, 0.055, 4)), sFur);
-        ear.position.set(ex, 0.21, 0.04); sGrp.add(ear);
+      addPartBox(sGrp, 0.118, 0.026, 0.04, SMat.redCollar, 0, 0.085, 0.04); // red collar
+      addPartBox(sGrp, 0.022, 0.022, 0.02, SMat.polGold,   0, 0.070, 0.062); // gold collar bell
+      shibaHead = new THREE.Group();
+      shibaHead.position.set(0, 0.14, 0.05);
+      addPartBox(shibaHead, 0.11, 0.11, 0.11, sFur, 0, 0, 0);
+      addPartBox(shibaHead, 0.072, 0.052, 0.06, SMat.whiteSole, 0, -0.02, 0.052);
+      addPartBox(shibaHead, 0.024, 0.020, 0.02, SMat.polTrim, 0, -0.005, 0.082); // cute nose
+      for (const ex of [-0.032, 0.032]) {
+        const ear = new THREE.Mesh(SGeo.shibaEar, sFur);
+        ear.position.set(ex, 0.072, -0.008); shibaHead.add(ear);
+        const eye = new THREE.Mesh(SGeo.shibaEye, SMat.polTrim);
+        eye.position.set(ex, 0.014, 0.056); shibaHead.add(eye);
+        addPartBox(shibaHead, 0.016, 0.010, 0.008, SMat.whiteSole, ex, 0.030, 0.055); // cute Shiba brow dot
       }
+      sGrp.add(shibaHead);
       shibaTail = addPartBox(sGrp, 0.028, 0.08, 0.028, sFur, 0, 0.10, -0.10, -0.45);
       torsoPiv.add(sGrp);
     }
@@ -910,29 +1047,36 @@ KK.AvatarBuilder = {
     const armUpperGeo = isFem ? SGeo.armUpperF : SGeo.armUpperM;
     const armForeGeo  = isFem ? SGeo.armForeF  : SGeo.armForeM;
     const handGeo     = isFem ? SGeo.handF     : SGeo.handM;
+    const cuffGeo     = isFem ? SGeo.cuffF     : SGeo.cuffM;
+    const pufArmGeo   = isFem ? SGeo.pufArmF   : SGeo.pufArmM;
 
-    // Articulated Left Arm + Left Elbow
-    const armL = new THREE.Group(); armL.position.set(shoulderX, 0.56, 0); torsoPiv.add(armL);
-    const armLUpper = new THREE.Mesh(armUpperGeo, matShirt);
-    armLUpper.position.y = -0.14; armLUpper.castShadow = true; armLUpper.receiveShadow = true; armL.add(armLUpper);
-    const elbowL = new THREE.Group(); elbowL.position.y = -0.28; armL.add(elbowL);
-    const armLFore = new THREE.Mesh(armForeGeo, matShirt);
-    armLFore.position.y = -0.14; armLFore.castShadow = true; armLFore.receiveShadow = true; elbowL.add(armLFore);
+    const buildArm = (sx) => {
+      const arm = new THREE.Group(); arm.position.set(sx, 0.56, 0); torsoPiv.add(arm);
+      const upper = new THREE.Mesh(armUpperGeo, matSleeve);
+      upper.position.y = -0.14; upper.castShadow = true; upper.receiveShadow = true; arm.add(upper);
+      const elbow = new THREE.Group(); elbow.position.y = -0.28; arm.add(elbow);
+      const fore = new THREE.Mesh(armForeGeo, matSleeve);
+      fore.position.y = -0.14; fore.castShadow = true; fore.receiveShadow = true; elbow.add(fore);
+      if (hasOuterSleeves) {
+        const cuff = new THREE.Mesh(cuffGeo, matCuff);
+        cuff.position.y = -0.245; cuff.castShadow = true; elbow.add(cuff);
+      }
+      if (outerStyle === "puffer") {
+        for (const py of [-0.08, -0.20]) {
+          const b1 = new THREE.Mesh(pufArmGeo, matOuter); b1.position.y = py; arm.add(b1);
+          const b2 = new THREE.Mesh(pufArmGeo, matOuter); b2.position.y = py; elbow.add(b2);
+        }
+      }
+      arm.rotation.order = "YXZ";
+      const hand = new THREE.Mesh(handGeo, matSkin); hand.position.y = -0.30; hand.castShadow = true; elbow.add(hand);
+      return { arm, elbow, hand };
+    };
+    const _armL = buildArm( shoulderX);
+    const _armR = buildArm(-shoulderX);
+    const armL = _armL.arm, elbowL = _armL.elbow, handL = _armL.hand;
+    const armR = _armR.arm, elbowR = _armR.elbow, handR = _armR.hand;
 
-    // Articulated Right Arm + Right Elbow
-    const armR = new THREE.Group(); armR.position.set(-shoulderX, 0.56, 0); torsoPiv.add(armR);
-    const armRUpper = new THREE.Mesh(armUpperGeo, matShirt);
-    armRUpper.position.y = -0.14; armRUpper.castShadow = true; armRUpper.receiveShadow = true; armR.add(armRUpper);
-    const elbowR = new THREE.Group(); elbowR.position.y = -0.28; armR.add(elbowR);
-    const armRFore = new THREE.Mesh(armForeGeo, matShirt);
-    armRFore.position.y = -0.14; armRFore.castShadow = true; armRFore.receiveShadow = true; elbowR.add(armRFore);
-    armL.rotation.order = "YXZ";
-    armR.rotation.order = "YXZ";
-    // Hands (mounted on elbows so they follow forearm bend!)
-    const handL = new THREE.Mesh(handGeo, matSkin); handL.position.y = -0.30; handL.castShadow = true; elbowL.add(handL);
-    const handR = new THREE.Mesh(handGeo, matSkin); handR.position.y = -0.30; handR.castShadow = true; elbowR.add(handR);
-
-    // Articulated Legs with Knee Joints + Chunky Streetwear Sneakers (custom color + crisp white sole!)
+    // Articulated Legs with Knee Joints + Detailed Streetwear Sneakers (custom color, toe-cap, tongue & laces!)
     const legX = isFem ? 0.13 : 0.14;
     const thighGeo = isFem ? SGeo.thighF : SGeo.thighM;
     const shinGeo  = isFem ? SGeo.shinF  : SGeo.shinM;
@@ -953,6 +1097,13 @@ KK.AvatarBuilder = {
       boot.position.set(0, -0.33, 0.04); boot.castShadow = true; boot.receiveShadow = true; knee.add(boot);
       const sole = new THREE.Mesh(soleGeo, SMat.whiteSole);
       sole.position.set(0, -0.40, 0.045); sole.castShadow = true; knee.add(sole);
+      // Detailed sneaker toe-cap bumper, tongue tab & 3 crisp white lace bars!
+      const sw = isFem ? 0.155 : 0.18;
+      addPartBox(knee, sw * 0.96, 0.055, 0.055, SMat.whiteSole, 0, -0.365, 0.165); // toe bumper
+      addPartBox(knee, sw * 0.56, 0.052, 0.032, matShoe,        0, -0.258, 0.105, -0.24); // sneaker tongue
+      for (let lc = 0; lc < 3; lc++) {
+        addPartBox(knee, sw * 0.52, 0.012, 0.018, SMat.whiteSole, 0, -0.285 - lc * 0.022, 0.125 + lc * 0.022);
+      }
       return { hip, knee };
     };
     const _legL = makeArticulatedLeg( legX);
@@ -1131,7 +1282,8 @@ KK.AvatarBuilder = {
       },
       animate(walkPhase, isMoving, carrying, repairing, isSprinting = false, equippedWid = null, extra = null) {
         const now = performance.now() * 0.001;
-        // Krasno-Blox lively micro-animations (blinking, wing flutter, halo hover, Shiba tail wag!)
+        const ex = extra || {};
+        // Lively micro-animations (blinking, wing flutter, halo hover, jetpack flames, Shiba buddy!)
         if (blinkLids) blinkLids.visible = ((now % 3.8) < 0.11);
         if (haloMesh) haloMesh.position.y = 0.52 + Math.sin(now * 3.0) * 0.025;
         if (wingL && wingR) {
@@ -1140,13 +1292,25 @@ KK.AvatarBuilder = {
           wingR.rotation.y = -fl;
         }
         if (shibaTail) shibaTail.rotation.z = Math.sin(now * 9.5) * 0.42;
+        if (shibaHead) {
+          shibaHead.rotation.y = Math.sin(now * 1.8) * 0.18;
+          shibaHead.rotation.z = Math.sin(now * 2.7) * 0.09;
+        }
+        if (jetFlames.length) {
+          const boost = (ex.isJumping || isSprinting) ? 1.55 : (isMoving ? 0.85 : 0.48);
+          for (let ji = 0; ji < jetFlames.length; ji++) {
+            const flick = 0.82 + 0.36 * Math.sin(now * 34 + ji * 1.9) * Math.cos(now * 21 + ji);
+            const sy = boost * flick;
+            const sx = 0.85 + (boost - 0.48) * 0.25;
+            jetFlames[ji].scale.set(sx, sy, sx);
+          }
+        }
         if (devRingOuter) devRingOuter.rotation.z = now * 0.75;
         if (devRingInner) devRingInner.rotation.z = -now * 1.15;
         if (devOrbitGrp) {
           devOrbitGrp.rotation.y = now * 1.35;
           devOrbitGrp.position.y = 0.52 + Math.sin(now * 2.4) * 0.04;
         }
-        const ex = extra || {};
         const parachuting = !!ex.parachuting;
         const chuteOpen   = !!ex.chuteOpen;
         const reloadFrac  = ex.reloadFrac || 0;
