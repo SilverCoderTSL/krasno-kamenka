@@ -1415,7 +1415,7 @@ Object.assign(KK.VehicleBuilder, {
       bore.rotation.y = Math.PI; bore.position.set(exX, exY, exZ - 0.136); chassis.add(bore);
       tips.push({ x: exX, y: exY, z: exZ - 0.22, dir: "rear" });
     } else if (vehicleId === "stallion_gt") {
-      tips.push({ x: -0.54, y: 0.280, z: -2.29, dir: "rear" }, { x: 0.54, y: 0.280, z: -2.29, dir: "rear" });
+      tips.push({ x: -0.472, y: 0.280, z: -2.575, dir: "rear" }, { x: 0.472, y: 0.280, z: -2.575, dir: "rear" });
     } else if (vehicleId === "valford_tauron") {
       tips.push({ x: -0.50, y: 0.285, z: -2.47, dir: "rear" }, { x: 0.50, y: 0.285, z: -2.47, dir: "rear" });
     } else if (vehicleId === "valford_v150") {
@@ -1425,7 +1425,7 @@ Object.assign(KK.VehicleBuilder, {
     } else if (vehicleId === "bowline_malibay") {
       tips.push({ x: -0.52, y: 0.272, z: -2.34, dir: "rear" }, { x: 0.52, y: 0.272, z: -2.34, dir: "rear" });
     } else if (vehicleId === "corsair_ss") {
-      tips.push({ x: -0.55, y: 0.305, z: -2.34, dir: "rear" }, { x: 0.55, y: 0.305, z: -2.34, dir: "rear" });
+      tips.push({ x: -0.490, y: 0.305, z: -2.618, dir: "rear" }, { x: 0.490, y: 0.305, z: -2.618, dir: "rear" });
     } else if (vehicleId === "dacia_sandero") {
       addTip(0.46, 0.22, -1.94, 0.032, 0.20);
     } else if (vehicleId === "delica") {

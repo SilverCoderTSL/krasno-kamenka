@@ -721,13 +721,19 @@ KK.VehiclePhysics = class VehiclePhysics {
       }
     }
 
-    if (this.autoShift && this.gear > 0 && this.engineRunning) {
-      if (this.rpm > effRedline * 0.91 && this.gear < gears.length && throttle > 0.2 && (this.wheelSlipRatio < 0.55 || wheelRpm * totalRatio > effRedline * 0.82)) {
+    if (this._autoShiftCd > 0) this._autoShiftCd = Math.max(0, this._autoShiftCd - dt);
+    if (this.autoShift && this.gear > 0 && this.engineRunning && !(this._autoShiftCd > 0)) {
+      const canShiftUnderSlip = (this.wheelSlipRatio < 0.65 || wheelRpm * totalRatio > effRedline * 0.80 || this.rpm > effRedline * 0.96);
+      if (this.rpm > effRedline * 0.91 && this.gear < gears.length && throttle > 0.2 && canShiftUnderSlip) {
         this.gear++;
+        this._autoShiftCd = 0.22;
         this.angVel.x -= 0.22 * throttle;
         if (throttle > 0.65) { this.backfireTimer = 0.14; this.justBackfired = true; }
       }
-      else if (this.rpm < eng.idleRpm + (effRedline - eng.idleRpm) * 0.26 && this.gear > 1) this.gear--;
+      else if (this.rpm < eng.idleRpm + (effRedline - eng.idleRpm) * 0.26 && this.gear > 1) {
+        this.gear--;
+        this._autoShiftCd = 0.18;
+      }
     }
 
     // Turbo boost governed by Intercooler & Exhaust Manifold health!
@@ -1465,8 +1471,12 @@ KK.VehiclePhysics = class VehiclePhysics {
         w.omega = vLong / Math.max(0.15, thisRadW);
         w.slipRatio = 0;
       } else {
-        // Phase 5: Coupled Wheel Inertia, Emergent Differentials, Longitudinal Pacejka & Real Pulsing ABS!
-        const wheelInertia = Math.max(0.85, 0.011 * spec.massKg * thisRadW * thisRadW);
+        // Phase 5: Coupled Wheel Inertia (including reflected engine+flywheel inertia through current gear ratio), Emergent Differentials, Longitudinal Pacejka & Real Pulsing ABS!
+        const drivenWheelCount = isAllWheel ? this.wheels.length : Math.max(1, this.wheels.length * 0.5);
+        const reflectedEngineInertia = (isDriven && this.gear !== 0 && !launchHeld)
+          ? Math.min(18.0, (0.14 * totalRatio * totalRatio) / drivenWheelCount)
+          : 0;
+        const wheelInertia = Math.max(0.85, 0.011 * spec.massKg * thisRadW * thisRadW) + reflectedEngineInertia;
         const driveTorque = effDrive * thisRadW;
         let brakeTorque = brakeF * thisRadW * brakeFade;
 

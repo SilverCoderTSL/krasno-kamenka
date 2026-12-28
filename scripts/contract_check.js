@@ -360,6 +360,62 @@ test("_getConvergedAimDir converges accurately on close sloped ground (8m) and b
   assert(convW.dot(expectedDir) > 0.999, "Expected crosshair to converge cleanly onto closer building wall");
 });
 
+test("StartMenu._computeVehicleTelemetry matches physics.js (no fake NA boost, realistic speed & 0-100)", () => {
+  const smSb = {
+    window: null,
+    document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} },
+    console,
+    Math,
+    THREE: sb.THREE,
+    KK: {}
+  };
+  smSb.window = smSb;
+  vm.createContext(smSb);
+  for (const rel of [
+    "js/config/vehicles_and_parts.js",
+    "js/config/vehicle_capabilities.js",
+    "js/start_menu.js"
+  ]) {
+    vm.runInContext(fs.readFileSync(path.join(root, rel), "utf8"), smSb, { filename: rel });
+  }
+  const fakeMenu = Object.create(smSb.KK.StartMenu.prototype);
+  fakeMenu.game = {
+    vehicleStates: {},
+    activeVehicleId: "uaz452",
+    _getVehicleArmorProfile: sb.KK.Game.prototype._getVehicleArmorProfile
+  };
+  fakeMenu._telemetryCache = new Map();
+
+  // Check NA sports cars do NOT receive fake +12 PSI turbo boost from default tuning
+  for (const vid of ["corsair_ss", "stallion_gt"]) {
+    const vst = smSb.KK.createDefaultVehicleState(vid);
+    const eng = smSb.KK.ENGINES[vst.engineId];
+    let naPeakHp = 0;
+    for (let rpm = eng.idleRpm || 800; rpm <= (eng.redline || 6500); rpm += 100) {
+      const hp = smSb.KK.computeEngineOutput(vst, rpm, 1.0, 0).hp;
+      if (hp > naPeakHp) naPeakHp = hp;
+    }
+    const t = fakeMenu._computeVehicleTelemetry(vid, vst);
+    assert(Math.abs(t.hp - Math.round(naPeakHp)) <= 5, `${vid} NA stock HP mismatch: got ${t.hp} vs 0-boost ${Math.round(naPeakHp)}`);
+    assert(t.maxSpeedKmh >= 200 && t.maxSpeedKmh <= 330, `${vid} top speed out of realistic range: ${t.maxSpeedKmh}`);
+    assert(t.accelS >= 3.0 && t.accelS <= 7.5, `${vid} 0-100s out of realistic range: ${t.accelS}`);
+    assert(t.quarterMileS >= 10.5 && t.quarterMileS <= 15.5, `${vid} 1/4-mile ET out of range: ${t.quarterMileS}`);
+    assert(t.hpPerTon > 200 && Number(t.latGripG) > 0.8, `${vid} expanded telemetry invalid`);
+  }
+
+  // Check factory turbo AWD car (GT-R R35) and stock utility van (UAZ-452) and MBT (T-72)
+  const gtr = fakeMenu._computeVehicleTelemetry("gtr_r35", smSb.KK.createDefaultVehicleState("gtr_r35"));
+  assert(gtr.maxSpeedKmh >= 250 && gtr.maxSpeedKmh <= 340, `gtr_r35 top speed unexpected: ${gtr.maxSpeedKmh}`);
+  assert(gtr.accelS >= 2.2 && gtr.accelS <= 5.0, `gtr_r35 0-100s unexpected: ${gtr.accelS}`);
+
+  const uaz = fakeMenu._computeVehicleTelemetry("uaz452", smSb.KK.createDefaultVehicleState("uaz452"));
+  assert(uaz.maxSpeedKmh >= 75 && uaz.maxSpeedKmh <= 145, `uaz452 top speed unexpected: ${uaz.maxSpeedKmh}`);
+
+  const t72 = fakeMenu._computeVehicleTelemetry("t72", smSb.KK.createDefaultVehicleState("t72"));
+  assert(t72.frontArmorMm >= 400, `t72 frontArmorMm expected >=400, got ${t72.frontArmorMm}`);
+  assert(t72.maxSpeedKmh >= 40 && t72.maxSpeedKmh <= 85, `t72 top speed unexpected: ${t72.maxSpeedKmh}`);
+});
+
 if (process.exitCode) {
   console.error("\nCONTRACT CHECK FAILED.");
   process.exit(1);

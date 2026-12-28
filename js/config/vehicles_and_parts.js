@@ -614,7 +614,7 @@ KK.ENGINES = {
     id: "valford_50v8", name: "5.0L Valford Coyote-50 DOHC V8", layout: "5.0L 32-Valve DOHC 90° V8",
     price: 22500, fuelType: "petrol", stockHp: 460, baseTorqueNm: 569,
     peakTorqueRpm: 4600, redlineRpm: 7400, idleRpm: 720, basePitch: 0.76, heatRate: 0.94,
-    throttleResp: 15.8, stockTurbo: false, stockBoostPsi: 0, antiLag: false,
+    throttleResp: 9.5, stockTurbo: false, stockBoostPsi: 0, antiLag: false,
     soundProfile: { subWave: "sine", bodyWave: "sawtooth", growlWave: "sawtooth", subMult: 0.50, bodyMult: 1.00, growlMult: 1.25, subLvl: 0.94, bodyLvl: 0.74, growlLvl: 0.58, filterBase: 205, filterMax: 2450, wobbleHz: 11.0, wobbleAmt: 0.24, airLvl: 0.12, warmth: 13 }
   },
   valford_35tt: {
@@ -628,7 +628,7 @@ KK.ENGINES = {
     id: "bowline_62v8", name: "6.2L Bowline LT-62 Small-Block OHV V8", layout: "6.2L Pushrod Small-Block V8",
     price: 23000, fuelType: "petrol", stockHp: 455, baseTorqueNm: 617,
     peakTorqueRpm: 4400, redlineRpm: 6600, idleRpm: 660, basePitch: 0.68, heatRate: 0.92,
-    throttleResp: 16.0, stockTurbo: false, stockBoostPsi: 0, antiLag: false,
+    throttleResp: 9.0, stockTurbo: false, stockBoostPsi: 0, antiLag: false,
     soundProfile: { subWave: "sine", bodyWave: "sawtooth", growlWave: "sawtooth", subMult: 0.50, bodyMult: 1.00, growlMult: 1.252, subLvl: 1.04, bodyLvl: 0.78, growlLvl: 0.62, filterBase: 185, filterMax: 2250, wobbleHz: 12.2, wobbleAmt: 0.28, airLvl: 0.13, warmth: 15 }
   },
   bowline_20t: {
@@ -2289,7 +2289,7 @@ KK.ensurePartsInitialized = function(vState) {
       : ((vState.vehicleId === "gtr_r35" || vState.vehicleId === "gr_gt" || vState.vehicleId === "adder_vx" || vState.vehicleId === "porsche_dakar" || vState.vehicleId === "wrx" || vState.vehicleId === "evo" || vState.vehicleId === "nsx_typer" || vState.vehicleId === "toroferro_v10" || vState.vehicleId === "toroferro_v12" || vState.vehicleId === "stallion_gt" || vState.vehicleId === "corsair_ss") ? "street_sport" : "all_terrain");
   }
   if (!vState.tireBrand || !KK.TIRE_BRANDS[vState.tireBrand]) {
-    vState.tireBrand = (vState.vehicleId === "gtr_r35" || vState.vehicleId === "gr_gt" || vState.vehicleId === "adder_vx" || vState.vehicleId === "porsche_dakar" || vState.vehicleId === "wrx" || vState.vehicleId === "evo" || vState.vehicleId === "nsx_typer" || vState.vehicleId === "toroferro_v10" || vState.vehicleId === "toroferro_v12") ? "kurogane"
+    vState.tireBrand = (vState.vehicleId === "gtr_r35" || vState.vehicleId === "gr_gt" || vState.vehicleId === "adder_vx" || vState.vehicleId === "porsche_dakar" || vState.vehicleId === "wrx" || vState.vehicleId === "evo" || vState.vehicleId === "nsx_typer" || vState.vehicleId === "toroferro_v10" || vState.vehicleId === "toroferro_v12" || vState.vehicleId === "stallion_gt" || vState.vehicleId === "corsair_ss") ? "kurogane"
       : ((vState.vehicleId === "btr80" || vState.vehicleId === "humvee" || vState.vehicleId === "mega_cruiser") ? "boreal" : "volgaworks");
   }
   if (vState.upgrades && typeof vState.upgrades.btrTurret === "undefined") vState.upgrades.btrTurret = false;

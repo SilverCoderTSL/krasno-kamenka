@@ -1434,9 +1434,9 @@ KK.StartMenu = class StartMenu {
   }
 
   // =========================================================================
-  // REAL PHYSICS-BASED TELEMETRY CALCULATOR FOR ALL VEHICLES
-  // Computes actual Max Speed (km/h), 0-100 km/h (s), Turning Radius & Agility,
-  // Live Peak Power (HP), Peak Torque (Nm), and Mass / Armor Tier
+  // REAL PHYSICS-BASED TELEMETRY CALCULATOR FOR ALL VEHICLES (v32.61.0)
+  // Matches physics.js boost gating, aeroCd, frontalArea, speed-proportional
+  // rolling drag, gear-by-gear torque curves & 400m launch integration!
   // =========================================================================
   _computeVehicleTelemetry(vid, vstOverride = null) {
     const v = KK.VEHICLES && KK.VEHICLES[vid];
@@ -1444,23 +1444,34 @@ KK.StartMenu = class StartMenu {
     const vst = vstOverride || (g && g.ownedVehicles && g.ownedVehicles[vid]) || (KK.createDefaultVehicleState ? KK.createDefaultVehicleState(vid) : null);
     let cacheKey = null;
     if (!vstOverride && this._telemetryCache) {
-      cacheKey = `${vid}|${(vst && vst.engineId) || ""}|${(vst && vst.tireCompound) || ""}|${JSON.stringify((vst && vst.tuning) || {})}|${JSON.stringify((vst && vst.upgrades) || {})}`;
+      cacheKey = `${vid}|${(vst && vst.engineId) || ""}|${(vst && vst.tireCompound) || ""}|${(vst && vst.tireBrand) || ""}|${JSON.stringify((vst && vst.tuning) || {})}|${JSON.stringify((vst && vst.upgrades) || {})}`;
       const hit = this._telemetryCache.get(cacheKey);
       if (hit) return hit;
     }
     if (!v) {
-      return { maxSpeedKmh: 120, speedPct: 30, accelS: 12.0, accelPct: 30, turnRadiusM: 6.5, handlingPct: 45, hp: 100, powerPct: 25, tq: 180, torquePct: 25, mass: 2000, armorTier: 1, armorPct: 25, eng: null };
+      return {
+        maxSpeedKmh: 120, speedPct: 30, accelS: 12.0, accelPct: 30,
+        quarterMileS: 18.0, quarterMileKmh: 120, turnRadiusM: 6.5, handlingPct: 45,
+        hp: 100, powerPct: 25, tq: 180, torquePct: 25, hpPerTon: 50, redlineRpm: 5500,
+        mass: 2000, armorTier: 1, armorPct: 25, frontArmorMm: 6,
+        gearCount: 5, driveLabel: "4WD", tireLabel: "ALL TERRAIN", latGripG: 0.9,
+        fuelCap: 60, cargoSlots: 2, eng: null
+      };
     }
 
     const eng = (KK.ENGINES && KK.ENGINES[(vst && vst.engineId) || v.stockEngineId]) || (KK.ENGINES && KK.ENGINES.umz_24);
     const tun = (vst && vst.tuning) || {};
     const upg = (vst && vst.upgrades) || {};
+    const id = v.id || vid;
 
-    // 1. Live Peak HP, Peak Torque & Effective Redline via native KK.computeEngineOutput
-    let maxBoost = eng && eng.stockTurbo ? (eng.stockBoostPsi || 12) : 0;
-    if (upg.twinTurboKit) maxBoost = Math.max(maxBoost, 22);
-    else if (upg.turboKit) maxBoost = Math.max(maxBoost, 15);
-    if (typeof tun.boostPsi === "number" && tun.boostPsi > maxBoost) maxBoost = tun.boostPsi;
+    // 1. Exact physics.js Boost Gating (NEVER applies fake turbo boost to naturally aspirated cars!)
+    const icEff = (vst && KK.getPartPerf) ? Math.max(0.45, Math.min(1.25, KK.getPartPerf(vst, "intercooler"))) : 1.0;
+    const exhEff = (vst && KK.getPartPerf) ? Math.max(0.45, Math.min(1.25, KK.getPartPerf(vst, "exhaustManifold"))) : 1.0;
+    const hasTurbo = !!(upg.turboKit || upg.twinTurboKit);
+    const tunBoost = (typeof tun.boostPsi === "number") ? tun.boostPsi : (eng && eng.stockTurbo ? (eng.stockBoostPsi || 12) : 0);
+    const maxBoost = (hasTurbo
+      ? Math.max(0, tunBoost)
+      : (eng && eng.stockTurbo ? Math.min(eng.stockBoostPsi || 14, tunBoost) : 0)) * Math.min(1.12, (icEff + exhEff) * 0.5);
 
     let peakHp = (eng && eng.stockHp) || 100;
     let peakTq = (eng && eng.baseTorqueNm) || 180;
@@ -1470,11 +1481,12 @@ KK.StartMenu = class StartMenu {
     if (typeof KK.computeEngineOutput === "function" && vst) {
       let bestHp = 0;
       let bestTq = 0;
-      const probe0 = KK.computeEngineOutput(vst, idleRpm + 200, 1.0, maxBoost);
+      const probe0 = KK.computeEngineOutput(vst, idleRpm + 200, 1.0, 0);
       effRedline = probe0.redline || effRedline;
-      for (let s = 0; s <= 12; s++) {
-        const rpm = idleRpm + ((effRedline * 0.99 - idleRpm) * s) / 12;
-        const out = KK.computeEngineOutput(vst, rpm, 1.0, maxBoost);
+      for (let s = 0; s <= 16; s++) {
+        const rpm = idleRpm + ((effRedline * 0.99 - idleRpm) * s) / 16;
+        const spool = Math.max(0, Math.min(1, (rpm - idleRpm * 1.30) / (effRedline * 0.40)));
+        const out = KK.computeEngineOutput(vst, rpm, 1.0, maxBoost * spool);
         if (out.hp > bestHp) bestHp = out.hp;
         if (out.torqueNm > bestTq) bestTq = out.torqueNm;
       }
@@ -1482,65 +1494,114 @@ KK.StartMenu = class StartMenu {
       if (bestTq > 10) peakTq = Math.round(bestTq);
     }
 
-    // 2. Real Max Speed (km/h) = min(Gearing Redline Speed, Aero/Power-Balance Speed)
+    // 2. Exact physics.js Drivetrain, Aero Drag & Speed-Proportional Rolling Resistance
     const mass = v.massKg || 2000;
     const gears = (Array.isArray(tun.gears) && tun.gears.length) ? tun.gears : (v.defaultGears || [3.6, 2.1, 1.4, 1.0, 0.82]);
+    const validGears = gears.filter((r) => r > 0.1).sort((a, b) => b - a);
     const finalDrive = (typeof tun.finalDrive === "number" && tun.finalDrive > 0) ? tun.finalDrive : (v.defaultFinalDrive || 3.9);
-    const tireScale = (typeof tun.tireScale === "number" && tun.tireScale > 0) ? tun.tireScale : 1.0;
-    const wheelRad = ((v.wheelRadius || 0.38) + (upg.mudTires ? 0.06 : 0)) * tireScale;
-    const topGear = Math.min(...gears.filter((r) => r > 0.1));
-    const vGearMs = (effRedline / Math.max(0.4, topGear * finalDrive)) * (2 * Math.PI * wheelRad) / 60;
+    const tireScale = (typeof tun.tireSizeScale === "number" && tun.tireSizeScale > 0)
+      ? Math.max(0.75, Math.min(1.35, tun.tireSizeScale))
+      : ((typeof tun.tireScale === "number" && tun.tireScale > 0) ? tun.tireScale : 1.0);
+    const mudActive = !!(upg.mudTires && !(vst && vst.stowedUpgrades && vst.stowedUpgrades.mudTires));
+    const wheelRad = Math.max(0.22, ((v.wheelRadius || 0.38) + (mudActive ? 0.06 : 0)) * tireScale);
 
-    // Match physics.js aeroCd + frontal area + rolling resistance
-    const id = v.id || vid;
-    let aeroCd = (typeof v.aeroCd === "number") ? v.aeroCd : null;
-    if (aeroCd === null) {
-      if (id === "uaz452" || id === "kamaz" || id === "humvee") aeroCd = 0.78;
-      else if (id === "gr_gt" || id === "nsx_typer" || id === "toroferro_v10" || id === "toroferro_v12") aeroCd = 0.28;
-      else if (id === "wrx" || id === "evo" || id === "gtr_r35" || id === "adder_vx") aeroCd = 0.34;
-      else aeroCd = 0.55;
+    // Match physics.js _resolveSpecProfile aeroCd + wingDragMult + frontalArea = W * H
+    let baseAeroCd = (typeof v.aeroCd === "number")
+      ? v.aeroCd
+      : ((typeof v.aeroDrag === "number") ? v.aeroDrag : null);
+    if (baseAeroCd === null) {
+      if (id === "uaz452" || id === "kamaz" || id === "humvee") baseAeroCd = 0.78;
+      else if (id === "gr_gt" || id === "nsx_typer" || id === "toroferro_v10" || id === "toroferro_v12" || id === "porsche_dakar") baseAeroCd = 0.28;
+      else if (id === "wrx" || id === "evo" || id === "gtr_r35" || id === "adder_vx" || id === "stallion_gt" || id === "corsair_ss") baseAeroCd = 0.34;
+      else baseAeroCd = 0.55;
     }
-    const tireComp = (KK.TIRE_COMPOUNDS && KK.TIRE_COMPOUNDS[(vst && vst.tireCompound) || "all_terrain"]) || { dragMult: 1.0, grip: { asphalt: 1.0 } };
-    const frontalArea = Math.max(1.65, (v.bodyWidth || 1.85) * (v.bodyHeight || 1.55) * 0.76);
-    const crr = (v.isTracked ? 0.055 : 0.016) * (tireComp.dragMult || 1.0);
-    const wheelWatts = peakHp * 745.7 * (v.isTracked ? 0.74 : 0.86);
+    const aeroTrim = (typeof tun.aeroTrim === "number" && Number.isFinite(tun.aeroTrim)) ? Math.max(0.50, Math.min(1.50, tun.aeroTrim)) : 1.0;
+    const baseAeroCl = (typeof v.aeroDownforceCl === "number") ? v.aeroDownforceCl : 0.06;
+    const wingDragMult = (baseAeroCl >= 0.15) ? (1.0 + (aeroTrim - 1.0) * 0.24) : 1.0;
+    const aeroCd = baseAeroCd * wingDragMult;
+    const frontalArea = (v.bodyWidth || 1.85) * (v.bodyHeight || 1.55);
+    const airDragK = 0.6125 * aeroCd * frontalArea;
 
-    // Solve 0.5 * 1.225 * Cd * A * v^3 + crr * m * g * v = wheelWatts
-    let vAeroMs = 35;
-    for (let it = 0; it < 10; it++) {
-      const f = 0.6125 * aeroCd * frontalArea * vAeroMs * vAeroMs * vAeroMs + crr * mass * 9.81 * vAeroMs - wheelWatts;
-      const df = 1.8375 * aeroCd * frontalArea * vAeroMs * vAeroMs + crr * mass * 9.81;
-      vAeroMs = Math.max(5, vAeroMs - f / Math.max(1, df));
-    }
-    const maxSpeedKmh = Math.max(35, Math.round(Math.min(vGearMs, vAeroMs) * 3.6));
+    const tireCompKey = (vst && vst.tireCompound) || "all_terrain";
+    const tireComp = (KK.TIRE_COMPOUNDS && KK.TIRE_COMPOUNDS[tireCompKey]) || { name: "All-Terrain", dragMult: 1.0, grip: { asphalt: 1.0 } };
+    const tireBrand = (KK.TIRE_BRANDS && KK.TIRE_BRANDS[(vst && vst.tireBrand) || "volgaworks"]) || { gripMult: 1.0 };
+    const tarmacGrip = ((tireComp.grip && tireComp.grip.asphalt) || 1.0) * (tireBrand.gripMult || 1.0);
+    // Match physics.js asphalt rolling drag: fRoll = v * rollingDrag * (m * g * 0.055)
+    const rollingDrag = (v.isTracked ? 0.030 : 0.018) * (tireComp.dragMult || 1.0);
+    const rollK = rollingDrag * mass * 9.81 * 0.055;
+    const trackTorqueBoost = v.isSchreckensfurst ? 1.42 : (v.isTracked ? 1.24 : 1.0);
+    const effDrv = v.isTracked ? 0.84 : 0.90;
 
-    // 3. Real 0–100 km/h Acceleration (s) via 20-step launch integration
-    const firstGear = Math.max(...gears.filter((r) => r > 0.1));
-    const driveType = String(v.driveType || "4WD_FULL").toUpperCase();
-    const isAwd = /4WD|AWD|6X6|8X8/.test(driveType) || !!v.isTracked;
-    const tarmacGrip = (tireComp.grip && tireComp.grip.asphalt) || 1.0;
-    const muLaunch = (v.isTracked ? 1.05 : 0.96) * tarmacGrip * (isAwd ? 0.94 : 0.58);
-    const fTractionMax = muLaunch * mass * 9.81;
-    const fGear1 = (peakTq * firstGear * finalDrive * 0.86) / Math.max(0.22, wheelRad);
-    const targetV = 100 / 3.6; // 27.78 m/s
-    let accelS = 0;
-    if (maxSpeedKmh < 102) {
-      accelS = 26.0;
-    } else {
-      const steps = 20;
-      const dv = targetV / steps;
-      for (let i = 0; i < steps; i++) {
-        const vm = (i + 0.5) * dv;
-        const fDrive = Math.min(fTractionMax, Math.min(fGear1, wheelWatts / Math.max(4.5, vm)));
-        const fDrag = 0.6125 * aeroCd * frontalArea * vm * vm + crr * mass * 9.81;
-        const a = Math.max(0.35, (fDrive - fDrag) / mass);
-        accelS += dv / a;
+    // Helper: best available wheel drive force (N) at speed vMs across all gears
+    const evalWheelDriveN = (vMs) => {
+      const wheelRpm = (vMs / (2 * Math.PI * wheelRad)) * 60;
+      let bestF = 0;
+      for (let gi = 0; gi < validGears.length; gi++) {
+        const tot = validGears[gi] * finalDrive;
+        const rpm = Math.max(idleRpm + 250, wheelRpm * tot);
+        if (rpm >= effRedline * 0.995) continue;
+        const spool = Math.max(0, Math.min(1, (rpm - idleRpm * 1.30) / (effRedline * 0.40)));
+        const tq = (typeof KK.computeEngineOutput === "function" && vst)
+          ? KK.computeEngineOutput(vst, rpm, 1.0, maxBoost * spool).torqueNm
+          : peakTq;
+        const f = (tq * tot * effDrv * trackTorqueBoost) / wheelRad;
+        if (f > bestF) bestF = f;
       }
-      accelS += 0.35; // shift & reaction allowance
-    }
-    accelS = Math.max(1.9, Math.min(30.0, accelS));
+      return bestF;
+    };
 
-    // 4. Real Handling & Turning Radius (meters + agility %)
+    // Solve true gear-limited & drag-balanced Top Speed (m/s)
+    const topGear = validGears[validGears.length - 1] || 0.75;
+    const vGearMaxMs = (effRedline * 0.99 / Math.max(0.4, topGear * finalDrive)) * (2 * Math.PI * wheelRad) / 60;
+    let vTopMs = 5;
+    for (let vTest = 6; vTest <= vGearMaxMs + 1.5; vTest += 1.5) {
+      const fDrive = evalWheelDriveN(vTest);
+      const fDrag = airDragK * vTest * vTest + rollK * vTest;
+      if (fDrive <= fDrag) {
+        // Refine with 6-step binary search between vTest - 1.5 and vTest
+        let lo = Math.max(4, vTest - 1.5), hi = vTest;
+        for (let it = 0; it < 6; it++) {
+          const mid = (lo + hi) * 0.5;
+          if (evalWheelDriveN(mid) > airDragK * mid * mid + rollK * mid) lo = mid; else hi = mid;
+        }
+        vTopMs = (lo + hi) * 0.5;
+        break;
+      }
+      vTopMs = Math.min(vTest, vGearMaxMs);
+    }
+    const maxSpeedKmh = Math.max(25, Math.round(Math.min(vGearMaxMs, vTopMs) * 3.6));
+
+    // 3. True Launch Simulation: 0–100 km/h (s) AND 1/4-Mile (400m) ET & Trap Speed!
+    const driveType = String(v.driveType || "4WD_FULL").toUpperCase();
+    const isAwd = /4WD|AWD|6WD|8WD|6X6|8X8/.test(driveType) || !!v.isTracked;
+    const isFwd = /FWD/.test(driveType);
+    const drivenWeightFrac = v.isTracked ? 1.0 : (isAwd ? 0.96 : (isFwd ? 0.54 : 0.52));
+    const fTractionMax = (v.isTracked ? 1.45 : 0.96) * tarmacGrip * drivenWeightFrac * mass * 9.81;
+
+    let simV = 0, simDist = 0, simT = 0;
+    let accelS = null, qmS = null, qmV = 0;
+    const simDt = 0.05;
+    const target100Ms = 100 / 3.6;
+    for (let step = 0; step < 650; step++) {
+      const fRaw = evalWheelDriveN(simV);
+      const fDrive = Math.min(fTractionMax, fRaw);
+      const fDrag = airDragK * simV * simV + rollK * simV;
+      const a = Math.max(0.0, (fDrive - fDrag) / mass);
+      simV = Math.min(vTopMs, simV + a * simDt);
+      simDist += simV * simDt;
+      simT += simDt;
+      if (accelS === null && simV >= target100Ms) accelS = simT + 0.25;
+      if (qmS === null && simDist >= 402.336) { qmS = simT + 0.25; qmV = simV; }
+      if (accelS !== null && qmS !== null) break;
+      if (a < 0.02 && simT > 5) break;
+    }
+    if (accelS === null) accelS = maxSpeedKmh < 102 ? 28.0 : Math.min(30.0, simT + 0.3);
+    if (qmS === null) { qmS = Math.min(45.0, simT + (402.336 - simDist) / Math.max(4, simV)); qmV = simV; }
+    accelS = Math.max(1.8, Math.min(30.0, accelS));
+    const quarterMileS = Math.max(7.5, Math.min(45.0, qmS));
+    const quarterMileKmh = Math.max(25, Math.round(qmV * 3.6));
+
+    // 4. Real Handling, Turning Radius & Peak Lateral Grip (G)
     let minZ = 99, maxZ = -99;
     if (Array.isArray(v.wheels) && v.wheels.length >= 2) {
       for (const w of v.wheels) {
@@ -1551,7 +1612,7 @@ KK.StartMenu = class StartMenu {
     const wheelbase = (maxZ > minZ) ? (maxZ - minZ) : ((v.bodyLen || 4.4) * 0.62);
     const effSteerDeg = Math.max(v.maxSteerDeg || 36, upg.driftKit ? 62 : 36);
     const turnRadiusM = v.isTracked
-      ? 3.2 // neutral-steer pivot turn
+      ? 3.2
       : Math.max(3.4, Math.min(16.0, wheelbase / Math.sin((effSteerDeg * Math.PI) / 180)));
 
     const antiRollNorm = Math.min(1.0, ((v.baseAntiRoll || 10000) / Math.max(1000, mass)) / 10.5);
@@ -1559,12 +1620,17 @@ KK.StartMenu = class StartMenu {
     const turnScore = Math.max(0, Math.min(1, (11.5 - turnRadiusM) / 7.5));
     const clsBonus = (v.agileSteer ? 10 : 0) + (this._classifyStartVehicle(v) === "street" ? 18 : 0) + (v.isTracked ? -14 : 0);
     const handlingPct = Math.max(18, Math.min(100, Math.round(24 + turnScore * 32 + antiRollNorm * 18 + cogScore * 14 + (tarmacGrip - 1.0) * 28 + clsBonus)));
+    const latGripG = +Math.max(0.55, Math.min(1.85, (v.isTracked ? 0.72 : 0.94 * tarmacGrip) * (0.94 + cogScore * 0.14))).toFixed(2);
 
-    // 5. Armor Tier (matching physics.js getArmorTier) & Mass
+    // 5. Armor Tier, Frontal RHAe & Power-to-Weight
+    const caps = KK.getVehicleCaps ? KK.getVehicleCaps(v) : {};
     let armorTier = 1;
     if (typeof v.armorTier === "number") armorTier = v.armorTier;
-    else if (v.isSchreckensfurst || id === "t72" || id === "harimau") armorTier = 3;
-    else if (["shilka", "btr80", "komodo_turret", "komodo_std", "komodo_recon", "maz537"].includes(id)) armorTier = 2;
+    else if (caps.isTank || v.isSchreckensfurst || id === "t72" || id === "harimau") armorTier = 3;
+    else if (caps.isApc || caps.isArmored || id === "maz537") armorTier = 2;
+    const armProf = (g && g._getArmorProfile) ? g._getArmorProfile(v, vst) : null;
+    const frontArmorMm = armProf ? Math.round(armProf.front || 6) : (armorTier >= 3 ? 460 : (armorTier === 2 ? 26 : 6));
+    const hpPerTon = Math.round(peakHp / Math.max(0.5, mass / 1000));
 
     // Bar percentages (calibrated across full fleet from 80 HP UAZ to 1600 HP tanks & 380 km/h hypercars)
     const speedPct = Math.max(12, Math.min(100, Math.round((maxSpeedKmh / 360) * 100)));
@@ -1573,20 +1639,34 @@ KK.StartMenu = class StartMenu {
     const torquePct = Math.max(12, Math.min(100, Math.round((Math.log10(Math.max(100, peakTq)) - 2.0) / 1.72 * 100)));
     const armorPct = Math.max(15, Math.min(100, Math.round(Math.min(58, (mass / 12000) * 58) + (armorTier - 1) * 22 + (v.isTracked ? 12 : 0))));
 
+    const driveLabel = (v.driveType || "4WD").replace(/_/g, " ") + (v.factoryRearLsd ? " • LSD" : "");
+    const tireLabel = String(tireComp.short || tireComp.name || tireCompKey).toUpperCase().replace(/_/g, " ");
+
     const result = {
       maxSpeedKmh,
       speedPct,
       accelS,
       accelPct,
+      quarterMileS,
+      quarterMileKmh,
       turnRadiusM,
       handlingPct,
+      latGripG,
       hp: peakHp,
+      hpPerTon,
+      redlineRpm: Math.round(effRedline),
       powerPct,
       tq: peakTq,
       torquePct,
       mass,
       armorTier,
       armorPct,
+      frontArmorMm,
+      gearCount: validGears.length,
+      driveLabel,
+      tireLabel,
+      fuelCap: v.fuelCapacity || 60,
+      cargoSlots: v.cargoSlots || 0,
       eng
     };
     if (cacheKey && this._telemetryCache) {
@@ -1611,8 +1691,11 @@ KK.StartMenu = class StartMenu {
     const selAir = this.selectedAirstripId ? (KK.AIRSTRIPS || []).find((a) => a.id === this.selectedAirstripId) : null;
     const spawnLbl = selAir ? ("✈ " + selAir.name.split(" (")[0]) : (selPort ? selPort.name : (tw ? tw.name.split(" (")[0] : "HQ"));
     const accelTxt = stats.maxSpeedKmh < 102 ? "LOW GEAR" : `${stats.accelS.toFixed(1)} s`;
-    const turnTxt = v.isTracked ? "PIVOT • " + stats.handlingPct + "%" : `${stats.turnRadiusM.toFixed(1)}m • ${stats.handlingPct}%`;
-    const armorLbl = stats.armorTier >= 3 ? "T3 MBT" : (stats.armorTier === 2 ? "T2 ARMOR" : "T1");
+    const turnTxt = v.isTracked ? "PIVOT • " + stats.handlingPct + "%" : `${stats.turnRadiusM.toFixed(1)}m • ${stats.latGripG}G`;
+    const armorLbl = stats.armorTier >= 3
+      ? `T3 • ${stats.frontArmorMm}mm`
+      : (stats.armorTier === 2 ? `T2 • ${stats.frontArmorMm}mm` : "T1");
+    const redlineTxt = (stats.redlineRpm / 1000).toFixed(1) + "k";
 
     const barRow = (lbl, valTxt, pct, delayMs) => `
       <div class="sm-perf-row">
@@ -1630,17 +1713,23 @@ KK.StartMenu = class StartMenu {
         <div style="min-width:0;">
           <div class="sm-rig-class-badge">${mood.badge}</div>
           <div class="sm-rig-card-name">${v.name}</div>
-          <div class="sm-rig-card-sub">${eng ? (eng.layout + " • " + (eng.fuelType || "PETROL").toUpperCase() + " • " + (v.driveType || "4WD").replace(/_/g, " ")) : v.category}</div>
+          <div class="sm-rig-card-sub">${eng ? (eng.layout + " • " + (eng.fuelType || "PETROL").toUpperCase() + " • " + stats.driveLabel) : v.category}</div>
         </div>
         <span class="sm-rig-card-spawn">SPAWN // ${spawnLbl}</span>
       </div>
       <div class="sm-perf-bars sm-perf-grid-2">
         ${barRow("TOP SPEED", stats.maxSpeedKmh + " KM/H", stats.speedPct, 0)}
         ${barRow("0–100 KM/H", accelTxt, stats.accelPct, 40)}
-        ${barRow("TURN / AGILITY", turnTxt, stats.handlingPct, 80)}
-        ${barRow("POWER", stats.hp + " HP", stats.powerPct, 120)}
-        ${barRow("TORQUE", stats.tq + " Nm", stats.torquePct, 160)}
+        ${barRow("TURN / GRIP", turnTxt, stats.handlingPct, 80)}
+        ${barRow("POWER / P:W", `${stats.hp} HP • ${stats.hpPerTon}/T`, stats.powerPct, 120)}
+        ${barRow("TORQUE / RPM", `${stats.tq} Nm • ${redlineTxt}`, stats.torquePct, 160)}
         ${barRow("MASS / ARMOR", (stats.mass / 1000).toFixed(1) + "T • " + armorLbl, stats.armorPct, 200)}
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:8px;padding-top:6px;border-top:1px solid rgba(148,163,184,0.18);font-size:10px;color:#94a3b8;font-family:monospace;letter-spacing:0.3px;">
+        <span>🏁 1/4 MI: <b style="color:#e2e8f0;">${stats.quarterMileS.toFixed(1)}s @ ${stats.quarterMileKmh} km/h</b></span>
+        <span>⚙️ <b style="color:#e2e8f0;">${stats.gearCount}-SPD</b></span>
+        <span>🛞 <b style="color:#e2e8f0;">${stats.tireLabel}</b></span>
+        <span>⛽ <b style="color:#e2e8f0;">${stats.fuelCap}L</b>${stats.cargoSlots > 0 ? ` • 📦 <b style="color:#e2e8f0;">${stats.cargoSlots}</b>` : ""}</span>
       </div>`;
 
     // Trigger CSS animation sweep from 0% -> target% on next frame!

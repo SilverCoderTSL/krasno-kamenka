@@ -234,8 +234,8 @@ Object.assign(KK.VehicleBuilder, {
     const flameMeshes = [];
     const CAR_EXHAUST_FALLBACK = {
       stallion_gt: [
-        { x: -0.58, y: 0.28, z: -2.43, dir: "rear" },
-        { x:  0.58, y: 0.28, z: -2.43, dir: "rear" }
+        { x: -0.472, y: 0.280, z: -2.575, dir: "rear" },
+        { x:  0.472, y: 0.280, z: -2.575, dir: "rear" }
       ],
       valford_tauron: [
         { x: -0.50, y: 0.285, z: -2.62, dir: "rear" },
@@ -252,8 +252,8 @@ Object.assign(KK.VehicleBuilder, {
         { x: -0.98, y: 0.36, z: -2.52, dir: "left" }
       ],
       corsair_ss: [
-        { x: -0.58, y: 0.305, z: -2.44, dir: "rear" },
-        { x:  0.58, y: 0.305, z: -2.44, dir: "rear" }
+        { x: -0.490, y: 0.305, z: -2.618, dir: "rear" },
+        { x:  0.490, y: 0.305, z: -2.618, dir: "rear" }
       ]
     };
     const tipList = (exhaustTips && exhaustTips.length > 0)
@@ -345,12 +345,12 @@ Object.assign(KK.VehicleBuilder, {
       humvee:         [0,     0.580, -2.504],
       humvee_recon:   [0,     0.580, -2.504],
       humvee_turret:  [0,     0.580, -2.504],
-      stallion_gt:    [0,     0.550, -2.405],
+      stallion_gt:    [0,     0.550, -2.452],
       valford_tauron: [0,     0.420, -2.615],
       valford_v150:   [0,     0.490, -3.040],
       bowline_malibay:[0,     0.515, -2.455],
       bowline_silvano1500:[0, 0.480, -3.030],
-      corsair_ss:     [0,     0.565, -2.445],
+      corsair_ss:     [0,     0.565, -2.475],
     };
     const fPlate = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.15), plateMat);
     if (!spec.isTracked && !NO_FRONT_PLATE.has(vehicleId)) {
