@@ -763,39 +763,39 @@ KK.HOUSING_DISTRICT = {
 
 KK.HOUSE_VARIANTS = {
   dacha: {
-    id: "dacha", name: "Cozy Country Dacha", price: 15000, bedrooms: 1, floors: 1, hasPool: false, hasHelipad: false, hasDj: false,
-    wallColor: "#b8895c", accentColor: "#4a3222", roofColor: "#5c2c24",
-    desc: "Warm rustic timber cabin with covered porch, living/kitchenette, 3-ch TV, home radio, 1 cozy bedroom & backyard campfire."
+    id: "dacha", name: "Cozy A-Frame Timber Cabin", price: 15000, bedrooms: 1, floors: 1, hasPool: false, hasHelipad: false, hasDj: false,
+    wallColor: "#b8895c", accentColor: "#4a3222", roofColor: "#3e2723",
+    desc: "Dramatic steep-peaked A-frame cabin with floor-to-peak panoramic glass gable, timber wrap deck, stone hearth, 3-ch TV, home radio & campfire."
   },
   cottage: {
-    id: "cottage", name: "Kamenka Family Cottage", price: 85000, bedrooms: 2, floors: 1, hasPool: false, hasHelipad: false, hasDj: false,
-    wallColor: "#e6dcc8", accentColor: "#526856", roofColor: "#3d4c59",
-    desc: "Classic suburban clapboard home with 2 bedrooms, full kitchen, living lounge, covered carport & backyard BBQ grill."
+    id: "cottage", name: "Suburban Craftsman Split-Level", price: 85000, bedrooms: 2, floors: 1, hasPool: false, hasHelipad: false, hasDj: false,
+    wallColor: "#efe7d6", accentColor: "#3f5e4d", roofColor: "#334155",
+    desc: "L-shaped twin-wing Craftsman home with asymmetric pitched roofs, tall stone fireplace chimney, covered wrap porch, carport & backyard BBQ."
   },
   townhouse: {
-    id: "townhouse", name: "Mid-Century Townhouse", price: 220000, bedrooms: 2, floors: 2, hasPool: false, hasHelipad: false, hasDj: false,
-    wallColor: "#f2e9dc", accentColor: "#c87d55", roofColor: "#334155",
-    desc: "Two-story MiSide-style home with walkable interior staircase, 2 enclosed upstairs bedrooms, balcony, kitchen & dining room."
+    id: "townhouse", name: "Cantilevered Glass Cube Loft", price: 220000, bedrooms: 2, floors: 2, hasPool: false, hasHelipad: false, hasDj: false,
+    wallColor: "#f8fafc", accentColor: "#c87d55", roofColor: "#1e293b",
+    desc: "Modernist offset-cube 2-story loft — overhanging 2nd-floor glass suite, floor-to-ceiling curtain walls, floating timber stairs & safe sky-terrace!"
   },
   villa: {
-    id: "villa", name: "Zolotoy Modern Villa", price: 550000, bedrooms: 3, floors: 2, hasPool: true, hasHelipad: false, hasDj: false,
-    wallColor: "#edf2f7", accentColor: "#a47148", roofColor: "#1e293b",
-    desc: "Sleek 2-story concrete & cedar glass villa with 3 bedrooms, island kitchen, infinity pool, cedar pergola fire-pit & solar roof."
+    id: "villa", name: "Mediterranean Courtyard Villa", price: 550000, bedrooms: 3, floors: 2, hasPool: true, hasHelipad: false, hasDj: false,
+    wallColor: "#faf3e3", accentColor: "#c26d48", roofColor: "#9a3412",
+    desc: "Spanish stucco & terracotta hip-roof resort villa with grand arched front colonnade, safe wrap-around upstairs balcony, 3 suites & luxury pool."
   },
   estate: {
-    id: "estate", name: "Oblast Mega-Estate", price: 1250000, bedrooms: 4, floors: 2, hasPool: true, hasHelipad: true, hasDj: true,
-    wallColor: "#f8fafc", accentColor: "#1e293b", roofColor: "#0f172a",
-    desc: "Grand 2-story luxury residence with 4 bedrooms, chef's kitchen, huge lit pool & diving board, DJ party deck & rooftop helipad!"
+    id: "estate", name: "Cyber-Neon Glass Penthouse", price: 1250000, bedrooms: 4, floors: 2, hasPool: true, hasHelipad: true, hasDj: true,
+    wallColor: "#1e293b", accentColor: "#0f172a", roofColor: "#090d16",
+    desc: "Stepped futuristic obsidian & cyan-neon tower with giant panoramic glass corners, rooftop sky-lounge & helipad, DJ deck & illuminated waterfall pool!"
   },
   mansion: {
-    id: "mansion", name: "Solnechny Glass Cliffside Mansion", price: 2400000, bedrooms: 4, floors: 2, hasPool: true, hasHelipad: false, hasDj: true, hasShowroom: true,
-    wallColor: "#f1f5f9", accentColor: "#8c5a3c", roofColor: "#0f172a",
-    desc: "Multi-wing architectural showpiece ($2.4M) with attached illuminated 2-car Glass Showroom Garage, 4 luxury suites, infinity pool & sunken fire-pit!"
+    id: "mansion", name: "Malibu Cliffside Dual-Wing Mansion", price: 2400000, bedrooms: 4, floors: 2, hasPool: true, hasHelipad: false, hasDj: true, hasShowroom: true,
+    wallColor: "#f1f5f9", accentColor: "#8c5a3c", roofColor: "#18181b",
+    desc: "Asymmetric dual-wing Malibu showpiece ($2.4M) — 6.4m vaulted glass atrium, bridged upper sky-gallery, 2-car glass showroom & waterfall infinity pool!"
   },
   palace: {
     id: "palace", name: "Imperial Gen-Future Sky-Compound", price: 4000000, bedrooms: 5, floors: 2, hasPool: true, hasHelipad: true, hasDj: true, hasShowroom: true,
     wallColor: "#ffffff", accentColor: "#b48a4e", roofColor: "#090d16",
-    desc: "Flagship $4.0M Imperial Compound — grand marble portico, 2-car glass showroom, 5 luxury suites, cinema lounge, massive infinity pool, DJ stage & illuminated rooftop helipad!"
+    desc: "Flagship $4.0M Imperial Compound — grand marble portico, glowing sky-pavilion crown, 2-car glass showroom, 5 suites, wrap terraces, DJ stage & helipad!"
   }
 };
 KK.HOUSE_VARIANT_ORDER = ["dacha", "cottage", "townhouse", "villa", "estate", "mansion", "palace"];

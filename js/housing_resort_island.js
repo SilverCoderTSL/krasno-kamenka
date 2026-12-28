@@ -757,14 +757,38 @@ window.KK = window.KK || {};
         getLabel: () => `💃 [F] Dance on the Glowing Beach Dancefloor!`
       });
 
-      // Stage Party Light Orbs (dynamic visibility + live theme color)
+      // Concert Volumetric DJ Laser Rig (8 sweeping stage laser beams + 2 upward sky-searchlights!)
       const stLights = new THREE.Group();
-      const stCols = [0xff4d6d, 0x38bdf8, 0xfacc15, 0x2de08b, 0xc084fc];
+      const stCols = [0xff4d6d, 0x38bdf8, 0xc084fc, 0x2de08b, 0xfacc15];
+      this.beachLaserPivots = [];
+      const orbGeo = new THREE.SphereGeometry(0.38, 8, 6);
+      const beamGeo = new THREE.ConeGeometry(2.5, 36, 10, 1, true);
+      beamGeo.translate(0, -18, 0);
+      const coreGeo = new THREE.ConeGeometry(0.42, 36, 8, 1, true);
+      coreGeo.translate(0, -18, 0);
+      const makeLaserFixture = (lx, ly, lz, colHex, isSky) => {
+        const piv = new THREE.Group();
+        piv.position.set(lx, ly, lz);
+        const orb = new THREE.Mesh(orbGeo, new THREE.MeshBasicMaterial({ color: colHex }));
+        const outer = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({
+          color: colHex, transparent: true, opacity: isSky ? 0.26 : 0.30,
+          blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+        }));
+        const core = new THREE.Mesh(coreGeo, new THREE.MeshBasicMaterial({
+          color: colHex, transparent: true, opacity: isSky ? 0.48 : 0.56,
+          blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+        }));
+        piv.add(orb, outer, core);
+        piv.userData.isSky = !!isSky;
+        stLights.add(piv);
+        this.beachLaserPivots.push(piv);
+      };
       for (let i = 0; i < 8; i++) {
-        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.36, 6, 6), new THREE.MeshBasicMaterial({ color: stCols[i % stCols.length] }));
-        orb.position.set(sx - 7 + i * 2.0, 8.15, sz + 3.6);
-        stLights.add(orb);
+        makeLaserFixture(sx - 7 + i * 2.0, 8.15, sz + 3.6, stCols[i % stCols.length], false);
       }
+      // 2 giant upward sky-searchlight lasers on outer stage truss towers (visible from across the island!)
+      makeLaserFixture(sx - 8.4, 8.35, sz + 3.6, stCols[0], true);
+      makeLaserFixture(sx + 8.4, 8.35, sz + 3.6, stCols[1], true);
       stLights.visible = false;
       dynGrp.add(stLights);
       this.beachStageLights = stLights;
@@ -1378,9 +1402,19 @@ window.KK = window.KK || {};
         }
       }
 
-      // Animate Beach Stage Party Lights & Bouncing 3D Beach Volleyball!
-      if (this.beachPartyOn && this.beachStageLights) {
-        this.beachStageLights.position.y = Math.sin(performance.now() * 0.008) * 0.14;
+      // Animate Sweeping Volumetric Concert DJ Laser Beams & Bouncing 3D Beach Volleyball!
+      if (this.beachPartyOn && this.beachLaserPivots && this.beachLaserPivots.length) {
+        const now = performance.now() * 0.001;
+        for (let i = 0; i < this.beachLaserPivots.length; i++) {
+          const piv = this.beachLaserPivots[i];
+          if (piv.userData.isSky) {
+            piv.rotation.z = Math.sin(now * 1.15 + i * 2.1) * 0.52;
+            piv.rotation.x = Math.PI + Math.cos(now * 0.85 + i * 1.4) * 0.30;
+          } else {
+            piv.rotation.z = Math.sin(now * (1.7 + i * 0.22) + i * 0.85) * 0.76;
+            piv.rotation.x = -0.34 + Math.cos(now * 1.35 + i * 0.9) * 0.32;
+          }
+        }
       }
       if (this._vballArc && this.beachVolleyballMesh) {
         this._vballArc.t += dt * 1.15;

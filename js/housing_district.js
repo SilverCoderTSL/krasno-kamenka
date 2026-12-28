@@ -1046,24 +1046,119 @@ KK.HousingDistrict = class HousingDistrict {
     plot.poolBox = { minX: x - w * 0.5, maxX: x + w * 0.5, minZ: z - d * 0.5, maxZ: z + d * 0.5, waterY: this.baseH + 0.30 };
   }
 
-  _addStaircase(plot, extGrp, x, y0, y1, zStart, zEnd, stairW = 1.65, isModern = false) {
-    const steps = 10;
-    const dz = (zEnd - zStart) / steps;
-    const dy = (y1 - y0) / steps;
-    for (let s = 0; s < steps; s++) {
-      this._addBox(extGrp, stairW, dy * (s + 1), Math.abs(dz) + 0.04, isModern ? this.mats.cedarSiding : this.mats.bedFrame, x, y0 + dy * (s + 1) * 0.5, zStart + dz * (s + 0.5));
+  // Floor-to-ceiling architectural panoramic curtain-wall glass with crisp mullions!
+  _addPanoramicGlassWall(extGrp, x0, z0, x1, z1, yBase, wallH, frameMat = null, addCollider = null) {
+    const dx = x1 - x0, dz = z1 - z0;
+    const len = Math.hypot(dx, dz);
+    const ang = Math.atan2(dx, dz);
+    const mx = (x0 + x1) * 0.5, mz = (z0 + z1) * 0.5;
+    const fm = frameMat || this.mats.darkMetal;
+    const holder = new THREE.Group();
+    holder.position.set(mx, yBase, mz);
+    holder.rotation.y = ang;
+    // Bottom & top architectural transoms + full glass sheet + evenly spaced vertical mullions
+    this._addBox(holder, 0.22, 0.22, len, fm, 0, 0.11, 0);
+    this._addBox(holder, 0.22, 0.18, len, fm, 0, wallH - 0.09, 0);
+    this._addBox(holder, 0.04, wallH - 0.36, len - 0.08, this.mats.glass, 0, wallH * 0.5 + 0.02, 0);
+    const bays = Math.max(2, Math.round(len / 2.2));
+    for (let i = 0; i <= bays; i++) {
+      const bz = -len * 0.5 + (i / bays) * len;
+      this._addBox(holder, 0.14, wallH, 0.10, fm, 0, wallH * 0.5, bz);
     }
-    // Sleek glass balustrade with brushed steel handrail on modern homes!
+    extGrp.add(holder);
+    if (addCollider) addCollider(x0, z0, x1, z1, yBase, yBase + wallH);
+  }
+
+  // Collidable Cantilevered Balcony / Sky-Terrace with solid safety railings so players NEVER fall off!
+  // openSide: "north" (-Z) | "south" (+Z) | "west" (-X) | "east" (+X) | "none" (all 4 rails)
+  _addBalcony(plot, extGrp, x, z, w, d, yFloor, isModern = true, addCollider = null, openSide = "north", ledMat = null) {
+    const hw = w * 0.5, hd = d * 0.5;
+    // Slab + glowing architectural underside accent strip
+    this._addBox(extGrp, w + 0.12, 0.22, d + 0.12, isModern ? this.mats.darkMetal : this.mats.cedarSiding, x, yFloor - 0.11, z);
+    this._addBox(extGrp, w, 0.06, d, isModern ? this.mats.paverWarm : this.mats.woodFloor, x, yFloor + 0.02, z);
     if (isModern) {
-      this._addBox(extGrp, 0.05, 0.92, Math.abs(zEnd - zStart), this.mats.glass, x + stairW * 0.5, (y0 + y1) * 0.5 + 0.46, (zStart + zEnd) * 0.5);
-      this._addBox(extGrp, 0.08, 0.06, Math.abs(zEnd - zStart), this.mats.chrome, x + stairW * 0.5, (y0 + y1) * 0.5 + 0.94, (zStart + zEnd) * 0.5);
-    } else {
-      this._addBox(extGrp, 0.08, 0.95, Math.abs(zEnd - zStart), this.mats.baseboard, x + stairW * 0.5, (y0 + y1) * 0.5 + 0.45, (zStart + zEnd) * 0.5);
+      this._addBox(extGrp, w + 0.16, 0.05, d + 0.16, ledMat || this.mats.ledCyan, x, yFloor - 0.22, z);
     }
+    // Walkable balcony floor zone
+    plot.floorZones.push({ kind: "flat", minX: x - hw, maxX: x + hw, minZ: z - hd, maxZ: z + hd, y: yFloor + 0.05 });
+
+    const railH = 1.05;
+    const railMat = isModern ? this.mats.glass : this.mats.cedarSiding;
+    const capMat = isModern ? this.mats.chrome : this.mats.windowFrame;
+    const addRail = (rx0, rz0, rx1, rz1) => {
+      const rdx = rx1 - rx0, rdz = rz1 - rz0;
+      const rLen = Math.hypot(rdx, rdz);
+      const rAng = Math.atan2(rdx, rdz);
+      const rmx = (rx0 + rx1) * 0.5, rmz = (rz0 + rz1) * 0.5;
+      const rh = new THREE.Group();
+      rh.position.set(rmx, yFloor, rmz);
+      rh.rotation.y = rAng;
+      this._addBox(rh, 0.06, railH - 0.10, rLen, railMat, 0, (railH - 0.10) * 0.5 + 0.04, 0);
+      this._addBox(rh, 0.10, 0.07, rLen + 0.08, capMat, 0, railH, 0);
+      const posts = Math.max(2, Math.round(rLen / 2.0));
+      for (let i = 0; i <= posts; i++) {
+        this._addBox(rh, 0.08, railH, 0.08, capMat, 0, railH * 0.5, -rLen * 0.5 + (i / posts) * rLen);
+      }
+      extGrp.add(rh);
+      if (addCollider) addCollider(rx0, rz0, rx1, rz1, yFloor, yFloor + railH + 0.45);
+    };
+
+    if (openSide !== "north") addRail(x - hw, z - hd, x + hw, z - hd);
+    if (openSide !== "south") addRail(x - hw, z + hd, x + hw, z + hd);
+    if (openSide !== "west")  addRail(x - hw, z - hd, x - hw, z + hd);
+    if (openSide !== "east")  addRail(x + hw, z - hd, x + hw, z + hd);
+  }
+
+  // Architectural Floating-Tread Staircase with TRUE sloped diagonal stringer, angled handrail & stairwell safety rail!
+  _addStaircase(plot, extGrp, x, y0, y1, zStart, zEnd, stairW = 1.65, isModern = false, addCollider = null) {
+    const steps = 12;
+    const totalDz = zEnd - zStart;
+    const totalDy = y1 - y0;
+    const dz = totalDz / steps;
+    const dy = totalDy / steps;
+    const slopeLen = Math.hypot(totalDz, totalDy);
+    const pitch = Math.atan2(totalDy, totalDz); // exact incline angle!
+    const treadMat = isModern ? this.mats.cedarSiding : this.mats.bedFrame;
+    const stringerMat = isModern ? this.mats.darkMetal : this.mats.bedFrame;
+
+    // 1. Crisp individual floating treads (0.09m thick) — clean architectural silhouette, no clunky solid wedges!
+    for (let s = 0; s < steps; s++) {
+      const ty = y0 + dy * (s + 0.85);
+      const tz = zStart + dz * (s + 0.5);
+      this._addBox(extGrp, stairW, 0.09, Math.abs(dz) + 0.06, treadMat, x, ty, tz);
+    }
+
+    // 2. Twin true sloped diagonal steel/timber stringer beams underneath the treads!
+    for (const sx of [-stairW * 0.36, stairW * 0.36]) {
+      const str = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.18, slopeLen), stringerMat);
+      str.position.set(x + sx, (y0 + y1) * 0.5 - 0.12, (zStart + zEnd) * 0.5);
+      str.rotation.x = -pitch;
+      extGrp.add(str);
+    }
+
+    // 3. True angled handrail + vertical balusters along the open (+X) side of the staircase!
+    const railX = x + stairW * 0.5;
+    const handRail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, slopeLen + 0.15), isModern ? this.mats.chrome : this.mats.windowFrame);
+    handRail.position.set(railX, (y0 + y1) * 0.5 + 0.96, (zStart + zEnd) * 0.5);
+    handRail.rotation.x = -pitch;
+    extGrp.add(handRail);
+    // Mid-rail / slim balusters every 2 steps
+    for (let s = 0; s <= steps; s += 2) {
+      const f = s / steps;
+      const by = y0 + totalDy * f;
+      const bz = zStart + totalDz * f;
+      this._addBox(extGrp, 0.05, 0.96, 0.05, isModern ? this.mats.chrome : this.mats.baseboard, railX, by + 0.48, bz);
+    }
+
+    // 4. Solid side-guard collider along the open stair rail so player stays cleanly on the steps!
+    if (addCollider) {
+      addCollider(railX, zStart, railX, zEnd, y0, y1 + 1.1);
+    }
+
     plot.floorZones.push({
       kind: "stair",
       minX: x - stairW * 0.55, maxX: x + stairW * 0.55,
-      minZ: Math.min(zStart, zEnd) - 0.3, maxZ: Math.max(zStart, zEnd) + 0.3,
+      minZ: Math.min(zStart, zEnd) - 0.35, maxZ: Math.max(zStart, zEnd) + 0.35,
       zStart, zEnd, y0, y1
     });
   }
@@ -1142,34 +1237,37 @@ KK.HousingDistrict = class HousingDistrict {
     const fH = 3.05; // Cozy 3.05m ceiling height (1:1 human scale!)
 
     if (vid === "dacha") {
-      // ── VARIANT 1: COZY COUNTRY DACHA (10m x 8m, 1 Bedroom) ──
-      const hw = 5.0, hd = 4.0;
+      // ── TIER 1: COZY A-FRAME TIMBER CABIN (Dramatic Steep Triangle Peak + Glass Gable + Stone Hearth!) ──
+      const hw = 5.0, hd = 4.2;
       this._addBox(extGrp, hw * 2 + 0.4, 0.28, hd * 2 + 0.4, this.mats.stoneWall, 0, 0.14, 0);
       this._addBox(extGrp, hw * 2 - 0.2, 0.06, hd * 2 - 0.2, this.mats.woodFloor, 0, y1, 0);
-      // Warm timber front porch with covered columns & cozy lantern!
-      this._addBox(extGrp, 6.4, 0.24, 2.8, this.mats.cedarSiding, 0, 0.12, hd + 1.4);
-      this._addBox(extGrp, 6.6, 0.16, 2.9, roofMat, 0, y1 + fH - 0.15, hd + 1.4);
-      for (const px of [-2.8, 2.8]) {
-        this._addBox(extGrp, 0.20, fH - 0.2, 0.20, this.mats.bedFrame, px, y1 + (fH - 0.2) * 0.5, hd + 2.55);
-      }
+      // Wrap-around front timber deck + stone hearth chimney rising on the West side!
+      this._addBox(extGrp, hw * 2 + 0.6, 0.24, 3.0, this.mats.cedarSiding, 0, 0.12, hd + 1.5);
+      this._addBox(extGrp, 1.4, 7.6, 1.4, this.mats.stoneWall, -hw - 0.45, 3.8, -0.6);
+      this._addBox(extGrp, 1.65, 0.18, 1.65, this.mats.darkMetal, -hw - 0.45, 7.68, -0.6);
       this._addBox(extGrp, 0.22, 0.28, 0.22, this.mats.ledWarm, -1.1, y1 + 2.1, hd + 0.18);
-      this._addPottedPlant(extGrp, -2.0, 0.24, hd + 2.1, 1.0);
-      this._addPottedPlant(extGrp, 2.0, 0.24, hd + 2.1, 1.0);
-      plot.floorZones.push({ kind: "flat", minX: -hw, maxX: hw, minZ: -hd, maxZ: hd + 2.8, y: y1 });
+      this._addPottedPlant(extGrp, -3.2, 0.24, hd + 2.2, 1.0);
+      this._addPottedPlant(extGrp, 3.2, 0.24, hd + 2.2, 1.0);
+      plot.floorZones.push({ kind: "flat", minX: -hw, maxX: hw, minZ: -hd, maxZ: hd + 3.0, y: y1 });
 
-      // Exterior walls (front door + windows)
-      this._addWallWithDoor(plot, extGrp, dynGrp, wallMat, -hw, hd, hw, hd, y1, fH, 1.35, 2.25, "Dacha Front Door", addCollider);
-      this._addWallWithWindow(extGrp, intGrp, wallMat, -hw, -hd, hw, -hd, y1, fH, 2.2, 1.4, 0.85, addCollider);
+      // Exterior walls (front door + panoramic rear glass + cozy side walls)
+      this._addWallWithDoor(plot, extGrp, dynGrp, wallMat, -hw, hd, hw, hd, y1, fH, 1.4, 2.25, "A-Frame Cabin Door", addCollider);
+      this._addPanoramicGlassWall(extGrp, -hw, -hd, hw, -hd, y1, fH, accentMat, addCollider);
       this._addWallWithWindow(extGrp, intGrp, wallMat, -hw, -hd, -hw, hd, y1, fH, 2.0, 1.4, 0.85, addCollider);
       this._addWallWithWindow(extGrp, intGrp, wallMat, hw, -hd, hw, hd, y1, fH, 2.0, 1.4, 0.85, addCollider);
-      // Interior bedroom partition with doorway + flat interior ceiling + flush mirror!
       this._addWallWithDoor(plot, extGrp, dynGrp, this.mats.intWall, 0.8, -hd, 0.8, hd, y1, fH, 1.25, 2.2, "Bedroom Door", addCollider);
       this._addBox(extGrp, hw * 2 - 0.1, 0.14, hd * 2 - 0.1, this.mats.intCeiling, 0, y1 + fH + 0.04, 0);
-      this._addPitchedRoof(extGrp, roofMat, accentMat, 0, 0, hw * 2, hd * 2, y1 + fH, 2.2);
+
+      // Steep Dramatic A-Frame Triangle Roof (4.6m tall peak!) + Panoramic Front Glass Peak Triangle!
+      this._addPitchedRoof(extGrp, roofMat, accentMat, 0, 0.4, hw * 2 + 0.6, hd * 2 + 2.2, y1 + fH - 0.15, 4.4);
+      // Glowing glass gable window tucked cleanly into the front A-Frame peak!
+      this._addBox(extGrp, 4.4, 2.1, 0.08, this.mats.glass, 0, y1 + fH + 1.15, hd + 0.04);
+      this._addBox(extGrp, 0.12, 2.2, 0.14, accentMat, 0, y1 + fH + 1.15, hd + 0.06);
+      this._addBox(extGrp, 4.5, 0.12, 0.14, accentMat, 0, y1 + fH + 0.10, hd + 0.06);
 
       // Living & Kitchenette (West side)
       this._addBox(intGrp, 3.4, 0.04, 2.6, this.mats.rugWarm, -2.4, y1 + 0.03, 0.9);
-      this._addCouch(plot, intGrp, -2.4, y1, 1.8, Math.PI, "Dacha Sofa", false);
+      this._addCouch(plot, intGrp, -2.4, y1, 1.8, Math.PI, "A-Frame Sofa", false);
       this._addFloorLamp(intGrp, -4.2, y1, 2.2);
       this._addPottedPlant(intGrp, -4.3, y1, -1.6, 0.85);
       this._addWallArt(intGrp, 0.65, y1 + 1.8, 0.6, -Math.PI * 0.5, 1.1, 0.78, this.mats.artB);
@@ -1186,31 +1284,37 @@ KK.HousingDistrict = class HousingDistrict {
       this._addBackyardBbq(plot, extGrp, -2.0, 0.06, -hd - 4.2);
 
     } else if (vid === "cottage") {
-      // ── VARIANT 2: KAMENKA FAMILY COTTAGE (14m x 10m, 2 Bedrooms + Carport + BBQ) ──
+      // ── TIER 2: SUBURBAN CRAFTSMAN SPLIT-LEVEL (Stone Chimney, Tapered Porch Columns, Asymmetric Gable & Carport!) ──
       const hw = 7.0, hd = 5.0;
       this._addBox(extGrp, hw * 2 + 0.4, 0.28, hd * 2 + 0.4, this.mats.stoneWall, 0, 0.14, 0);
       this._addBox(extGrp, hw * 2 - 0.2, 0.06, hd * 2 - 0.2, this.mats.woodFloor, 0, y1, 0);
       this._addBox(extGrp, 5.4, 0.07, 4.4, this.mats.tileFloor, -4.1, y1 + 0.01, -2.6);
-      this._addBox(extGrp, 7.0, 0.24, 2.7, this.mats.paverWarm, 0, 0.12, hd + 1.35);
-      // Covered cottage porch canopy + porch sconces + potted greenery
-      this._addBox(extGrp, 7.2, 0.16, 2.8, roofMat, 0, y1 + fH - 0.12, hd + 1.35);
-      for (const px of [-3.2, 3.2]) this._addBox(extGrp, 0.22, fH - 0.15, 0.22, this.mats.windowFrame, px, y1 + (fH - 0.15) * 0.5, hd + 2.5);
+      // Full-width Craftsman Front Wrap Porch with Tapered Stone-Base Columns!
+      this._addBox(extGrp, 10.6, 0.24, 3.0, this.mats.paverWarm, -1.2, 0.12, hd + 1.5);
+      this._addBox(extGrp, 10.8, 0.16, 3.2, roofMat, -1.2, y1 + fH - 0.10, hd + 1.5);
+      for (const px of [-6.0, -2.0, 2.0, 3.8]) {
+        this._addBox(extGrp, 0.56, 1.15, 0.56, this.mats.stoneWall, px, y1 + 0.58, hd + 2.75);
+        this._addBox(extGrp, 0.24, fH - 1.25, 0.24, this.mats.windowFrame, px, y1 + 1.15 + (fH - 1.25) * 0.5, hd + 2.75);
+      }
+      // Tall Craftsman River-Stone Fireplace Chimney on the West Wall!
+      this._addBox(extGrp, 1.6, 7.2, 1.8, this.mats.stoneWall, -hw - 0.65, 3.6, 0.6);
+      this._addBox(extGrp, 1.85, 0.20, 2.05, this.mats.darkMetal, -hw - 0.65, 7.25, 0.6);
       this._addBox(extGrp, 0.20, 0.26, 0.20, this.mats.ledWarm, -1.2, y1 + 2.1, hd + 0.18);
       this._addBox(extGrp, 0.20, 0.26, 0.20, this.mats.ledWarm, 1.2, y1 + 2.1, hd + 0.18);
-      this._addPottedPlant(extGrp, -2.3, 0.24, hd + 2.1, 1.05);
-      this._addPottedPlant(extGrp, 2.3, 0.24, hd + 2.1, 1.05);
-      // Side Carport with warm LED strip
+      this._addPottedPlant(extGrp, -4.0, 0.24, hd + 2.2, 1.05);
+      this._addPottedPlant(extGrp, 2.8, 0.24, hd + 2.2, 1.05);
+      // Side Carport with Craftsman timber beams & warm LED strip
       this._addBox(extGrp, 5.4, 0.18, 7.8, roofMat, hw + 2.8, y1 + fH - 0.1, 0.5);
       this._addBox(extGrp, 4.8, 0.05, 0.12, this.mats.ledWarm, hw + 2.8, y1 + fH - 0.20, 4.1);
       for (const cz of [-2.8, 3.8]) this._addBox(extGrp, 0.24, fH, 0.24, accentMat, hw + 5.2, y1 + fH * 0.5, cz);
-      plot.floorZones.push({ kind: "flat", minX: -hw, maxX: hw, minZ: -hd, maxZ: hd + 2.7, y: y1 });
+      plot.floorZones.push({ kind: "flat", minX: -hw, maxX: hw, minZ: -hd, maxZ: hd + 3.0, y: y1 });
 
-      // Exterior walls
-      this._addWallWithDoor(plot, extGrp, dynGrp, wallMat, -hw, hd, hw, hd, y1, fH, 1.4, 2.25, "Cottage Front Door", addCollider);
-      this._addWallWithWindow(extGrp, intGrp, wallMat, -hw, -hd, 0, -hd, y1, fH, 2.4, 1.45, 0.85, addCollider);
-      this._addWallWithWindow(extGrp, intGrp, wallMat, 0, -hd, hw, -hd, y1, fH, 2.4, 1.45, 0.85, addCollider);
-      this._addWallWithWindow(extGrp, intGrp, wallMat, -hw, -hd, -hw, hd, y1, fH, 2.4, 1.45, 0.85, addCollider);
-      this._addWallWithWindow(extGrp, intGrp, wallMat, hw, -hd, hw, hd, y1, fH, 2.4, 1.45, 0.85, addCollider);
+      // Exterior walls (large Craftsman front bay window + side windows)
+      this._addWallWithDoor(plot, extGrp, dynGrp, wallMat, -hw, hd, hw, hd, y1, fH, 1.4, 2.25, "Craftsman Front Door", addCollider);
+      this._addWallWithWindow(extGrp, intGrp, wallMat, -hw, -hd, 0, -hd, y1, fH, 3.2, 1.65, 0.65, addCollider);
+      this._addWallWithWindow(extGrp, intGrp, wallMat, 0, -hd, hw, -hd, y1, fH, 2.6, 1.50, 0.80, addCollider);
+      this._addWallWithWindow(extGrp, intGrp, wallMat, -hw, -hd, -hw, hd, y1, fH, 2.6, 1.50, 0.80, addCollider);
+      this._addWallWithWindow(extGrp, intGrp, wallMat, hw, -hd, hw, hd, y1, fH, 2.6, 1.50, 0.80, addCollider);
 
       // Interior partitions for 2 Bedrooms on East side + flat interior ceiling + flush mirror!
       this._addWallWithDoor(plot, extGrp, dynGrp, this.mats.intWall, 1.5, 0, 1.5, hd, y1, fH, 1.2, 2.2, "Bedroom 1 Door", addCollider);
@@ -1218,7 +1322,11 @@ KK.HousingDistrict = class HousingDistrict {
       this._addSolidWall(extGrp, this.mats.intWall, 1.5, 0, hw, 0, y1, fH, addCollider);
       this._addBox(extGrp, hw * 2 - 0.1, 0.14, hd * 2 - 0.1, this.mats.intCeiling, 0, y1 + fH + 0.04, 0);
       this._addWallMirror(intGrp, 1.66, y1 + 1.65, 3.6, Math.PI * 0.5, 0.90, 1.30);
-      this._addPitchedRoof(extGrp, roofMat, accentMat, 0, 0, hw * 2, hd * 2, y1 + fH, 2.6);
+      this._addPitchedRoof(extGrp, roofMat, accentMat, 0, 0, hw * 2, hd * 2, y1 + fH, 2.7);
+      // Cross-Gable Dormer Accent over the West Living Wing!
+      this._addBox(extGrp, 4.6, 1.5, 2.4, wallMat, -3.4, y1 + fH + 0.75, hd - 1.2);
+      this._addBox(extGrp, 3.4, 1.0, 0.10, this.mats.glass, -3.4, y1 + fH + 0.85, hd + 0.02);
+      this._addBox(extGrp, 5.0, 0.18, 2.8, roofMat, -3.4, y1 + fH + 1.55, hd - 1.1);
 
       // Living + Kitchen (West half)
       this._addBox(intGrp, 4.0, 0.04, 3.0, this.mats.rugCool, -3.4, y1 + 0.03, 1.6);
@@ -1240,48 +1348,87 @@ KK.HousingDistrict = class HousingDistrict {
       this._addBackyardBbq(plot, extGrp, -2.5, 0.06, -hd - 4.8);
 
     } else {
-      // ── 2-STORY GEN-FUTURE VARIANTS: TOWNHOUSE, VILLA, ESTATE, $2.4M MANSION & $4.0M IMPERIAL PALACE! ──
-      const isPalace = (vid === "palace");
-      const isMansion = (vid === "mansion");
-      const isEstate = (vid === "estate") || isMansion || isPalace;
-      const isVilla = (vid === "villa");
-      const isGenFuture = (isVilla || isEstate);
-      const hw = isPalace ? 10.6 : (isMansion ? 9.8 : (isEstate ? 9.0 : (isVilla ? 7.8 : 6.6)));
-      const hd = isPalace ? 7.0 : (isMansion ? 6.6 : (isEstate ? 6.2 : (isVilla ? 5.6 : 5.0)));
+      // ── TIERS 3–7: 5 RADICALLY DISTINCT BROOKHAVEN-STYLE 2-STORY ARCHITECTURAL HOMES! ──
+      const isTownhouse = (vid === "townhouse"); // Cantilevered Glass Cube Loft
+      const isVilla     = (vid === "villa");     // Mediterranean Arched Terracotta Villa
+      const isCyber     = (vid === "estate");    // Cyber-Neon Obsidian 3-Tier Penthouse
+      const isMansion   = (vid === "mansion");   // Malibu Dual-Wing Vaulted Glass Mansion ($2.4M)
+      const isPalace    = (vid === "palace");    // Imperial Gen-Future 3-Story Marble Compound ($4.0M)
+      const isEstate    = isCyber || isMansion || isPalace;
+      const isGenFuture = !isVilla;
+      const hw = isPalace ? 10.6 : (isMansion ? 9.8 : (isCyber ? 9.0 : (isVilla ? 7.8 : 6.6)));
+      const hd = isPalace ? 7.0 : (isMansion ? 6.6 : (isCyber ? 6.2 : (isVilla ? 5.6 : 5.0)));
       const y2 = y1 + fH + 0.18;
 
-      // Ground & 2nd-floor slabs (leaving stairwell opening at x: -hw+0.6 .. -hw+2.4, z: -2.2 .. 2.2)
-      this._addBox(extGrp, hw * 2 + 0.5, 0.28, hd * 2 + 0.5, isPalace ? this.mats.marbleWhite : this.mats.darkMetal, 0, 0.14, 0);
-      this._addBox(extGrp, hw * 2 - 0.2, 0.06, hd * 2 - 0.2, isPalace ? this.mats.marbleWhite : this.mats.woodFloor, 0, y1, 0);
+      // Ground Floor Foundation & Signature Flooring
+      const baseMat = isPalace ? this.mats.marbleWhite : (isVilla ? this.mats.paverWarm : this.mats.darkMetal);
+      const floorMat = isPalace ? this.mats.marbleWhite : (isCyber ? this.mats.tileFloor : this.mats.woodFloor);
+      this._addBox(extGrp, hw * 2 + 0.5, 0.28, hd * 2 + 0.5, baseMat, 0, 0.14, 0);
+      this._addBox(extGrp, hw * 2 - 0.2, 0.06, hd * 2 - 0.2, floorMat, 0, y1, 0);
       this._addBox(extGrp, 6.4, 0.07, 4.8, this.mats.tileFloor, -hw + 5.4, y1 + 0.01, -hd + 2.4);
-      // Warm travertine / marble front entry terrace + recessed LED step glow + potted cypresses
-      this._addBox(extGrp, isPalace ? 10.4 : 8.2, 0.24, 3.0, isPalace ? this.mats.marbleWhite : this.mats.paverWarm, 0, 0.12, hd + 1.5);
-      this._addBox(extGrp, isPalace ? 10.0 : 7.8, 0.05, 0.08, isPalace ? this.mats.goldTrim : this.mats.ledWarm, 0, 0.22, hd + 2.98);
-      this._addPottedPlant(extGrp, -3.4, 0.24, hd + 2.2, 1.15, this.mats.windowFrame);
-      this._addPottedPlant(extGrp, 3.4, 0.24, hd + 2.2, 1.15, this.mats.windowFrame);
 
-      // Grand Imperial Marble Portico Columns on $4.0M Palace!
-      if (isPalace) {
-        for (const px of [-4.4, -2.4, 2.4, 4.4]) {
-          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, fH * 2 + 0.2, 10), this.mats.marbleWhite);
+      // Front Entry Terrace
+      this._addBox(extGrp, isPalace ? 11.2 : 8.6, 0.24, 3.0, isPalace ? this.mats.marbleWhite : this.mats.paverWarm, 0, 0.12, hd + 1.5);
+      this._addBox(extGrp, isPalace ? 10.8 : 8.2, 0.05, 0.08, isPalace ? this.mats.goldTrim : (isCyber ? this.mats.ledCyan : this.mats.ledWarm), 0, 0.22, hd + 2.98);
+      this._addPottedPlant(extGrp, -3.6, 0.24, hd + 2.2, 1.15, this.mats.windowFrame);
+      this._addPottedPlant(extGrp, 3.6, 0.24, hd + 2.2, 1.15, this.mats.windowFrame);
+
+      // ── SIGNATURE VARIANT FACADES & ARCHITECTURAL SILHOUETTES ──
+      if (isTownhouse) {
+        // TIER 3: CANTILEVERED GLASS CUBE LOFT — Sleek dark steel pilotis + warm cedar accent box!
+        for (const px of [-hw + 0.6, hw - 0.6]) {
+          this._addBox(extGrp, 0.28, fH, 0.28, this.mats.darkMetal, px, y1 + fH * 0.5, hd + 2.2);
+        }
+        this._addBox(extGrp, 4.6, fH + 0.3, 0.32, this.mats.cedarSiding, -hw + 2.4, y2 + fH * 0.5, hd + 0.24);
+      } else if (isVilla) {
+        // TIER 4: MEDITERRANEAN COURTYARD VILLA — Cream Stucco Arched Front Colonnade!
+        for (const px of [-5.2, -2.6, 2.6, 5.2]) {
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, fH, 10), wallMat);
+          col.position.set(px, y1 + fH * 0.5, hd + 2.55);
+          extGrp.add(col);
+          this._addBox(extGrp, 0.68, 0.18, 0.68, this.mats.paverWarm, px, y1 + 0.09, hd + 2.55);
+        }
+        this._addBox(extGrp, 11.4, 0.42, 0.45, wallMat, 0, y2 - 0.12, hd + 2.55);
+        this._addBox(extGrp, 11.8, 0.14, 0.72, roofMat, 0, y2 + 0.12, hd + 2.60);
+      } else if (isCyber) {
+        // TIER 5: CYBER-NEON GLASS PENTHOUSE — Glowing Cyan & Neon Vertical Light Fins + Obsidian Frame!
+        for (const px of [-hw - 0.16, hw + 0.16]) {
+          this._addBox(extGrp, 0.24, fH * 2 + 0.6, 0.48, this.mats.darkMetal, px, y1 + fH, hd - 0.4);
+          this._addBox(extGrp, 0.08, fH * 2 + 0.5, 0.12, this.mats.ledCyan, px, y1 + fH, hd - 0.12);
+        }
+        this._addBox(extGrp, hw * 2 + 0.8, 0.10, 0.14, this.mats.ledCyan, 0, y2 - 0.06, hd + 0.18);
+        this._addBox(extGrp, hw * 2 + 0.8, 0.10, 0.14, this.mats.blossomPink, 0, y2 + fH + 0.02, hd + 0.18);
+      } else if (isMansion) {
+        // TIER 6: MALIBU CLIFFSIDE DUAL-WING MANSION — 6.4m Double-Height Cedar-Framed Glass Atrium + Side Louvers!
+        for (let lv = 0; lv < 6; lv++) {
+          this._addBox(extGrp, 0.16, fH * 2 + 0.3, 0.42, this.mats.cedarSiding, -hw + 0.5 + lv * 0.45, y1 + fH, hd + 0.28);
+          this._addBox(extGrp, 0.16, fH * 2 + 0.3, 0.42, this.mats.cedarSiding, hw - 0.5 - lv * 0.45, y1 + fH, hd + 0.28);
+        }
+        // Dramatic Double-Height Front Glass Atrium Portal Frame
+        this._addBox(extGrp, 0.32, fH * 2 + 0.4, 1.4, this.mats.darkMetal, -3.6, y1 + fH, hd + 0.55);
+        this._addBox(extGrp, 0.32, fH * 2 + 0.4, 1.4, this.mats.darkMetal, 3.6, y1 + fH, hd + 0.55);
+        this._addBox(extGrp, 7.6, 0.34, 1.5, this.mats.darkMetal, 0, y2 + fH + 0.20, hd + 0.55);
+      } else if (isPalace) {
+        // TIER 7: IMPERIAL GEN-FUTURE SKY-COMPOUND — 4 Grand Marble Portico Columns with Gold Capitals!
+        for (const px of [-4.6, -2.5, 2.5, 4.6]) {
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.36, fH * 2 + 0.2, 12), this.mats.marbleWhite);
           col.position.set(px, y1 + fH, hd + 2.65);
           extGrp.add(col);
-          this._addBox(extGrp, 0.78, 0.18, 0.78, this.mats.goldTrim, px, y1 + 0.10, hd + 2.65);
-          this._addBox(extGrp, 0.78, 0.18, 0.78, this.mats.goldTrim, px, y2 + fH - 0.06, hd + 2.65);
+          this._addBox(extGrp, 0.84, 0.20, 0.84, this.mats.goldTrim, px, y1 + 0.10, hd + 2.65);
+          this._addBox(extGrp, 0.84, 0.20, 0.84, this.mats.goldTrim, px, y2 + fH - 0.06, hd + 2.65);
         }
-        this._addBox(extGrp, 10.4, 0.32, 3.2, this.mats.marbleWhite, 0, y2 + fH + 0.16, hd + 1.6);
-        this._addBox(extGrp, 10.5, 0.12, 0.16, this.mats.goldTrim, 0, y2 + fH + 0.36, hd + 3.15);
+        this._addBox(extGrp, 10.8, 0.34, 3.2, this.mats.marbleWhite, 0, y2 + fH + 0.16, hd + 1.6);
+        this._addBox(extGrp, 11.0, 0.14, 0.18, this.mats.goldTrim, 0, y2 + fH + 0.36, hd + 3.15);
       }
 
       // Attached 2-Car Illuminated Glass Showroom Garage on $2.4M Mansion & $4.0M Palace!
       if (vDef.hasShowroom) {
         const srX = hw + 3.6, srW = 7.0, srD = 9.2;
         this._addBox(extGrp, srW, 0.20, srD, this.mats.darkMetal, srX, 0.10, 0.8);
-        this._addBox(extGrp, srW - 0.4, 0.05, srD - 0.4, this.mats.ledCyan, srX, 0.21, 0.8);
+        this._addBox(extGrp, srW - 0.4, 0.05, srD - 0.4, isPalace ? this.mats.goldTrim : this.mats.ledCyan, srX, 0.21, 0.8);
         this._addBox(extGrp, srW - 0.7, 0.06, srD - 0.7, this.mats.marbleWhite, srX, 0.22, 0.8);
-        // Showroom flat roof + glowing perimeter strip + glass East wall + solid Rear wall (Front is open to drive in!)
         this._addBox(extGrp, srW + 0.6, 0.28, srD + 0.6, roofMat, srX, y1 + fH + 0.14, 0.8);
-        this._addBox(extGrp, srW, 0.06, 0.10, this.mats.ledCyan, srX, y1 + fH - 0.02, 0.8 + srD * 0.5);
+        this._addBox(extGrp, srW, 0.06, 0.10, isPalace ? this.mats.goldTrim : this.mats.ledCyan, srX, y1 + fH - 0.02, 0.8 + srD * 0.5);
         this._addBox(extGrp, 0.10, fH, srD, this.mats.glass, hw + srW, y1 + fH * 0.5, 0.8);
         this._addBox(extGrp, 0.18, fH, 0.18, this.mats.darkMetal, hw + srW, y1 + fH * 0.5, 0.8 + srD * 0.5);
         this._addBox(extGrp, 0.18, fH, 0.18, this.mats.darkMetal, hw + srW, y1 + fH * 0.5, 0.8 - srD * 0.5);
@@ -1290,77 +1437,130 @@ KK.HousingDistrict = class HousingDistrict {
         plot.floorZones.push({ kind: "flat", minX: hw, maxX: hw + srW, minZ: 0.8 - srD * 0.5, maxZ: 0.8 + srD * 0.5, y: 0.26 });
       }
 
-      // 2nd Floor Deck (split around stairwell opening on West side)
+      // 2nd Floor Deck (split cleanly around stairwell opening at x: -hw .. -hw+2.6, z: -2.2 .. 2.2)
       const stX = -hw + 1.45;
-      this._addBox(extGrp, (hw * 2) - 2.6, 0.22, hd * 2 - 0.1, this.mats.woodFloor, 1.3, y2 - 0.09, 0);
-      this._addBox(extGrp, 2.6, 0.22, hd - 2.3, this.mats.woodFloor, stX, y2 - 0.09, -hd + (hd - 2.3) * 0.5);
-      this._addBox(extGrp, 2.6, 0.22, hd - 2.3, this.mats.woodFloor, stX, y2 - 0.09, hd - (hd - 2.3) * 0.5);
+      this._addBox(extGrp, (hw * 2) - 2.6, 0.22, hd * 2 - 0.1, floorMat, 1.3, y2 - 0.09, 0);
+      this._addBox(extGrp, 2.6, 0.22, hd - 2.3, floorMat, stX, y2 - 0.09, -hd + (hd - 2.3) * 0.5);
+      this._addBox(extGrp, 2.6, 0.22, hd - 2.3, floorMat, stX, y2 - 0.09, hd - (hd - 2.3) * 0.5);
 
-      // Front 2nd-floor cantilevered glass balcony with brushed steel rail & warm soffit LED strip!
-      this._addBox(extGrp, 7.2, 0.20, 2.2, this.mats.darkMetal, 1.2, y2 - 0.09, hd + 1.1);
-      this._addBox(extGrp, 7.0, 0.05, 0.10, isPalace ? this.mats.goldTrim : this.mats.ledWarm, 1.2, y2 - 0.20, hd + 2.1);
-      this._addBox(extGrp, 7.2, 0.96, 0.08, this.mats.glass, 1.2, y2 + 0.48, hd + 2.15);
-      this._addBox(extGrp, 7.24, 0.07, 0.12, isPalace ? this.mats.goldTrim : this.mats.chrome, 1.2, y2 + 0.98, hd + 2.15);
+      // Upstairs Stairwell Safety Railing + Solid Colliders (so you NEVER fall into the stairwell hole!)
+      const stRailX = -hw + 2.62;
+      this._addBox(extGrp, 0.06, 0.96, 4.4, this.mats.glass, stRailX, y2 + 0.48, 0);
+      this._addBox(extGrp, 0.10, 0.07, 4.48, this.mats.chrome, stRailX, y2 + 0.98, 0);
+      this._addBox(extGrp, 2.5, 0.96, 0.06, this.mats.glass, stX, y2 + 0.48, 2.22);
+      this._addBox(extGrp, 2.55, 0.07, 0.10, this.mats.chrome, stX, y2 + 0.98, 2.22);
+      addCollider(stRailX, -2.2, stRailX, 2.2, y2, y2 + 1.4);
+      addCollider(-hw, 2.22, stRailX, 2.22, y2, y2 + 1.4);
 
-      // Architectural vertical cedar louver privacy screens flanking the front facade!
+      // ── 100% COLLIDABLE BALCONIES (Solid Glass/Wood Railings on All Outer Sides — NEVER Fall Off!) ──
+      const balW = isPalace ? 10.6 : (isMansion ? 9.6 : (isVilla ? 11.2 : 8.4));
+      const balD = isVilla ? 2.5 : 2.4;
+      const balLed = isPalace ? this.mats.goldTrim : (isCyber ? this.mats.ledCyan : this.mats.ledWarm);
+      this._addBalcony(plot, extGrp, 0, hd + balD * 0.5, balW, balD, y2, !isVilla, addCollider, "north", balLed);
+
+      // Extra Side / Rear Collidable Balconies on Loft, Cyber Penthouse, Malibu Mansion & Imperial Palace!
+      if (isTownhouse || isCyber) {
+        this._addBalcony(plot, extGrp, hw + 1.4, 0, 2.8, 6.4, y2, true, addCollider, "west", balLed);
+      }
+      if (isMansion || isPalace) {
+        // Rear Over-the-Pool Collidable Sky-Terrace!
+        this._addBalcony(plot, extGrp, 0, -hd - 1.3, 9.6, 2.6, y2, true, addCollider, "south", balLed);
+      }
+
+      // EV Charger Bollard on modern homes
       if (isGenFuture) {
-        for (let lv = 0; lv < 5; lv++) {
-          this._addBox(extGrp, 0.14, fH * 2 + 0.2, 0.36, isPalace ? this.mats.goldTrim : this.mats.cedarSiding, -hw + 0.6 + lv * 0.42, y1 + fH, hd + 0.26);
-          this._addBox(extGrp, 0.14, fH * 2 + 0.2, 0.36, isPalace ? this.mats.goldTrim : this.mats.cedarSiding, hw - 0.6 - lv * 0.42, y1 + fH, hd + 0.26);
-        }
-        // Gen-Future EV Charger Bollard on the driveway!
         this._addBox(extGrp, 0.32, 1.35, 0.24, this.mats.darkMetal, hw + (vDef.hasShowroom ? 7.6 : 2.2), 0.68, hd + 1.6);
         this._addBox(extGrp, 0.18, 0.45, 0.26, this.mats.ledCyan, hw + (vDef.hasShowroom ? 7.6 : 2.2), 0.95, hd + 1.6);
       }
 
-      // Walkable Floor Zones + Modern Glass-Balustrade Staircase
+      // Walkable Floor Zones + True Floating-Tread Angled-Handrail Staircase!
       plot.floorZones.push({ kind: "flat", minX: -hw, maxX: hw, minZ: -hd, maxZ: hd + 3.0, y: y1 });
-      plot.floorZones.push({ kind: "flat", minX: -hw + 2.5, maxX: hw, minZ: -hd, maxZ: hd + 2.2, y: y2 });
+      plot.floorZones.push({ kind: "flat", minX: -hw + 2.5, maxX: hw, minZ: -hd, maxZ: hd, y: y2 });
       plot.floorZones.push({ kind: "flat", minX: -hw, maxX: -hw + 2.6, minZ: -hd, maxZ: -2.0, y: y2 });
       plot.floorZones.push({ kind: "flat", minX: -hw, maxX: -hw + 2.6, minZ: 2.0, maxZ: hd, y: y2 });
-      this._addStaircase(plot, extGrp, stX, y1, y2, 2.0, -2.0, 1.75, isGenFuture);
+      this._addStaircase(plot, extGrp, stX, y1, y2, 2.0, -2.0, 1.75, isGenFuture, addCollider);
 
-      // Ground Floor Exterior Walls (wide panoramic modern windows!)
-      this._addWallWithDoor(plot, extGrp, dynGrp, wallMat, -hw, hd, hw, hd, y1, fH, 1.55, 2.32, "Main Entrance Door", addCollider);
+      // ── GROUND FLOOR EXTERIOR WALLS (Panoramic Glass Curtain Walls on Modern/Luxury Tiers!) ──
+      this._addWallWithDoor(plot, extGrp, dynGrp, wallMat, -hw, hd, hw, hd, y1, fH, 1.6, 2.35, "Main Entrance Door", addCollider);
       if (vDef.hasPool) {
         this._addWallWithDoor(plot, extGrp, dynGrp, wallMat, -hw, -hd, hw, -hd, y1, fH, 2.4, 2.38, "Pool Patio Door", addCollider);
       } else {
-        this._addWallWithWindow(extGrp, intGrp, wallMat, -hw, -hd, hw, -hd, y1, fH, 4.2, 2.1, 0.45, addCollider);
+        this._addPanoramicGlassWall(extGrp, -hw, -hd, hw, -hd, y1, fH, this.mats.darkMetal, addCollider);
       }
-      this._addWallWithWindow(extGrp, intGrp, wallMat, -hw, -hd, -hw, hd, y1, fH, isGenFuture ? 4.4 : 3.0, isGenFuture ? 2.15 : 1.65, isGenFuture ? 0.42 : 0.72, addCollider);
-      this._addWallWithWindow(extGrp, intGrp, wallMat, hw, -hd, hw, hd, y1, fH, isGenFuture ? 4.4 : 3.0, isGenFuture ? 2.15 : 1.65, isGenFuture ? 0.42 : 0.72, addCollider);
-
-      // 2nd Floor Exterior Walls (panoramic glass!)
-      this._addWallWithDoor(plot, extGrp, dynGrp, wallMat, -hw, hd, hw, hd, y2, fH, 1.65, 2.28, "Balcony Door", addCollider);
-      this._addWallWithWindow(extGrp, intGrp, wallMat, -hw, -hd, hw, -hd, y2, fH, isGenFuture ? 5.2 : 3.6, isGenFuture ? 2.15 : 1.65, isGenFuture ? 0.42 : 0.75, addCollider);
-      this._addWallWithWindow(extGrp, intGrp, wallMat, -hw, -hd, -hw, hd, y2, fH, isGenFuture ? 4.2 : 2.8, isGenFuture ? 2.1 : 1.55, isGenFuture ? 0.45 : 0.78, addCollider);
-      this._addWallWithWindow(extGrp, intGrp, wallMat, hw, -hd, hw, hd, y2, fH, isGenFuture ? 4.2 : 2.8, isGenFuture ? 2.1 : 1.55, isGenFuture ? 0.45 : 0.78, addCollider);
-
-      // Roof (Pitched + Flat Ceiling for Townhouse, Gen-Future Cantilevered Flat Roof + Warm LED Soffits + Solar/Helipad for Villa/Estate/Mansion/Palace!)
-      if (vid === "townhouse") {
-        this._addBox(extGrp, hw * 2 - 0.1, 0.14, hd * 2 - 0.1, this.mats.intCeiling, 0, y2 + fH + 0.04, 0);
-        this._addPitchedRoof(extGrp, roofMat, accentMat, 0, 0, hw * 2, hd * 2, y2 + fH, 2.5);
+      if (isTownhouse || isCyber || isMansion) {
+        this._addPanoramicGlassWall(extGrp, -hw, -hd, -hw, hd, y1, fH, this.mats.darkMetal, addCollider);
+        this._addPanoramicGlassWall(extGrp, hw, -hd, hw, hd, y1, fH, this.mats.darkMetal, addCollider);
       } else {
-        const yRoof = y2 + fH;
+        this._addWallWithWindow(extGrp, intGrp, wallMat, -hw, -hd, -hw, hd, y1, fH, 4.6, 2.2, 0.40, addCollider);
+        this._addWallWithWindow(extGrp, intGrp, wallMat, hw, -hd, hw, hd, y1, fH, 4.6, 2.2, 0.40, addCollider);
+      }
+
+      // ── 2ND FLOOR EXTERIOR WALLS (Real Doors to Front & Rear Balconies + Panoramic Glass!) ──
+      this._addWallWithDoor(plot, extGrp, dynGrp, wallMat, -hw, hd, hw, hd, y2, fH, 1.75, 2.32, "Front Balcony Door", addCollider);
+      if (isMansion || isPalace) {
+        this._addWallWithDoor(plot, extGrp, dynGrp, wallMat, -hw, -hd, hw, -hd, y2, fH, 1.75, 2.32, "Pool Sky-Terrace Door", addCollider);
+      } else if (isTownhouse || isCyber) {
+        this._addPanoramicGlassWall(extGrp, -hw, -hd, hw, -hd, y2, fH, this.mats.darkMetal, addCollider);
+      } else {
+        this._addWallWithWindow(extGrp, intGrp, wallMat, -hw, -hd, hw, -hd, y2, fH, 5.2, 2.15, 0.42, addCollider);
+      }
+      if (isTownhouse || isCyber) {
+        this._addWallWithDoor(plot, extGrp, dynGrp, wallMat, hw, -hd, hw, hd, y2, fH, 1.65, 2.28, "Side Sky-Terrace Door", addCollider);
+        this._addPanoramicGlassWall(extGrp, -hw, -hd, -hw, hd, y2, fH, this.mats.darkMetal, addCollider);
+      } else {
+        this._addWallWithWindow(extGrp, intGrp, wallMat, -hw, -hd, -hw, hd, y2, fH, 4.6, 2.15, 0.42, addCollider);
+        this._addWallWithWindow(extGrp, intGrp, wallMat, hw, -hd, hw, hd, y2, fH, 4.6, 2.15, 0.42, addCollider);
+      }
+
+      // ── RADICALLY DISTINCT ROOF ARCHITECTURE FOR EACH OF THE 5 TIERS! ──
+      const yRoof = y2 + fH;
+      if (isTownhouse) {
+        // TIER 3: Asymmetric Cantilevered Modernist Flat Roof + Warm Cedar Overhang + Rooftop Planters!
+        this._addBox(extGrp, hw * 2 + 1.8, 0.34, hd * 2 + 2.8, roofMat, 0, yRoof + 0.17, 0.8);
+        this._addBox(extGrp, hw * 2 + 1.4, 0.08, hd * 2 + 2.4, this.mats.cedarSiding, 0, yRoof - 0.02, 0.8);
+        this._addBox(extGrp, hw * 2 + 1.2, 0.06, 0.10, this.mats.ledWarm, 0, yRoof - 0.05, hd + 1.9);
+      } else if (isVilla) {
+        // TIER 4: Mediterranean Spanish Terracotta Hip Roof (4-sided pyramid crown + warm cream soffit)!
+        this._addBox(extGrp, hw * 2 + 1.6, 0.24, hd * 2 + 1.6, this.mats.intCeiling, 0, yRoof + 0.08, 0);
+        const hipGeo = new THREE.ConeGeometry(Math.hypot(hw + 1.0, hd + 1.0), 3.2, 4);
+        const hipMesh = new THREE.Mesh(hipGeo, roofMat);
+        hipMesh.position.set(0, yRoof + 1.75, 0);
+        hipMesh.rotation.y = Math.PI * 0.25;
+        hipMesh.scale.set((hw + 1.1) / (hd + 1.1), 1, 1);
+        extGrp.add(hipMesh);
+      } else {
+        // TIERS 5, 6, 7: Clean Flat Parapet Roof + Distinct 3rd-Tier Crown!
         this._addBox(extGrp, hw * 2 + 2.2, 0.36, hd * 2 + 2.2, roofMat, 0, yRoof + 0.18, 0);
-        this._addBox(extGrp, hw * 2 + 2.0, 0.08, hd * 2 + 2.0, this.mats.cedarSiding, 0, yRoof - 0.02, 0);
-        this._addBox(extGrp, hw * 2 + 1.9, 0.06, 0.10, isPalace ? this.mats.goldTrim : this.mats.ledWarm, 0, yRoof - 0.05, hd + 0.92);
-        this._addBox(extGrp, hw * 2 + 1.9, 0.06, 0.10, isPalace ? this.mats.goldTrim : this.mats.ledWarm, 0, yRoof - 0.05, -hd - 0.92);
-        this._addBox(extGrp, 0.10, 0.06, hd * 2 + 1.9, isPalace ? this.mats.goldTrim : this.mats.ledWarm, -hw - 0.92, yRoof - 0.05, 0);
-        this._addBox(extGrp, 0.10, 0.06, hd * 2 + 1.9, isPalace ? this.mats.goldTrim : this.mats.ledWarm, hw + 0.92, yRoof - 0.05, 0);
-        this._addBox(extGrp, hw * 2 + 2.3, 0.22, 0.24, this.mats.darkMetal, 0, yRoof + 0.46, hd + 1.0);
-        this._addBox(extGrp, hw * 2 + 2.3, 0.22, 0.24, this.mats.darkMetal, 0, yRoof + 0.46, -hd - 1.0);
-        if (!vDef.hasHelipad) {
-          this._addBox(extGrp, 5.8, 0.12, 3.4, this.mats.solarPanel, -3.2, yRoof + 0.44, -1.2);
-          this._addBox(extGrp, 5.8, 0.12, 3.4, this.mats.solarPanel, 3.2, yRoof + 0.44, -1.2);
-        } else {
-          this._addBox(extGrp, 10.5, 0.14, 9.5, this.mats.heliPad, 0, yRoof + 0.42, 0);
-          this._addBox(extGrp, 0.55, 0.16, 4.2, this.mats.heliMark, -1.6, yRoof + 0.44, 0);
-          this._addBox(extGrp, 0.55, 0.16, 4.2, this.mats.heliMark, 1.6, yRoof + 0.44, 0);
-          this._addBox(extGrp, 3.4, 0.16, 0.55, this.mats.heliMark, 0, yRoof + 0.44, 0);
+        this._addBox(extGrp, hw * 2 + 2.0, 0.08, hd * 2 + 2.0, isCyber ? this.mats.darkMetal : this.mats.cedarSiding, 0, yRoof - 0.02, 0);
+        const trimM = isPalace ? this.mats.goldTrim : (isCyber ? this.mats.ledCyan : this.mats.ledWarm);
+        this._addBox(extGrp, hw * 2 + 1.9, 0.06, 0.10, trimM, 0, yRoof - 0.05, hd + 0.92);
+        this._addBox(extGrp, hw * 2 + 1.9, 0.06, 0.10, trimM, 0, yRoof - 0.05, -hd - 0.92);
+        this._addBox(extGrp, 0.10, 0.06, hd * 2 + 1.9, trimM, -hw - 0.92, yRoof - 0.05, 0);
+        this._addBox(extGrp, 0.10, 0.06, hd * 2 + 1.9, trimM, hw + 0.92, yRoof - 0.05, 0);
+        this._addBox(extGrp, hw * 2 + 2.3, 0.24, 0.24, this.mats.darkMetal, 0, yRoof + 0.46, hd + 1.0);
+        this._addBox(extGrp, hw * 2 + 2.3, 0.24, 0.24, this.mats.darkMetal, 0, yRoof + 0.46, -hd - 1.0);
+
+        if (isMansion) {
+          // TIER 6: Malibu Dual-Wing Stepped Clerestory Skylight Wings + Solar Array!
+          this._addBox(extGrp, 7.2, 1.35, 5.4, this.mats.glass, -5.2, yRoof + 1.0, -0.4);
+          this._addBox(extGrp, 7.6, 0.24, 5.8, roofMat, -5.2, yRoof + 1.75, -0.4);
+          this._addBox(extGrp, 5.8, 0.12, 3.4, this.mats.solarPanel, 4.6, yRoof + 0.44, -0.4);
+        }
+        if (isPalace) {
+          // TIER 7: Imperial Glowing 3rd-Story Glass Sky-Pavilion Crown under Helipad!
+          this._addBox(extGrp, 12.0, 2.2, 9.8, this.mats.glass, 0, yRoof + 1.45, 0);
+          this._addBox(extGrp, 12.6, 0.34, 10.4, this.mats.marbleWhite, 0, yRoof + 2.65, 0);
+          this._addBox(extGrp, 12.8, 0.12, 10.6, this.mats.goldTrim, 0, yRoof + 2.86, 0);
+        }
+        if (vDef.hasHelipad) {
+          const hy = isPalace ? (yRoof + 2.95) : (yRoof + 0.42);
+          this._addBox(extGrp, 10.5, 0.14, 9.5, this.mats.heliPad, 0, hy, 0);
+          this._addBox(extGrp, 0.55, 0.16, 4.2, this.mats.heliMark, -1.6, hy + 0.02, 0);
+          this._addBox(extGrp, 0.55, 0.16, 4.2, this.mats.heliMark, 1.6, hy + 0.02, 0);
+          this._addBox(extGrp, 3.4, 0.16, 0.55, this.mats.heliMark, 0, hy + 0.02, 0);
           for (const cx of [-5.0, 5.0]) {
             for (const cz of [-4.4, 4.4]) {
-              this._addBox(extGrp, 0.35, 0.18, 0.35, isPalace ? this.mats.goldTrim : this.mats.ledCyan, cx, yRoof + 0.50, cz);
+              this._addBox(extGrp, 0.35, 0.18, 0.35, isPalace ? this.mats.goldTrim : this.mats.ledCyan, cx, hy + 0.08, cz);
             }
           }
         }
@@ -1918,8 +2118,11 @@ KK.HousingDistrict = class HousingDistrict {
           [0x22d3ee, 0x34d399, 0xf472b6, 0xfacc15]
         ];
         const pal = palettes[this.beachPartyTheme] || palettes[0];
-        this.beachStageLights.children.forEach((orb, idx) => {
-          if (orb.material && orb.material.color) orb.material.color.setHex(pal[idx % pal.length]);
+        this.beachStageLights.children.forEach((fixture, idx) => {
+          const colHex = pal[idx % pal.length];
+          fixture.traverse((node) => {
+            if (node.material && node.material.color) node.material.color.setHex(colHex);
+          });
         });
       }
     }
