@@ -1383,13 +1383,101 @@ Object.assign(KK.AudioEngine.prototype, {
     }
 
     // Random atmospheric eerie cave / hollow metal / distant forest / wind-chime ambience!
-    // (Never plays inside Fat Ape's peaceful farm sanctuary!)
+    // (Never plays inside Fat Ape's peaceful farm sanctuary or Ostrov Solnechny!)
     if (!underwater && !inSanctuary) {
       this.eerieTimer -= dt * ((info && info.isNight) ? 1.5 : 0.85);
       if (this.eerieTimer <= 0) {
         this.eerieTimer = 20.0 + Math.random() * 28.0;
         this.playRandomAtmosphericCue(biomes, !!(info && info.isNight));
       }
+    }
+
+    // Relaxing Ostrov Solnechny Resort Island Ambience (gentle lagoon waves, wooden wind chimes, café lo-fi!)
+    if (!underwater && info && info.inHousingIsland && hurrInt < 0.2) {
+      this._lagoonWaveTimer = (this._lagoonWaveTimer || 3.5) - dt;
+      if (this._lagoonWaveTimer <= 0) {
+        this._lagoonWaveTimer = 5.5 + Math.random() * 4.5;
+        this._playLagoonWaveLap();
+      }
+      this._islandChimeTimer = (this._islandChimeTimer || 7.0) - dt;
+      if (this._islandChimeTimer <= 0) {
+        this._islandChimeTimer = 9.5 + Math.random() * 8.5;
+        this._playIslandWindChime();
+      }
+      if (info.inCafe) {
+        this._cafePadTimer = (this._cafePadTimer || 2.0) - dt;
+        if (this._cafePadTimer <= 0) {
+          this._cafePadTimer = 6.5 + Math.random() * 4.5;
+          this._playCafeLofiChord();
+        }
+      }
+    }
+  },
+
+  _playLagoonWaveLap() {
+    if (!this.started || this.muted || this.ambienceEnabled === false || !this.noiseBuf) return;
+    const t = this.ctx.currentTime;
+    const amb = (this.ambientVol !== undefined ? this.ambientVol : 1.0);
+    const dur = 3.2;
+    const ns = this.ctx.createBufferSource();
+    ns.buffer = this.noiseBuf;
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.setValueAtTime(220, t);
+    lp.frequency.linearRampToValueAtTime(520, t + 1.3);
+    lp.frequency.exponentialRampToValueAtTime(190, t + dur);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.032 * amb, t + 1.25);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    ns.connect(lp); lp.connect(g); g.connect(this.master);
+    ns.start(t, this._worldNoiseOffset(dur), dur + 0.05);
+  },
+
+  _playIslandWindChime() {
+    if (!this.started || this.muted || this.ambienceEnabled === false) return;
+    const t = this.ctx.currentTime;
+    const amb = (this.ambientVol !== undefined ? this.ambientVol : 1.0);
+    const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+    const count = 2 + Math.floor(Math.random() * 2);
+    for (let i = 0; i < count; i++) {
+      const st = t + i * (0.28 + Math.random() * 0.22);
+      const osc = this.ctx.createOscillator();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(scale[Math.floor(Math.random() * scale.length)], st);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, st);
+      g.gain.linearRampToValueAtTime(0.016 * amb, st + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, st + 1.85);
+      osc.connect(g); g.connect(this.master);
+      osc.start(st); osc.stop(st + 1.9);
+    }
+  },
+
+  _playCafeLofiChord() {
+    if (!this.started || this.muted || this.ambienceEnabled === false) return;
+    const t = this.ctx.currentTime;
+    const amb = (this.ambientVol !== undefined ? this.ambientVol : 1.0);
+    const chords = [
+      [261.63, 329.63, 392.0, 493.88], // Cmaj7
+      [220.0, 261.63, 329.63, 392.0],  // Am7
+      [174.61, 220.0, 261.63, 329.63], // Fmaj7
+      [196.0, 246.94, 293.66, 349.23]  // G7
+    ];
+    const ch = chords[Math.floor(Math.random() * chords.length)];
+    for (let i = 0; i < ch.length; i++) {
+      const osc = this.ctx.createOscillator();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(ch[i], t);
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = 680;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.009 * amb, t + 0.55);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 4.2);
+      osc.connect(lp); lp.connect(g); g.connect(this.master);
+      osc.start(t); osc.stop(t + 4.3);
     }
   },
 

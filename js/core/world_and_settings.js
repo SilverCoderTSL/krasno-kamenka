@@ -527,11 +527,88 @@ Object.assign(KK.Game.prototype, {
   },
 
   // ============================================================================
-  // KAMENKA PINES — HOUSES, COOKING, [E] INVENTORY MEALS & HOME BUFFS
+  // OSTROV SOLNECHNY — HOUSES, COOKING, MART GROCERIES, CHARITY & HOME BUFFS
   // ============================================================================
+  getCharityPayMult() {
+    const d = this.charityDonated || 0;
+    let bonus = Math.min(0.25, Math.floor(d / 100000) * 0.01);
+    if (d >= 5000000) bonus += 0.05;
+    return 1.0 + bonus;
+  },
+
+  getCharityDiscountMult() {
+    const d = this.charityDonated || 0;
+    if (d >= 3000000) return 0.90;
+    if (d >= 500000) return 0.95;
+    return 1.0;
+  },
+
+  getCharityRank() {
+    const d = this.charityDonated || 0;
+    let rank = "Community Supporter";
+    const list = KK.CHARITY_MILESTONES || [];
+    for (let i = 0; i < list.length; i++) {
+      if (d >= list[i].amount) rank = list[i].title;
+    }
+    return rank;
+  },
+
+  buyMartGroceries() {
+    const freePatron = (this.charityDonated || 0) >= 1500000;
+    const cost = freePatron ? 0 : 50;
+    if (cost > 0 && this.money < cost) {
+      this.ui.toast(`Need $${cost} to buy Fresh Groceries at Solnechny 24/7 Mart!`, true);
+      return;
+    }
+    if (cost > 0) this.money -= cost;
+    this.groceryCount = Math.min(30, (this.groceryCount || 0) + 3);
+    if (this.audio && this.audio.playCash) this.audio.playCash();
+    this.ui.toast(`🛒 Bought 3 Fresh Groceries${freePatron ? " (FREE Town Patron Perk!)" : " ($50)"}! Bag: ${this.groceryCount} — Drive home to cook Gourmet Pancakes & Sunday Feast!`);
+    this._saveProgress(true);
+    if (this.ui && this.ui.activeModal === "kitchen" && this.ui.renderKitchenModal) this.ui.renderKitchenModal();
+  },
+
+  donateToCharity(amount) {
+    const amt = Math.max(0, Math.round(amount || 0));
+    if (amt <= 0) return;
+    if (this.money < amt) {
+      this.ui.toast(`Need $${amt.toLocaleString()} to donate to the Solnechny Community Foundation!`, true);
+      return;
+    }
+    const prevRank = this.getCharityRank();
+    this.money -= amt;
+    this.charityDonated = (this.charityDonated || 0) + amt;
+    const newRank = this.getCharityRank();
+    if (this.housingDistrict && this.housingDistrict.applyCharityVisuals) {
+      this.housingDistrict.applyCharityVisuals(this.charityDonated);
+    }
+    if (this.housingDistrict && this.housingDistrict.launchFireworksSalvo && amt >= 100000) {
+      this.housingDistrict.launchFireworksSalvo(-38, 90, amt >= 500000 ? 6 : 3);
+    }
+    if (this.audio && this.audio.playCash) this.audio.playCash();
+    const boostPct = Math.round((this.getCharityPayMult() - 1) * 100);
+    if (newRank !== prevRank) {
+      this.ui.toast(`💖 RANK UP: ${newRank}! Total Donated: $${this.charityDonated.toLocaleString()} (+${boostPct}% Permanent Delivery Pay!)`);
+    } else {
+      this.ui.toast(`💖 Thank you for donating $${amt.toLocaleString()}! Total: $${this.charityDonated.toLocaleString()} (+${boostPct}% Delivery Pay)`);
+    }
+    this._saveProgress(true);
+    if (this.ui && this.ui.activeModal === "charity" && this.ui.renderCharityModal) this.ui.renderCharityModal();
+  },
+
+  cycleHousePlotRadio(plotId) {
+    if (!this.housingDistrict) return;
+    const plot = this.housingDistrict.plots.find((p) => p.id === plotId);
+    if (!plot) return;
+    plot.radioStation = ((plot.radioStation || 0) + 1) % 7;
+    const names = ["OFF", "CH 1 • Retro Synth", "CH 2 • Oblast Bass", "CH 3 • Taiga Lo-Fi", "CH 4 • Midnight Phonk", "CH 5 • Solnechny Chill", "CH 6 • Eurobeat"];
+    this.ui.toast(`📻 Plot #${plot.id} Home Radio: ${names[plot.radioStation]}`);
+    if (this.ui && this.ui.activeModal === "house_plot" && this.ui.renderHousePlotModal) this.ui.renderHousePlotModal();
+  },
+
   getHomeDeliveryPayMult() {
     const b = this.homeBuffs || {};
-    let mult = 1.0;
+    let mult = this.getCharityPayMult();
     if ((b.wellRested || 0) > 0) mult *= 1.15;
     if ((b.partyHype || 0) > 0) mult *= 1.20;
     if (b.food && b.food.timer > 0 && b.food.payMult) mult *= b.food.payMult;
@@ -562,12 +639,21 @@ Object.assign(KK.Game.prototype, {
       this.ui.toast(`${rec.icon} Already carrying max ${maxStack}x ${rec.name} in [E] Inventory!`, true);
       return;
     }
-    const cost = rec.cost || 0;
-    if (cost > 0 && this.money < cost) {
-      this.ui.toast(`Need $${cost.toLocaleString()} for ingredients!`, true);
-      return;
+    const freePatron = (this.charityDonated || 0) >= 1500000;
+    if (rec.needsGrocery) {
+      if ((this.groceryCount || 0) <= 0) {
+        this.ui.toast(`🛒 Need 1 Fresh Grocery! Drive to Solnechny 24/7 Mini-Mart on the South Boardwalk to shop!`, true);
+        return;
+      }
+      this.groceryCount -= 1;
+    } else {
+      const cost = freePatron ? 0 : (rec.cost || 0);
+      if (cost > 0 && this.money < cost) {
+        this.ui.toast(`Need $${cost.toLocaleString()} for ingredients!`, true);
+        return;
+      }
+      if (cost > 0) this.money -= cost;
     }
-    if (cost > 0) this.money -= cost;
     this.foodInventory[recipeId] = cur + 1;
     if (this.audio && this.audio.playCash) this.audio.playCash();
     this.ui.toast(`🍳 Cooked ${rec.icon} ${rec.name}! Stored in [E] Inventory (${cur + 1}/${maxStack}) — eat anywhere outside!`);

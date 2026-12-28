@@ -1151,6 +1151,16 @@ KK.World = class World {
           h = h * (1 - s) + hd._baseH * s;
         }
       }
+      // Scenic Blossom Lane Approach Road Corridor (flat & smooth leading straight onto West Arch Bridge!)
+      const lxB = gx - hd.x, lzB = gz - hd.z;
+      const bStartX = hd.blossomStartX || -780;
+      if (lxB >= bStartX - 30 && lxB <= -340 && Math.abs(lzB) < 28) {
+        const uZ = Math.abs(lzB) <= 10 ? 1.0 : Math.max(0, 1.0 - (Math.abs(lzB) - 10) / 18.0);
+        const uX = lxB >= bStartX ? 1.0 : Math.max(0, 1.0 - (bStartX - lxB) / 30.0);
+        const uB = uZ * uX;
+        const sB = uB * uB * (3 - 2 * uB);
+        h = h * (1 - sB) + hd._baseH * sB;
+      }
     }
     if (KK.BUTTONS_MESA && KK.BUTTONS_MESA._baseH !== undefined) {
       const hm = KK.BUTTONS_MESA;

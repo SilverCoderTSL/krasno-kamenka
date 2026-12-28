@@ -734,27 +734,28 @@ KK.BUTTONS_MESA = {
 // ============================================================================
 KK.HOUSING_DISTRICT = {
   id: "kamenka_pines",
-  name: "Ostrov Solnechny (Kamenka Pines Island)",
-  x: 980,
-  z: 920,
-  radius: 345,
+  name: "Ostrov Solnechny (Mini-Town Island)",
+  x: 2250,
+  z: 950,
+  radius: 360,
   islandHalfX: 232,
-  islandHalfZ: 112,
+  islandHalfZ: 118,
   lagoonWaterDrop: 2.2,
   bridgeStartX: -352,
   bridgeEndX: -224,
   bridgeArchH: 3.6,
+  blossomStartX: -780,
   streetHalfLen: 120,
   plotSpacingX: 48,
   rowOffsetZ: 34,
-  desc: "Ostrov Solnechny — Private Resort Island & Mini Brookhaven RP Haven surrounded by a turquoise lagoon! Cross the Solnechnaya Arch Bridge to claim 10 walk-in house plots (5 variants), ride Aqua-Kamenka Water Park slides & lazy river, visit Kamenka Café & Bakery, and host beach parties!"
+  desc: "Ostrov Solnechny — Scenic Resort Mini-Town & RP Haven! Drive down flower-lined Blossom Lane across the Arch Bridge to 10 walk-in house plots (7 variants up to $4M), 24/7 Solnechny Mart, Local Town Garage, Kamenka Café, Aqua-Kamenka Water Park & Community Foundation!"
 };
 
 KK.HOUSE_VARIANTS = {
   dacha: {
     id: "dacha", name: "Cozy Country Dacha", price: 15000, bedrooms: 1, floors: 1, hasPool: false, hasHelipad: false, hasDj: false,
     wallColor: "#b8895c", accentColor: "#4a3222", roofColor: "#5c2c24",
-    desc: "Warm rustic timber cabin with front porch, living/kitchenette, woodstove, 1 cozy bedroom & backyard campfire."
+    desc: "Warm rustic timber cabin with covered porch, living/kitchenette, 3-ch TV, home radio, 1 cozy bedroom & backyard campfire."
   },
   cottage: {
     id: "cottage", name: "Kamenka Family Cottage", price: 85000, bedrooms: 2, floors: 1, hasPool: false, hasHelipad: false, hasDj: false,
@@ -764,20 +765,30 @@ KK.HOUSE_VARIANTS = {
   townhouse: {
     id: "townhouse", name: "Mid-Century Townhouse", price: 220000, bedrooms: 2, floors: 2, hasPool: false, hasHelipad: false, hasDj: false,
     wallColor: "#f2e9dc", accentColor: "#c87d55", roofColor: "#334155",
-    desc: "Two-story MiSide-style home with walkable interior staircase, upstairs master + study bedroom, balcony, kitchen & dining room."
+    desc: "Two-story MiSide-style home with walkable interior staircase, 2 enclosed upstairs bedrooms, balcony, kitchen & dining room."
   },
   villa: {
     id: "villa", name: "Zolotoy Modern Villa", price: 550000, bedrooms: 3, floors: 2, hasPool: true, hasHelipad: false, hasDj: false,
     wallColor: "#edf2f7", accentColor: "#a47148", roofColor: "#1e293b",
-    desc: "Sleek 2-story concrete & cedar glass villa with 3 bedrooms, island kitchen, swimmable glowing backyard pool & loungers."
+    desc: "Sleek 2-story concrete & cedar glass villa with 3 bedrooms, island kitchen, infinity pool, cedar pergola fire-pit & solar roof."
   },
   estate: {
     id: "estate", name: "Oblast Mega-Estate", price: 1250000, bedrooms: 4, floors: 2, hasPool: true, hasHelipad: true, hasDj: true,
     wallColor: "#f8fafc", accentColor: "#1e293b", roofColor: "#0f172a",
     desc: "Grand 2-story luxury residence with 4 bedrooms, chef's kitchen, huge lit pool & diving board, DJ party deck & rooftop helipad!"
+  },
+  mansion: {
+    id: "mansion", name: "Solnechny Glass Cliffside Mansion", price: 2400000, bedrooms: 4, floors: 2, hasPool: true, hasHelipad: false, hasDj: true, hasShowroom: true,
+    wallColor: "#f1f5f9", accentColor: "#8c5a3c", roofColor: "#0f172a",
+    desc: "Multi-wing architectural showpiece ($2.4M) with attached illuminated 2-car Glass Showroom Garage, 4 luxury suites, infinity pool & sunken fire-pit!"
+  },
+  palace: {
+    id: "palace", name: "Imperial Gen-Future Sky-Compound", price: 4000000, bedrooms: 5, floors: 2, hasPool: true, hasHelipad: true, hasDj: true, hasShowroom: true,
+    wallColor: "#ffffff", accentColor: "#b48a4e", roofColor: "#090d16",
+    desc: "Flagship $4.0M Imperial Compound — grand marble portico, 2-car glass showroom, 5 luxury suites, cinema lounge, massive infinity pool, DJ stage & illuminated rooftop helipad!"
   }
 };
-KK.HOUSE_VARIANT_ORDER = ["dacha", "cottage", "townhouse", "villa", "estate"];
+KK.HOUSE_VARIANT_ORDER = ["dacha", "cottage", "townhouse", "villa", "estate", "mansion", "palace"];
 
 KK.FOOD_RECIPES = {
   coffee: {
@@ -815,9 +826,29 @@ KK.FOOD_RECIPES = {
     durSec: 900, healHp: 125, maxHp: 125, sprintMult: 1.15, payMult: 1.18, dmgResist: 0.25,
     buffLabel: "SHASHLIK FEAST (Full 125 HP, +15% Sprint, +18% Pay)",
     desc: "Fire-grilled skewers. Full 125 HP overheal + +15% sprint + +18% delivery pay + +25% damage resistance for 15 minutes!"
+  },
+  pancakes: {
+    id: "pancakes", name: "Solnechny Berry Pancakes", icon: "🥞", cost: 80, needsGrocery: true, maxStack: 6,
+    durSec: 1080, healHp: 100, maxHp: 130, sprintMult: 1.22, payMult: 1.22, dmgResist: 0.18,
+    buffLabel: "GOURMET BREAKFAST (130 HP, +22% Sprint & Pay)",
+    desc: "Home-cooked gourmet stack using Fresh Groceries from Solnechny 24/7 Mart! 130 HP overheal + +22% sprint & delivery pay (18m)."
+  },
+  feast: {
+    id: "feast", name: "Grandma's Sunday Feast", icon: "🍗", cost: 150, needsGrocery: true, maxStack: 6,
+    durSec: 1200, healHp: 140, maxHp: 140, sprintMult: 1.18, payMult: 1.30, dmgResist: 0.30,
+    buffLabel: "SUNDAY FEAST (140 HP, +30% Pay, +30% Armor)",
+    desc: "Ultimate home-cooked gourmet banquet using Fresh Groceries from Solnechny 24/7 Mart! 140 HP + +30% Pay + +30% Resist (20m)!"
   }
 };
-KK.FOOD_RECIPE_ORDER = ["coffee", "croissant", "gelato", "borscht", "pelmeni", "shashlik"];
+KK.FOOD_RECIPE_ORDER = ["coffee", "croissant", "gelato", "borscht", "pelmeni", "shashlik", "pancakes", "feast"];
+
+KK.CHARITY_MILESTONES = [
+  { amount: 100000,  title: "Town Donor",           perk: "Callsign on Fountain Plaque + Scaling Delivery Boost" },
+  { amount: 500000,  title: "Solnechny Benefactor", perk: "Blossom Plaza Upgrade + 5% Garage/Mart Discount" },
+  { amount: 1500000, title: "Town Patron",          perk: "Golden Courier Statue + FREE Café & Mart Food/Groceries" },
+  { amount: 3000000, title: "Oblast Philanthropist",perk: "Golden Bridge Arch Lights + 10% Garage Discount + Arrival Fireworks" },
+  { amount: 5000000, title: "Legend of Solnechny",  perk: "Golden Monument Fountain + Maximum Goodwill Prestige" }
+];
 
 // ============================================================================
 // TIRE COMPOUNDS & BRANDS (Tunable in Garage [G] -> 2D Blueprint -> Tires!)

@@ -224,6 +224,9 @@ Object.assign(KK.Game.prototype, {
           }
         }
       }
+      if (!prompt && this.housingDistrict && this.housingDistrict.isVehicleInTownGarage && this.housingDistrict.isVehicleInTownGarage(this.vehicle)) {
+        prompt = `🔧 [F] Solnechny Town Garage — Swap Vehicles, Repair & Tune Right Here!`;
+      }
       const nearLm = this.world.getNearbyLandmark(this.vehicle.pos.x, this.vehicle.pos.z);
       if (nearLm && !this.claimedLandmarks[nearLm.landmark.id]) {
         prompt = `[E] CLAIM $${nearLm.landmark.rewardCash.toLocaleString()} STASH AT ${nearLm.landmark.name.toUpperCase()}!`;

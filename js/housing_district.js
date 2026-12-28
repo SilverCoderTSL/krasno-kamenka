@@ -9,7 +9,7 @@ KK.HousingDistrict = class HousingDistrict {
   constructor(scene, world) {
     this.scene = scene;
     this.world = world;
-    this.cfg = KK.HOUSING_DISTRICT || { x: 980, z: 920, radius: 175, streetHalfLen: 120, plotSpacingX: 48, rowOffsetZ: 34 };
+    this.cfg = KK.HOUSING_DISTRICT || { x: 2250, z: 950, radius: 360, streetHalfLen: 120, plotSpacingX: 48, rowOffsetZ: 34 };
     this.baseH = (this.cfg._baseH !== undefined)
       ? this.cfg._baseH
       : (world ? world.getTerrainInfo(this.cfg.x, this.cfg.z, false).height : 4.0);
@@ -23,6 +23,7 @@ KK.HousingDistrict = class HousingDistrict {
     this.sharedRoomLight = new THREE.PointLight(0xffe4b5, 0, 18, 1.45);
     this.sharedRoomLight.visible = true;
     this.rootGroup.add(this.sharedRoomLight);
+    this.activePlotRadioStation = 0;
 
     this.plots = [];
     this._initSharedAssets();
@@ -151,7 +152,7 @@ KK.HousingDistrict = class HousingDistrict {
       ctx.strokeRect(18, 18, w - 36, h - 36);
     }, 128, 128, 1, 1);
 
-    // Illuminated Entrance Monument Sign ("KAMENKA PINES")
+    // Illuminated Entrance Monument Sign ("OSTROV SOLNECHNY")
     const signTex = this._makeCanvasTex((ctx, w, h) => {
       ctx.fillStyle = "#18212b";
       ctx.fillRect(0, 0, w, h);
@@ -159,13 +160,20 @@ KK.HousingDistrict = class HousingDistrict {
       ctx.lineWidth = 6;
       ctx.strokeRect(6, 6, w - 12, h - 12);
       ctx.fillStyle = "#f8fafc";
-      ctx.font = "900 44px monospace";
+      ctx.font = "900 40px monospace";
       ctx.textAlign = "center";
-      ctx.fillText("KAMENKA PINES", w * 0.5, h * 0.54);
+      ctx.fillText("OSTROV SOLNECHNY", w * 0.5, h * 0.54);
       ctx.fillStyle = "#7dd3fc";
-      ctx.font = "700 20px monospace";
-      ctx.fillText("SOLNECHNAYA BOULEVARD  •  10 PLOTS", w * 0.5, h * 0.80);
+      ctx.font = "700 18px monospace";
+      ctx.fillText("MINI-TOWN • 10 HOMES • MART • GARAGE • WATER PARK", w * 0.5, h * 0.80);
     }, 512, 128, 1, 1);
+
+    // Load 3 Custom Generated TV Channel Textures (Ch 1 Memes, Ch 2 Nissan GT-R, Ch 3 Oblast-24 Politics!)
+    const loader = new THREE.TextureLoader();
+    const verQ = window.__KK_MANIFEST_VER__ ? ("?v=" + window.__KK_MANIFEST_VER__) : "";
+    const tvMemesTex = loader.load("assets/tv/ch_memes.jpg" + verQ);
+    const tvGtrTex = loader.load("assets/tv/ch_gtr.jpg" + verQ);
+    const tvPolTex = loader.load("assets/tv/ch_politics.jpg" + verQ);
 
     this.tex = { woodTex, cedarTex, tileTex, paverTex, lawnTex, roofTex, stuccoTex, solarTex, rugTex, signTex };
 
@@ -179,17 +187,21 @@ KK.HousingDistrict = class HousingDistrict {
       tileFloor: new THREE.MeshLambertMaterial({ map: tileTex }),
       solarPanel: new THREE.MeshLambertMaterial({ map: solarTex, emissive: 0x082f49 }),
       intWall: new THREE.MeshLambertMaterial({ color: 0xf7f2e8 }),
+      intCeiling: new THREE.MeshLambertMaterial({ color: 0xfbf9f5 }),
       intAccentWall: new THREE.MeshLambertMaterial({ color: 0xdfe7e3 }),
       intTrim: new THREE.MeshLambertMaterial({ color: 0xe5dccd }),
       baseboard: new THREE.MeshLambertMaterial({ color: 0x6b4c34 }),
       glass: new THREE.MeshLambertMaterial({ color: 0x9cd6f0, transparent: true, opacity: 0.36 }),
       glassDark: new THREE.MeshLambertMaterial({ color: 0x5288a8, transparent: true, opacity: 0.44 }),
+      mirrorGlass: new THREE.MeshPhongMaterial({ color: 0xd8eef8, emissive: 0x1b3545, specular: 0xffffff, shininess: 140 }),
       windowFrame: new THREE.MeshLambertMaterial({ color: 0xf8fafc }),
       mullionBlack: new THREE.MeshLambertMaterial({ color: 0x161b22 }),
       curtain: new THREE.MeshLambertMaterial({ color: 0xf0e4d6 }),
       doorWood: new THREE.MeshLambertMaterial({ color: 0x7c4e2d }),
       doorModern: new THREE.MeshLambertMaterial({ color: 0x2a313a }),
       brass: new THREE.MeshLambertMaterial({ color: 0xe6b84c }),
+      goldTrim: new THREE.MeshPhongMaterial({ color: 0xf5c542, emissive: 0x3a2805, specular: 0xfff5cc, shininess: 95 }),
+      marbleWhite: new THREE.MeshLambertMaterial({ color: 0xf8fafc, map: tileTex }),
       darkMetal: new THREE.MeshLambertMaterial({ color: 0x1f252d }),
       chrome: new THREE.MeshLambertMaterial({ color: 0xdbe4ee }),
       counter: new THREE.MeshLambertMaterial({ color: 0xf3f0ea }),
@@ -211,6 +223,9 @@ KK.HousingDistrict = class HousingDistrict {
       artB: new THREE.MeshLambertMaterial({ color: 0xd97706 }),
       foliage: new THREE.MeshLambertMaterial({ color: 0x2f6e38 }),
       foliageLight: new THREE.MeshLambertMaterial({ color: 0x458b46 }),
+      blossomPink: new THREE.MeshLambertMaterial({ color: 0xf9a8d4 }),
+      flowerGold: new THREE.MeshLambertMaterial({ color: 0xfbbf24 }),
+      flowerViolet: new THREE.MeshLambertMaterial({ color: 0xc084fc }),
       hedge: new THREE.MeshLambertMaterial({ color: 0x2a5c32 }),
       terracotta: new THREE.MeshLambertMaterial({ color: 0xb85d3b }),
       stoneWall: new THREE.MeshLambertMaterial({ color: 0x8b867e }),
@@ -222,6 +237,9 @@ KK.HousingDistrict = class HousingDistrict {
       ledCyan: new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
       tvOff: new THREE.MeshLambertMaterial({ color: 0x111827 }),
       tvOn: new THREE.MeshBasicMaterial({ color: 0x60a5fa }),
+      tvCh1: new THREE.MeshBasicMaterial({ map: tvMemesTex }),
+      tvCh2: new THREE.MeshBasicMaterial({ map: tvGtrTex }),
+      tvCh3: new THREE.MeshBasicMaterial({ map: tvPolTex }),
       fireGlow: new THREE.MeshBasicMaterial({ color: 0xff7b29 }),
       signPost: new THREE.MeshLambertMaterial({ color: 0x523823 }),
       signBoard: new THREE.MeshLambertMaterial({ color: 0xfef3c7 }),
@@ -230,6 +248,8 @@ KK.HousingDistrict = class HousingDistrict {
       heliMark: new THREE.MeshBasicMaterial({ color: 0xfacc15 }),
       crosswalk: new THREE.MeshLambertMaterial({ color: 0xe2e8f0 })
     };
+    this.tvChannelMats = [this.mats.tvOff, this.mats.tvCh1, this.mats.tvCh2, this.mats.tvCh3];
+    this.tvChannelNames = ["OFF", "CH 1: Oblast Meme TV", "CH 2: Nissan GT-R Touge Live", "CH 3: Oblast-24 Politics"];
   }
 
   _addStylizedTree(parent, x, y, z, scale = 1.0, isPine = true) {
@@ -467,10 +487,10 @@ KK.HousingDistrict = class HousingDistrict {
     return m;
   }
 
-  // Wall segment with a real cut-out framed glass window + curtains!
+  // Wall segment with a real cut-out framed glass window + flush interior curtains!
   _addWallWithWindow(extGrp, intGrp, wallMat, x0, z0, x1, z1, yBase, wallH, winW = 2.0, winH = 1.45, sillH = 0.85, addCollider = null) {
     const dx = x1 - x0, dz = z1 - z0;
-    const len = Math.hypot(dx, dz);
+    const len = Math.hypot(dx, dz) + 0.22; // +thick overlap seals corners 100% airtight!
     const ang = Math.atan2(dx, dz);
     const mx = (x0 + x1) * 0.5, mz = (z0 + z1) * 0.5;
     const thick = 0.22;
@@ -503,13 +523,18 @@ KK.HousingDistrict = class HousingDistrict {
     this._addBox(holder, thick + 0.03, 0.14, len, this.mats.baseboard, 0, 0.07, 0);
     extGrp.add(holder);
 
-    // Cozy interior curtains (in interiorGroup for 85m LOD!)
+    // Cozy interior curtains cleanly offset inward from the glass (zero clipping!)
     if (intGrp) {
       const cH = new THREE.Group();
       cH.position.set(mx, yBase, mz);
       cH.rotation.y = ang;
-      this._addBox(cH, 0.08, winH + 0.35, 0.34, this.mats.curtain, 0, wy - 0.05, -winW * 0.5 + 0.12);
-      this._addBox(cH, 0.08, winH + 0.35, 0.34, this.mats.curtain, 0, wy - 0.05, winW * 0.5 - 0.12);
+      // Determine inward normal toward plot center (0,0) in holder local X
+      const nx = Math.cos(ang), nz = -Math.sin(ang);
+      const inSign = (mx * nx + mz * nz > 0) ? -1 : 1;
+      const cOff = inSign * 0.16;
+      this._addBox(cH, 0.05, 0.05, winW + 0.45, this.mats.darkMetal, cOff, sillH + winH + 0.14, 0);
+      this._addBox(cH, 0.06, winH + 0.28, 0.30, this.mats.curtain, cOff, wy - 0.02, -winW * 0.5 - 0.06);
+      this._addBox(cH, 0.06, winH + 0.28, 0.30, this.mats.curtain, cOff, wy - 0.02, winW * 0.5 + 0.06);
       intGrp.add(cH);
     }
 
@@ -519,7 +544,8 @@ KK.HousingDistrict = class HousingDistrict {
   // Wall segment with a real cut-out doorway + hinged swinging door!
   _addWallWithDoor(plot, extGrp, dynGrp, wallMat, x0, z0, x1, z1, yBase, wallH, doorW = 1.35, doorH = 2.25, label = "Front Door", addCollider = null) {
     const dx = x1 - x0, dz = z1 - z0;
-    const len = Math.hypot(dx, dz);
+    const rawLen = Math.hypot(dx, dz);
+    const len = rawLen + 0.22; // +thick overlap seals corners 100% airtight!
     const ang = Math.atan2(dx, dz);
     const mx = (x0 + x1) * 0.5, mz = (z0 + z1) * 0.5;
     const thick = 0.22;
@@ -544,7 +570,7 @@ KK.HousingDistrict = class HousingDistrict {
 
     // Hinged swinging door leaf (dynamic, NOT merged!)
     const pivot = new THREE.Group();
-    const ux = dx / (len || 1), uz = dz / (len || 1);
+    const ux = dx / (rawLen || 1), uz = dz / (rawLen || 1);
     const hingeX = mx - ux * (doorW * 0.5);
     const hingeZ = mz - uz * (doorW * 0.5);
     pivot.position.set(hingeX, yBase, hingeZ);
@@ -584,7 +610,7 @@ KK.HousingDistrict = class HousingDistrict {
 
   _addSolidWall(extGrp, wallMat, x0, z0, x1, z1, yBase, wallH, addCollider = null) {
     const dx = x1 - x0, dz = z1 - z0;
-    const len = Math.hypot(dx, dz);
+    const len = Math.hypot(dx, dz) + 0.22; // +thick overlap seals corners 100% airtight!
     const ang = Math.atan2(dx, dz);
     const mx = (x0 + x1) * 0.5, mz = (z0 + z1) * 0.5;
     const holder = new THREE.Group();
@@ -772,17 +798,31 @@ KK.HousingDistrict = class HousingDistrict {
     });
   }
 
+  _addWallMirror(parent, x, y, z, ry, w = 0.95, h = 1.35) {
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+    g.rotation.y = ry;
+    this._addBox(g, w + 0.12, h + 0.12, 0.05, this.mats.goldTrim, 0, 0, 0);
+    this._addBox(g, w, h, 0.07, this.mats.mirrorGlass, 0, 0, 0.01);
+    parent.add(g);
+  }
+
   _addTvStand(plot, intGrp, dynGrp, x, yFloor, z, ry) {
     const g = new THREE.Group();
     g.position.set(x, yFloor, z);
     g.rotation.y = ry;
-    this._addBox(g, 2.05, 0.48, 0.52, this.mats.cedarSiding, 0, 0.24, 0);
-    this._addBox(g, 1.72, 1.00, 0.08, this.mats.darkMetal, 0, 1.04, 0);
-    this._addBox(g, 1.60, 0.05, 0.06, this.mats.ledWarm, 0, 0.52, 0.22);
+    this._addBox(g, 2.25, 0.48, 0.54, this.mats.cedarSiding, 0, 0.24, 0);
+    this._addBox(g, 1.82, 1.06, 0.08, this.mats.darkMetal, 0, 1.05, 0);
+    this._addBox(g, 1.70, 0.05, 0.06, this.mats.ledWarm, 0, 0.52, 0.24);
+    // Home Hi-Fi Radio Stereo Console right beside the TV!
+    this._addBox(g, 0.58, 0.34, 0.38, this.mats.darkMetal, 1.48, 0.17, 0);
+    this._addBox(g, 0.46, 0.08, 0.40, this.mats.ledCyan, 1.48, 0.26, 0.01);
     intGrp.add(g);
 
-    const scr = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.86, 0.04), plot.tvOn ? this.mats.tvOn : this.mats.tvOff);
-    scr.position.set(x + Math.sin(ry) * 0.04, yFloor + 1.04, z + Math.cos(ry) * 0.04);
+    const ch = plot.tvChannel || 0;
+    const scrMat = (this.tvChannelMats && this.tvChannelMats[ch]) || this.mats.tvOff;
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.68, 0.94), scrMat);
+    scr.position.set(x + Math.sin(ry) * 0.055, yFloor + 1.05, z + Math.cos(ry) * 0.055);
     scr.rotation.y = ry;
     dynGrp.add(scr);
     plot.tvScreenMesh = scr;
@@ -790,7 +830,22 @@ KK.HousingDistrict = class HousingDistrict {
     const wP = this._plotLocalToWorld(plot, x, yFloor + 0.9, z);
     plot.interactables.push({
       type: "tv", plot, x: wP.x, y: wP.y, z: wP.z, radius: 2.5,
-      getLabel: () => `📺 [F] ${plot.tvOn ? "Turn OFF" : "Turn ON"} Living Room TV`
+      getLabel: () => {
+        const cur = plot.tvChannel || 0;
+        const nm = (this.tvChannelNames && this.tvChannelNames[cur]) || "OFF";
+        return `📺 [F] TV Channel (${nm}) — Click to Switch`;
+      }
+    });
+
+    // Per-Home Radio Stereo ([F] Cycle 6 In-Game Radio Stations — heard by anyone on your plot!)
+    const sx = x + Math.cos(ry) * 1.48, sz = z - Math.sin(ry) * 1.48;
+    const sW = this._plotLocalToWorld(plot, sx, yFloor + 0.6, sz);
+    plot.interactables.push({
+      type: "home_radio", plot, x: sW.x, y: sW.y, z: sW.z, radius: 2.5,
+      getLabel: () => {
+        const rNames = ["OFF", "FM-1 Oblast Synthwave", "FM-2 Taiga Lo-Fi", "FM-3 Kamaz Hardbass", "FM-4 Midnight Touge", "FM-5 Tropika Dub", "FM-6 Retro Soviet Pop"];
+        return `📻 [F] Home Radio: ${rNames[plot.radioStation || 0]} (Heard across your plot!)`;
+      }
     });
   }
 
@@ -976,8 +1031,9 @@ KK.HousingDistrict = class HousingDistrict {
       this._addWallWithWindow(extGrp, intGrp, wallMat, -hw, -hd, hw, -hd, y1, fH, 2.2, 1.4, 0.85, addCollider);
       this._addWallWithWindow(extGrp, intGrp, wallMat, -hw, -hd, -hw, hd, y1, fH, 2.0, 1.4, 0.85, addCollider);
       this._addWallWithWindow(extGrp, intGrp, wallMat, hw, -hd, hw, hd, y1, fH, 2.0, 1.4, 0.85, addCollider);
-      // Interior bedroom partition with doorway
+      // Interior bedroom partition with doorway + flat interior ceiling + flush mirror!
       this._addWallWithDoor(plot, extGrp, dynGrp, this.mats.intWall, 0.8, -hd, 0.8, hd, y1, fH, 1.25, 2.2, "Bedroom Door", addCollider);
+      this._addBox(extGrp, hw * 2 - 0.1, 0.14, hd * 2 - 0.1, this.mats.intCeiling, 0, y1 + fH + 0.04, 0);
       this._addPitchedRoof(extGrp, roofMat, accentMat, 0, 0, hw * 2, hd * 2, y1 + fH, 2.2);
 
       // Living & Kitchenette (West side)
@@ -986,6 +1042,7 @@ KK.HousingDistrict = class HousingDistrict {
       this._addFloorLamp(intGrp, -4.2, y1, 2.2);
       this._addPottedPlant(intGrp, -4.3, y1, -1.6, 0.85);
       this._addWallArt(intGrp, 0.65, y1 + 1.8, 0.6, -Math.PI * 0.5, 1.1, 0.78, this.mats.artB);
+      this._addWallMirror(intGrp, 0.95, y1 + 1.65, 1.4, Math.PI * 0.5, 0.85, 1.25);
       this._addTvStand(plot, intGrp, dynGrp, -2.4, y1, -0.5, 0);
       this._addKitchenSet(plot, intGrp, -2.2, y1, -3.4, 0, "Woodstove Kitchen", false);
       this._addRoomCeilingLamp(plot, dynGrp, "living", "Living Room", -2.2, y1 + fH, 0.2, -0.9, hd - 0.16, y1);
@@ -1024,10 +1081,12 @@ KK.HousingDistrict = class HousingDistrict {
       this._addWallWithWindow(extGrp, intGrp, wallMat, -hw, -hd, -hw, hd, y1, fH, 2.4, 1.45, 0.85, addCollider);
       this._addWallWithWindow(extGrp, intGrp, wallMat, hw, -hd, hw, hd, y1, fH, 2.4, 1.45, 0.85, addCollider);
 
-      // Interior partitions for 2 Bedrooms on East side
+      // Interior partitions for 2 Bedrooms on East side + flat interior ceiling + flush mirror!
       this._addWallWithDoor(plot, extGrp, dynGrp, this.mats.intWall, 1.5, 0, 1.5, hd, y1, fH, 1.2, 2.2, "Bedroom 1 Door", addCollider);
       this._addWallWithDoor(plot, extGrp, dynGrp, this.mats.intWall, 1.5, -hd, 1.5, 0, y1, fH, 1.2, 2.2, "Bedroom 2 Door", addCollider);
       this._addSolidWall(extGrp, this.mats.intWall, 1.5, 0, hw, 0, y1, fH, addCollider);
+      this._addBox(extGrp, hw * 2 - 0.1, 0.14, hd * 2 - 0.1, this.mats.intCeiling, 0, y1 + fH + 0.04, 0);
+      this._addWallMirror(intGrp, 1.66, y1 + 1.65, 3.6, Math.PI * 0.5, 0.90, 1.30);
       this._addPitchedRoof(extGrp, roofMat, accentMat, 0, 0, hw * 2, hd * 2, y1 + fH, 2.6);
 
       // Living + Kitchen (West half)
@@ -1050,23 +1109,55 @@ KK.HousingDistrict = class HousingDistrict {
       this._addBackyardBbq(plot, extGrp, -2.5, 0.06, -hd - 4.8);
 
     } else {
-      // ── 2-STORY GEN-FUTURE VARIANTS: TOWNHOUSE (2 Bed), MODERN VILLA (3 Bed + Pool), MEGA-ESTATE (4 Bed + Pool + DJ + Helipad) ──
-      const isEstate = (vid === "estate");
+      // ── 2-STORY GEN-FUTURE VARIANTS: TOWNHOUSE, VILLA, ESTATE, $2.4M MANSION & $4.0M IMPERIAL PALACE! ──
+      const isPalace = (vid === "palace");
+      const isMansion = (vid === "mansion");
+      const isEstate = (vid === "estate") || isMansion || isPalace;
       const isVilla = (vid === "villa");
       const isGenFuture = (isVilla || isEstate);
-      const hw = isEstate ? 9.0 : (isVilla ? 7.8 : 6.6);
-      const hd = isEstate ? 6.2 : (isVilla ? 5.6 : 5.0);
+      const hw = isPalace ? 10.6 : (isMansion ? 9.8 : (isEstate ? 9.0 : (isVilla ? 7.8 : 6.6)));
+      const hd = isPalace ? 7.0 : (isMansion ? 6.6 : (isEstate ? 6.2 : (isVilla ? 5.6 : 5.0)));
       const y2 = y1 + fH + 0.18;
 
       // Ground & 2nd-floor slabs (leaving stairwell opening at x: -hw+0.6 .. -hw+2.4, z: -2.2 .. 2.2)
-      this._addBox(extGrp, hw * 2 + 0.5, 0.28, hd * 2 + 0.5, this.mats.darkMetal, 0, 0.14, 0);
-      this._addBox(extGrp, hw * 2 - 0.2, 0.06, hd * 2 - 0.2, this.mats.woodFloor, 0, y1, 0);
+      this._addBox(extGrp, hw * 2 + 0.5, 0.28, hd * 2 + 0.5, isPalace ? this.mats.marbleWhite : this.mats.darkMetal, 0, 0.14, 0);
+      this._addBox(extGrp, hw * 2 - 0.2, 0.06, hd * 2 - 0.2, isPalace ? this.mats.marbleWhite : this.mats.woodFloor, 0, y1, 0);
       this._addBox(extGrp, 6.4, 0.07, 4.8, this.mats.tileFloor, -hw + 5.4, y1 + 0.01, -hd + 2.4);
-      // Warm travertine front entry terrace + recessed LED step glow + potted cypresses
-      this._addBox(extGrp, 8.2, 0.24, 2.8, this.mats.paverWarm, 0, 0.12, hd + 1.4);
-      this._addBox(extGrp, 7.8, 0.05, 0.08, this.mats.ledWarm, 0, 0.22, hd + 2.78);
-      this._addPottedPlant(extGrp, -3.2, 0.24, hd + 2.1, 1.15, this.mats.windowFrame);
-      this._addPottedPlant(extGrp, 3.2, 0.24, hd + 2.1, 1.15, this.mats.windowFrame);
+      // Warm travertine / marble front entry terrace + recessed LED step glow + potted cypresses
+      this._addBox(extGrp, isPalace ? 10.4 : 8.2, 0.24, 3.0, isPalace ? this.mats.marbleWhite : this.mats.paverWarm, 0, 0.12, hd + 1.5);
+      this._addBox(extGrp, isPalace ? 10.0 : 7.8, 0.05, 0.08, isPalace ? this.mats.goldTrim : this.mats.ledWarm, 0, 0.22, hd + 2.98);
+      this._addPottedPlant(extGrp, -3.4, 0.24, hd + 2.2, 1.15, this.mats.windowFrame);
+      this._addPottedPlant(extGrp, 3.4, 0.24, hd + 2.2, 1.15, this.mats.windowFrame);
+
+      // Grand Imperial Marble Portico Columns on $4.0M Palace!
+      if (isPalace) {
+        for (const px of [-4.4, -2.4, 2.4, 4.4]) {
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, fH * 2 + 0.2, 10), this.mats.marbleWhite);
+          col.position.set(px, y1 + fH, hd + 2.65);
+          extGrp.add(col);
+          this._addBox(extGrp, 0.78, 0.18, 0.78, this.mats.goldTrim, px, y1 + 0.10, hd + 2.65);
+          this._addBox(extGrp, 0.78, 0.18, 0.78, this.mats.goldTrim, px, y2 + fH - 0.06, hd + 2.65);
+        }
+        this._addBox(extGrp, 10.4, 0.32, 3.2, this.mats.marbleWhite, 0, y2 + fH + 0.16, hd + 1.6);
+        this._addBox(extGrp, 10.5, 0.12, 0.16, this.mats.goldTrim, 0, y2 + fH + 0.36, hd + 3.15);
+      }
+
+      // Attached 2-Car Illuminated Glass Showroom Garage on $2.4M Mansion & $4.0M Palace!
+      if (vDef.hasShowroom) {
+        const srX = hw + 3.6, srW = 7.0, srD = 9.2;
+        this._addBox(extGrp, srW, 0.20, srD, this.mats.darkMetal, srX, 0.10, 0.8);
+        this._addBox(extGrp, srW - 0.4, 0.05, srD - 0.4, this.mats.ledCyan, srX, 0.21, 0.8);
+        this._addBox(extGrp, srW - 0.7, 0.06, srD - 0.7, this.mats.marbleWhite, srX, 0.22, 0.8);
+        // Showroom flat roof + glowing perimeter strip + glass East wall + solid Rear wall (Front is open to drive in!)
+        this._addBox(extGrp, srW + 0.6, 0.28, srD + 0.6, roofMat, srX, y1 + fH + 0.14, 0.8);
+        this._addBox(extGrp, srW, 0.06, 0.10, this.mats.ledCyan, srX, y1 + fH - 0.02, 0.8 + srD * 0.5);
+        this._addBox(extGrp, 0.10, fH, srD, this.mats.glass, hw + srW, y1 + fH * 0.5, 0.8);
+        this._addBox(extGrp, 0.18, fH, 0.18, this.mats.darkMetal, hw + srW, y1 + fH * 0.5, 0.8 + srD * 0.5);
+        this._addBox(extGrp, 0.18, fH, 0.18, this.mats.darkMetal, hw + srW, y1 + fH * 0.5, 0.8 - srD * 0.5);
+        this._addSolidWall(extGrp, wallMat, hw, 0.8 - srD * 0.5, hw + srW, 0.8 - srD * 0.5, y1, fH, addCollider);
+        addCollider(hw + srW, 0.8 - srD * 0.5, hw + srW, 0.8 + srD * 0.5, y1, y1 + fH);
+        plot.floorZones.push({ kind: "flat", minX: hw, maxX: hw + srW, minZ: 0.8 - srD * 0.5, maxZ: 0.8 + srD * 0.5, y: 0.26 });
+      }
 
       // 2nd Floor Deck (split around stairwell opening on West side)
       const stX = -hw + 1.45;
@@ -1076,23 +1167,23 @@ KK.HousingDistrict = class HousingDistrict {
 
       // Front 2nd-floor cantilevered glass balcony with brushed steel rail & warm soffit LED strip!
       this._addBox(extGrp, 7.2, 0.20, 2.2, this.mats.darkMetal, 1.2, y2 - 0.09, hd + 1.1);
-      this._addBox(extGrp, 7.0, 0.05, 0.10, this.mats.ledWarm, 1.2, y2 - 0.20, hd + 2.1);
+      this._addBox(extGrp, 7.0, 0.05, 0.10, isPalace ? this.mats.goldTrim : this.mats.ledWarm, 1.2, y2 - 0.20, hd + 2.1);
       this._addBox(extGrp, 7.2, 0.96, 0.08, this.mats.glass, 1.2, y2 + 0.48, hd + 2.15);
-      this._addBox(extGrp, 7.24, 0.07, 0.12, this.mats.chrome, 1.2, y2 + 0.98, hd + 2.15);
+      this._addBox(extGrp, 7.24, 0.07, 0.12, isPalace ? this.mats.goldTrim : this.mats.chrome, 1.2, y2 + 0.98, hd + 2.15);
 
       // Architectural vertical cedar louver privacy screens flanking the front facade!
       if (isGenFuture) {
         for (let lv = 0; lv < 5; lv++) {
-          this._addBox(extGrp, 0.14, fH * 2 + 0.2, 0.36, this.mats.cedarSiding, -hw + 0.6 + lv * 0.42, y1 + fH, hd + 0.26);
-          this._addBox(extGrp, 0.14, fH * 2 + 0.2, 0.36, this.mats.cedarSiding, hw - 0.6 - lv * 0.42, y1 + fH, hd + 0.26);
+          this._addBox(extGrp, 0.14, fH * 2 + 0.2, 0.36, isPalace ? this.mats.goldTrim : this.mats.cedarSiding, -hw + 0.6 + lv * 0.42, y1 + fH, hd + 0.26);
+          this._addBox(extGrp, 0.14, fH * 2 + 0.2, 0.36, isPalace ? this.mats.goldTrim : this.mats.cedarSiding, hw - 0.6 - lv * 0.42, y1 + fH, hd + 0.26);
         }
         // Gen-Future EV Charger Bollard on the driveway!
-        this._addBox(extGrp, 0.32, 1.35, 0.24, this.mats.darkMetal, hw + 2.2, 0.68, hd + 1.6);
-        this._addBox(extGrp, 0.18, 0.45, 0.26, this.mats.ledCyan, hw + 2.2, 0.95, hd + 1.6);
+        this._addBox(extGrp, 0.32, 1.35, 0.24, this.mats.darkMetal, hw + (vDef.hasShowroom ? 7.6 : 2.2), 0.68, hd + 1.6);
+        this._addBox(extGrp, 0.18, 0.45, 0.26, this.mats.ledCyan, hw + (vDef.hasShowroom ? 7.6 : 2.2), 0.95, hd + 1.6);
       }
 
       // Walkable Floor Zones + Modern Glass-Balustrade Staircase
-      plot.floorZones.push({ kind: "flat", minX: -hw, maxX: hw, minZ: -hd, maxZ: hd + 2.8, y: y1 });
+      plot.floorZones.push({ kind: "flat", minX: -hw, maxX: hw, minZ: -hd, maxZ: hd + 3.0, y: y1 });
       plot.floorZones.push({ kind: "flat", minX: -hw + 2.5, maxX: hw, minZ: -hd, maxZ: hd + 2.2, y: y2 });
       plot.floorZones.push({ kind: "flat", minX: -hw, maxX: -hw + 2.6, minZ: -hd, maxZ: -2.0, y: y2 });
       plot.floorZones.push({ kind: "flat", minX: -hw, maxX: -hw + 2.6, minZ: 2.0, maxZ: hd, y: y2 });
@@ -1114,75 +1205,85 @@ KK.HousingDistrict = class HousingDistrict {
       this._addWallWithWindow(extGrp, intGrp, wallMat, -hw, -hd, -hw, hd, y2, fH, isGenFuture ? 4.2 : 2.8, isGenFuture ? 2.1 : 1.55, isGenFuture ? 0.45 : 0.78, addCollider);
       this._addWallWithWindow(extGrp, intGrp, wallMat, hw, -hd, hw, hd, y2, fH, isGenFuture ? 4.2 : 2.8, isGenFuture ? 2.1 : 1.55, isGenFuture ? 0.45 : 0.78, addCollider);
 
-      // Roof (Pitched for Townhouse, Gen-Future Cantilevered Flat Roof + Warm LED Soffits + Solar Array for Villa & Estate!)
+      // Roof (Pitched + Flat Ceiling for Townhouse, Gen-Future Cantilevered Flat Roof + Warm LED Soffits + Solar/Helipad for Villa/Estate/Mansion/Palace!)
       if (vid === "townhouse") {
+        this._addBox(extGrp, hw * 2 - 0.1, 0.14, hd * 2 - 0.1, this.mats.intCeiling, 0, y2 + fH + 0.04, 0);
         this._addPitchedRoof(extGrp, roofMat, accentMat, 0, 0, hw * 2, hd * 2, y2 + fH, 2.5);
       } else {
         const yRoof = y2 + fH;
-        // Deep cantilevered architectural overhang + warm cedar soffit + perimeter LED light line!
         this._addBox(extGrp, hw * 2 + 2.2, 0.36, hd * 2 + 2.2, roofMat, 0, yRoof + 0.18, 0);
         this._addBox(extGrp, hw * 2 + 2.0, 0.08, hd * 2 + 2.0, this.mats.cedarSiding, 0, yRoof - 0.02, 0);
-        // Perimeter warm recessed architectural LED strips under eaves (0 GPU light cost, stunning at dusk/night!)
-        this._addBox(extGrp, hw * 2 + 1.9, 0.06, 0.10, this.mats.ledWarm, 0, yRoof - 0.05, hd + 0.92);
-        this._addBox(extGrp, hw * 2 + 1.9, 0.06, 0.10, this.mats.ledWarm, 0, yRoof - 0.05, -hd - 0.92);
-        this._addBox(extGrp, 0.10, 0.06, hd * 2 + 1.9, this.mats.ledWarm, -hw - 0.92, yRoof - 0.05, 0);
-        this._addBox(extGrp, 0.10, 0.06, hd * 2 + 1.9, this.mats.ledWarm, hw + 0.92, yRoof - 0.05, 0);
-        // Sleek parapet fascia trim
+        this._addBox(extGrp, hw * 2 + 1.9, 0.06, 0.10, isPalace ? this.mats.goldTrim : this.mats.ledWarm, 0, yRoof - 0.05, hd + 0.92);
+        this._addBox(extGrp, hw * 2 + 1.9, 0.06, 0.10, isPalace ? this.mats.goldTrim : this.mats.ledWarm, 0, yRoof - 0.05, -hd - 0.92);
+        this._addBox(extGrp, 0.10, 0.06, hd * 2 + 1.9, isPalace ? this.mats.goldTrim : this.mats.ledWarm, -hw - 0.92, yRoof - 0.05, 0);
+        this._addBox(extGrp, 0.10, 0.06, hd * 2 + 1.9, isPalace ? this.mats.goldTrim : this.mats.ledWarm, hw + 0.92, yRoof - 0.05, 0);
         this._addBox(extGrp, hw * 2 + 2.3, 0.22, 0.24, this.mats.darkMetal, 0, yRoof + 0.46, hd + 1.0);
         this._addBox(extGrp, hw * 2 + 2.3, 0.22, 0.24, this.mats.darkMetal, 0, yRoof + 0.46, -hd - 1.0);
-        // Rooftop Solar Panel Array (gen-future!)
         if (!vDef.hasHelipad) {
           this._addBox(extGrp, 5.8, 0.12, 3.4, this.mats.solarPanel, -3.2, yRoof + 0.44, -1.2);
           this._addBox(extGrp, 5.8, 0.12, 3.4, this.mats.solarPanel, 3.2, yRoof + 0.44, -1.2);
         } else {
-          // Illuminated Rooftop Helipad + Flanking Solar Panels on Mega-Estate!
           this._addBox(extGrp, 10.5, 0.14, 9.5, this.mats.heliPad, 0, yRoof + 0.42, 0);
           this._addBox(extGrp, 0.55, 0.16, 4.2, this.mats.heliMark, -1.6, yRoof + 0.44, 0);
           this._addBox(extGrp, 0.55, 0.16, 4.2, this.mats.heliMark, 1.6, yRoof + 0.44, 0);
           this._addBox(extGrp, 3.4, 0.16, 0.55, this.mats.heliMark, 0, yRoof + 0.44, 0);
           for (const cx of [-5.0, 5.0]) {
             for (const cz of [-4.4, 4.4]) {
-              this._addBox(extGrp, 0.35, 0.18, 0.35, this.mats.ledCyan, cx, yRoof + 0.50, cz);
+              this._addBox(extGrp, 0.35, 0.18, 0.35, isPalace ? this.mats.goldTrim : this.mats.ledCyan, cx, yRoof + 0.50, cz);
             }
           }
         }
       }
 
-      // Ground Floor Living Hall + Modern Island Kitchen + Cozy Decor
+      // Ground Floor Living Hall + Modern Island Kitchen + Cozy Decor + Flush Mirror
       this._addBox(intGrp, 5.2, 0.04, 3.6, isGenFuture ? this.mats.rugCool : this.mats.rugWarm, 1.2, y1 + 0.03, 1.6);
-      this._addCouch(plot, intGrp, 1.2, y1, 2.8, Math.PI, "Lounge Sofa", isGenFuture);
+      this._addCouch(plot, intGrp, 1.2, y1, 2.8, Math.PI, isPalace ? "Imperial Lounge Sofa" : "Lounge Sofa", isGenFuture);
       this._addFloorLamp(intGrp, 3.2, y1, 3.0);
       this._addPottedPlant(intGrp, -1.2, y1, 2.8, 1.0, this.mats.windowFrame);
       this._addTvStand(plot, intGrp, dynGrp, 1.2, y1, -0.4, 0);
       this._addKitchenSet(plot, intGrp, -hw + 5.6, y1, -hd + 0.65, 0, isEstate ? "Chef's Kitchen" : "Island Kitchen", isGenFuture);
       this._addRoomCeilingLamp(plot, dynGrp, "living", "Main Hall", 1.2, y1 + fH, 1.2, -1.2, hd - 0.16, y1);
 
-      // Ground-floor Guest Bedroom (Villa = Bed 3, Estate = Bed 4)
+      // Ground-floor Guest Bedroom (Villa = Bed 3, Estate/Mansion/Palace = Bed 4+)
       if (isVilla || isEstate) {
         this._addWallWithDoor(plot, extGrp, dynGrp, this.mats.intWall, hw - 4.4, -hd, hw - 4.4, 1.0, y1, fH, 1.2, 2.2, "Downstairs Suite Door", addCollider);
         this._addSolidWall(extGrp, this.mats.intWall, hw - 4.4, 1.0, hw, 1.0, y1, fH, addCollider);
         this._addBed(plot, intGrp, hw - 2.1, y1, -hd + 2.4, 0, "Ground Guest Suite", this.mats.bedBlanketC);
         this._addWallArt(intGrp, hw - 4.24, y1 + 1.8, -2.0, Math.PI * 0.5, 1.2, 0.8, this.mats.artA);
+        this._addWallMirror(intGrp, hw - 4.56, y1 + 1.65, -0.8, -Math.PI * 0.5, 0.90, 1.35);
         this._addRoomCeilingLamp(plot, dynGrp, "bed3", "Ground Suite", hw - 2.2, y1 + fH, -1.8, hw - 4.2, 0.7, y1);
       }
 
-      // Upstairs Bedrooms (Townhouse: 2, Villa: 2 upstairs = 3 total, Estate: 3 upstairs = 4 total!)
+      // FULLY ENCLOSED Upstairs Bedrooms (Sealed Partitions + Hallway!)
       this._addWallWithDoor(plot, extGrp, dynGrp, this.mats.intWall, 0.4, -hd, 0.4, 0.5, y2, fH, 1.2, 2.2, "Master Suite Door", addCollider);
+      this._addSolidWall(extGrp, this.mats.intWall, 0.4, 0.5, hw, 0.5, y2, fH, addCollider);
       this._addBed(plot, intGrp, hw - 2.4, y2, -hd + 2.4, 0, "Upstairs Master Suite", this.mats.bedBlanketA);
+      this._addWallMirror(intGrp, 0.56, y2 + 1.65, -2.6, Math.PI * 0.5, 0.95, 1.40);
       this._addPottedPlant(intGrp, hw - 1.0, y2, -hd + 0.9, 0.85, this.mats.windowFrame);
       this._addRoomCeilingLamp(plot, dynGrp, "bed1", "Master Suite", hw - 2.6, y2 + fH, -2.0, 0.7, 0.2, y2);
 
+      // Enclosed Bedroom 2 on North-West upstairs
+      this._addWallWithDoor(plot, extGrp, dynGrp, this.mats.intWall, -4.0, 0.5, 0.4, 0.5, y2, fH, 1.2, 2.2, "Bedroom 2 Door", addCollider);
+      this._addSolidWall(extGrp, this.mats.intWall, -4.0, -hd, -4.0, 0.5, y2, fH, addCollider);
       this._addBed(plot, intGrp, -1.8, y2, -hd + 2.4, 0, "Upstairs Bedroom 2", this.mats.bedBlanketB);
-      this._addRoomCeilingLamp(plot, dynGrp, "bed2", "Bedroom 2", -1.8, y2 + fH, -1.8, -0.2, -0.4, y2);
+      this._addRoomCeilingLamp(plot, dynGrp, "bed2", "Bedroom 2", -1.8, y2 + fH, -1.8, -0.2, 0.2, y2);
 
       if (isEstate) {
+        this._addWallWithDoor(plot, extGrp, dynGrp, this.mats.intWall, 2.4, 0.5, 2.4, hd, y2, fH, 1.2, 2.2, "Bedroom 4 Door", addCollider);
         this._addBed(plot, intGrp, hw - 2.4, y2, hd - 2.4, Math.PI, "Upstairs Bedroom 4", this.mats.bedBlanketD);
-        this._addRoomCeilingLamp(plot, dynGrp, "bed4", "Bedroom 4", hw - 2.4, y2 + fH, hd - 2.4, hw - 4.0, hd - 0.3, y2);
+        this._addRoomCeilingLamp(plot, dynGrp, "bed4", "Bedroom 4", hw - 2.4, y2 + fH, hd - 2.4, 2.6, hd - 0.5, y2);
+      }
+      if (isPalace) {
+        // 5th Luxury Suite on Ground Floor South-East of Imperial Palace!
+        this._addWallWithDoor(plot, extGrp, dynGrp, this.mats.intWall, hw - 4.4, 1.0, hw - 4.4, hd, y1, fH, 1.2, 2.2, "Imperial Suite 5 Door", addCollider);
+        this._addBed(plot, intGrp, hw - 2.1, y1, hd - 2.4, Math.PI, "Imperial Suite 5", this.mats.bedBlanketA);
       }
 
-      // Backyard Infinity Pool, Cedar Pergola Fire-Pit & BBQ on Villa / Estate
+      // Backyard Infinity Pool, Cedar Pergola Fire-Pit & BBQ on Villa / Estate / Mansion / Palace
       if (vDef.hasPool) {
-        this._addBackyardPool(plot, extGrp, 0, -hd - 6.8, isEstate ? 12.0 : 9.0, isEstate ? 6.4 : 5.2, isEstate);
+        const poolW = isPalace ? 14.0 : (isMansion ? 13.0 : (isEstate ? 12.0 : 9.0));
+        const poolD = isPalace ? 7.0 : (isEstate ? 6.4 : 5.2);
+        this._addBackyardPool(plot, extGrp, 0, -hd - 6.8, poolW, poolD, isEstate);
         this._addBackyardBbq(plot, extGrp, hw - 2.0, 0.06, -hd - 2.6);
       } else {
         this._addBackyardBbq(plot, extGrp, -2.0, 0.06, -hd - 4.5);
@@ -1446,13 +1547,34 @@ KK.HousingDistrict = class HousingDistrict {
       }
       return true;
     }
-    if (item.type === "climb_slide_tower") {
+    if (item.type === "climb_slide_tower" || item.type === "descend_slide_tower") {
       if (game.playerFoot) {
         game.playerFoot.x = item.destX;
         game.playerFoot.y = item.destY;
         game.playerFoot.z = item.destZ;
-        if (game.ui) game.ui.toast("🪜 Climbed to the 12m Slide Launch Deck! Pick Blue Spiral or Orange Turbo Drop!");
+        if (game.ui) game.ui.toast(item.type === "climb_slide_tower"
+          ? "🪜 Climbed to the 12m Slide Launch Deck! Pick Blue Spiral or Orange Turbo Drop!"
+          : "🪜 Climbed back down to the Water Park deck!");
       }
+      return true;
+    }
+    if (item.type === "mart_checkout") {
+      if (game.buyMartGroceries) game.buyMartGroceries();
+      return true;
+    }
+    if (item.type === "town_garage") {
+      if (game.ui && game.ui.openModal) game.ui.openModal("garage");
+      return true;
+    }
+    if (item.type === "charity_fountain") {
+      if (game.ui && game.ui.openModal) game.ui.openModal("charity");
+      return true;
+    }
+    if (item.type === "pet_dog") {
+      this._dogHappyTimer = 3.5;
+      game.playerHp = Math.min(115, (game.playerHp || 100) + 15);
+      if (game.audio && game.audio.playCash) game.audio.playCash();
+      if (game.ui) game.ui.toast("🐕 Woof! You petted Mishka the Café Shiba! (+15 HP & Pure Happiness!)");
       return true;
     }
     if (item.type === "water_slide") {
@@ -1525,10 +1647,20 @@ KK.HousingDistrict = class HousingDistrict {
       return true;
     }
     if (item.type === "tv") {
-      plot.tvOn = !plot.tvOn;
-      if (plot.tvScreenMesh) plot.tvScreenMesh.material = plot.tvOn ? this.mats.tvOn : this.mats.tvOff;
+      plot.tvChannel = ((plot.tvChannel || 0) + 1) % 4;
+      if (plot.tvScreenMesh && this.tvChannelMats) {
+        plot.tvScreenMesh.material = this.tvChannelMats[plot.tvChannel] || this.mats.tvOff;
+      }
       if (game.audio && game.audio.playThermalClick) game.audio.playThermalClick();
-      if (game.ui) game.ui.toast(`📺 Living Room TV ${plot.tvOn ? "ON" : "OFF"}`);
+      const chName = (this.tvChannelNames && this.tvChannelNames[plot.tvChannel]) || "OFF";
+      if (game.ui) game.ui.toast(`📺 Living Room TV → ${chName}`);
+      return true;
+    }
+    if (item.type === "home_radio") {
+      plot.radioStation = ((plot.radioStation || 0) + 1) % 7;
+      const rNames = ["OFF", "FM-1 Oblast Synthwave", "FM-2 Taiga Lo-Fi", "FM-3 Kamaz Hardbass", "FM-4 Midnight Touge", "FM-5 Tropika Dub", "FM-6 Retro Soviet Pop"];
+      if (game.audio && game.audio.playThermalClick) game.audio.playThermalClick();
+      if (game.ui) game.ui.toast(`📻 Home Radio → ${rNames[plot.radioStation]} (Anyone on your plot hears it!)`);
       return true;
     }
     if (item.type === "seat") {
@@ -1586,7 +1718,7 @@ KK.HousingDistrict = class HousingDistrict {
   }
 
   // ==========================================================================
-  // PER-FRAME UPDATE (Door Animations, 85m Interior LOD, Shared Room Light, Pool & Resort!)
+  // PER-FRAME UPDATE (Door Animations, 85m Interior LOD, Shared Room Light, Per-Home Radio, Pool & Resort!)
   // ==========================================================================
   update(dt, focusGx, focusGz, game) {
     const distDistrict = Math.hypot(focusGx - this.cfg.x, focusGz - this.cfg.z);
@@ -1594,12 +1726,14 @@ KK.HousingDistrict = class HousingDistrict {
     this.rootGroup.visible = showDistrict;
     if (!showDistrict) {
       this.sharedRoomLight.intensity = 0;
+      this.activePlotRadioStation = 0;
       return;
     }
 
     if (this._updateResortIsland) this._updateResortIsland(dt, focusGx, focusGz, game);
 
     let litX = 0, litY = 0, litZ = 0, litFound = false;
+    let plotRadio = 0;
     const pGx = (game && game.onFoot && game.playerFoot) ? game.playerFoot.x : focusGx;
     const pGy = (game && game.onFoot && game.playerFoot) ? game.playerFoot.y : this.baseH;
     const pGz = (game && game.onFoot && game.playerFoot) ? game.playerFoot.z : focusGz;
@@ -1608,6 +1742,11 @@ KK.HousingDistrict = class HousingDistrict {
       const plot = this.plots[i];
       if (!plot.houseGroup) continue;
       const dPlot = Math.hypot(pGx - plot.gx, pGz - plot.gz);
+
+      // Per-Home Radio proximity check (anyone inside your plot hears your house music!)
+      if (dPlot < 22 && (plot.radioStation || 0) > 0) {
+        plotRadio = plot.radioStation;
+      }
 
       // 85m interior furniture LOD culling (60 FPS when driving down the street!)
       if (plot.interiorGroup) plot.interiorGroup.visible = dPlot < 85;
@@ -1628,8 +1767,8 @@ KK.HousingDistrict = class HousingDistrict {
       }
 
       // Move 1 shared interior bounce light to the lit room the player is inside!
-      if (!litFound && dPlot < 14) {
-        let bestLamp = null, bestLd = 9.0;
+      if (!litFound && dPlot < 15) {
+        let bestLamp = null, bestLd = 9.5;
         for (const rk in plot.lampMeshes) {
           if (plot.lightsOn[rk] === false) continue;
           const arr = plot.lampMeshes[rk];
@@ -1649,6 +1788,17 @@ KK.HousingDistrict = class HousingDistrict {
           litY = bestLamp.y - this.baseH;
           litZ = bestLamp.z - this.cfg.z;
         }
+      }
+    }
+    this.activePlotRadioStation = plotRadio;
+
+    // Warm bounce light inside Kamenka Café (-76, +88) or Solnechny 24/7 Mini-Mart (-114, +88) at night!
+    if (!litFound) {
+      const lxP = pGx - this.cfg.x, lzP = pGz - this.cfg.z;
+      if (Math.abs(lxP - (-76)) < 9.5 && Math.abs(lzP - 88) < 6.5) {
+        litFound = true; litX = -76; litY = 2.8; litZ = 88;
+      } else if (Math.abs(lxP - (-114)) < 9.5 && Math.abs(lzP - 88) < 6.5) {
+        litFound = true; litX = -114; litY = 2.8; litZ = 88;
       }
     }
 

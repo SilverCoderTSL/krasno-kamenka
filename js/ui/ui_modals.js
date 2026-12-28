@@ -2249,6 +2249,7 @@ Object.assign(KK.UIManager.prototype, {
       const features = [
         `🛏️ ${v.bedrooms} Bed${v.bedrooms > 1 ? "s" : ""}`,
         `${v.floors} Floor${v.floors > 1 ? "s" : ""}`,
+        v.hasShowroom ? "🚗 2-Car Glass Showroom" : null,
         v.hasPool ? "🏊 Pool" : null,
         v.hasDj ? "🎉 DJ Booth" : null,
         v.hasHelipad ? "🚁 Helipad" : null
@@ -2271,13 +2272,16 @@ Object.assign(KK.UIManager.prototype, {
         </div>`;
     }).join("");
 
+    const radioNames = ["OFF", "CH 1 Retro", "CH 2 Bass", "CH 3 Lo-Fi", "CH 4 Phonk", "CH 5 Chill", "CH 6 Eurobeat"];
+    const curRadioName = radioNames[(plot.radioStation || 0) % radioNames.length];
+
     el.innerHTML = `
       <div class="info-box small" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
         <div>
-          <b>🏡 KAMENKA PINES — PLOT #${plot.id}</b>
+          <b>🏝️ OSTROV SOLNECHNY — PLOT #${plot.id}</b>
           <div class="small muted">${curVar
-            ? `Currently built: <b style="color:#2de08b;">${curVar.name}</b> (${plot.ownerName}) • Walk inside &amp; press <b>[F]</b> on doors, light switches, couches, beds, TV &amp; kitchen stove!`
-            : `Empty residential plot on Solnechnaya Street. Pick any house variant below to claim &amp; build!`}</div>
+            ? `Currently built: <b style="color:#2de08b;">${curVar.name}</b> (${plot.ownerName}) • Walk inside &amp; press <b>[F]</b> on doors, lights, TV (3 channels!), Home Radio, beds &amp; stove!`
+            : `Empty residential plot on Solnechnaya Street. Pick any of the 7 walk-in homes below to claim &amp; build!`}</div>
         </div>
         <div style="font-weight:800;color:#2de08b;">CASH: $${Math.round(g.money || 0).toLocaleString()}</div>
       </div>
@@ -2286,12 +2290,13 @@ Object.assign(KK.UIManager.prototype, {
         <div class="info-box small" style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button class="btn ${plot.partyOn ? "warn" : "accent"} small" onclick="window.__GAME__.toggleHousePlotParty(${plot.id})">${plot.partyOn ? "🎉 END PARTY" : "🎉 HOST HOUSE PARTY (+20% PAY)"}</button>
+            <button class="btn primary small" onclick="window.__GAME__.cycleHousePlotRadio(${plot.id})">📻 RADIO: ${curRadioName}</button>
             <button class="btn ${plot.locked ? "warn" : "primary"} small" onclick="window.__GAME__.toggleHousePlotLock(${plot.id})">${plot.locked ? "🔒 DOORS LOCKED" : "🔓 DOORS UNLOCKED"}</button>
           </div>
           <button class="btn ghost small" onclick="window.__GAME__.clearHousePlot(${plot.id})">🗑 CLEAR PLOT</button>
         </div>` : ""}
 
-      <div class="small" style="color:#ffd166;font-weight:800;margin:6px 0 5px 0;letter-spacing:0.6px;">HOUSE VARIANTS (5 WALK-IN HOMES)</div>
+      <div class="small" style="color:#ffd166;font-weight:800;margin:6px 0 5px 0;letter-spacing:0.6px;">HOUSE VARIANTS (7 WALK-IN HOMES — UP TO $4.0M IMPERIAL COMPOUND)</div>
       <div class="upgrade-list" style="margin-bottom:12px;">${variantCards}</div>
 
       ${isMine ? `
@@ -2308,6 +2313,8 @@ Object.assign(KK.UIManager.prototype, {
     if (!el) return;
     const g = this.game;
     const foodInv = g.foodInventory || {};
+    const groceries = g.groceryCount || 0;
+    const freePatron = (g.charityDonated || 0) >= 1500000;
     const label = g._activeKitchenLabel || "Home Kitchen";
 
     const rows = (KK.FOOD_RECIPE_ORDER || []).map((rid) => {
@@ -2316,18 +2323,21 @@ Object.assign(KK.UIManager.prototype, {
       const qty = foodInv[rid] || 0;
       const maxStack = rec.maxStack || 6;
       const full = qty >= maxStack;
-      const canAfford = (g.money || 0) >= (rec.cost || 0);
+      const canCook = rec.needsGrocery ? (groceries > 0) : (freePatron || (g.money || 0) >= (rec.cost || 0));
+      const costBadge = rec.needsGrocery
+        ? `🛒 1 MART GROCERY`
+        : (freePatron ? "FREE (PATRON)" : (rec.cost > 0 ? "$" + rec.cost : "FREE"));
       return `
         <div class="upg-row ${qty > 0 ? "installed" : ""}">
           <div>
             <b style="color:#f8fafc;">${rec.icon} ${rec.name}</b>
-            <span class="badge" style="margin-left:6px;border-color:#ffd166;color:#ffd166;">${rec.cost > 0 ? "$" + rec.cost : "FREE"}</span>
+            <span class="badge" style="margin-left:6px;border-color:${rec.needsGrocery ? "#38bdf8" : "#ffd166"};color:${rec.needsGrocery ? "#38bdf8" : "#ffd166"};">${costBadge}</span>
             <span class="badge" style="margin-left:4px;border-color:${qty > 0 ? "#2de08b" : "#64748b"};color:${qty > 0 ? "#2de08b" : "#94a3b8"};">IN BAG: ${qty}/${maxStack}</span>
             <div class="small" style="color:#2de08b;margin-top:2px;">${rec.buffLabel} (${Math.round((rec.durSec || 300) / 60)} min)</div>
             <div class="small muted">${rec.desc}</div>
           </div>
           <div style="display:flex;gap:6px;align-items:center;">
-            <button class="btn primary small" onclick="window.__GAME__.cookMeal('${rid}')" ${(full || !canAfford) ? "disabled" : ""}>${full ? "FULL" : "🍳 COOK"}</button>
+            <button class="btn primary small" onclick="window.__GAME__.cookMeal('${rid}')" ${(full || !canCook) ? "disabled" : ""}>${full ? "FULL" : (rec.needsGrocery && groceries <= 0 ? "NEED MART" : "🍳 COOK")}</button>
             ${qty > 0 ? `<button class="btn accent small" onclick="window.__GAME__.eatFoodItem('${rid}'); window.__GAME__.ui.renderKitchenModal();">🍽️ EAT NOW</button>` : ""}
           </div>
         </div>`;
@@ -2337,13 +2347,59 @@ Object.assign(KK.UIManager.prototype, {
       <div class="info-box small" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
         <div>
           <b>🍳 ${label.toUpperCase()}</b>
-          <div class="small muted">Cook hot meals here and pack them into your <b>[E] Inventory</b> so you can eat them anywhere outside during deliveries or combat!</div>
+          <div class="small muted">Cook hot meals here &amp; pack them into your <b>[E] Inventory</b>! Shop at <b>Solnechny 24/7 Mini-Mart</b> for Fresh Groceries to unlock Gourmet Pancakes &amp; Sunday Feast!</div>
         </div>
-        <div style="display:flex;gap:8px;align-items:center;">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <span class="badge" style="border-color:#38bdf8;color:#38bdf8;">🛒 GROCERIES: ${groceries}</span>
           <span style="font-weight:800;color:#2de08b;">$${Math.round(g.money || 0).toLocaleString()}</span>
           <button class="btn small" onclick="window.__GAME__.ui.openModal('inventory')">🎒 OPEN [E] BAG</button>
         </div>
       </div>
       <div class="upgrade-list">${rows}</div>`;
+  },
+
+  renderCharityModal() {
+    const el = document.getElementById("charity-content");
+    if (!el) return;
+    const g = this.game;
+    const donated = g.charityDonated || 0;
+    const rank = g.getCharityRank ? g.getCharityRank() : "Community Supporter";
+    const boostPct = g.getCharityPayMult ? Math.round((g.getCharityPayMult() - 1) * 100) : 0;
+    const milestones = KK.CHARITY_MILESTONES || [];
+
+    const mRows = milestones.map((m) => {
+      const done = donated >= m.amount;
+      return `
+        <div class="upg-row ${done ? "installed" : ""}">
+          <div>
+            <b style="color:${done ? "#2de08b" : "#f8fafc"};">${done ? "✅" : "🔒"} ${m.title}</b>
+            <span class="badge" style="margin-left:6px;border-color:${done ? "#2de08b" : "#ffd166"};color:${done ? "#2de08b" : "#ffd166"};">$${m.amount.toLocaleString()}</span>
+            <div class="small muted" style="margin-top:2px;">${m.perk}</div>
+          </div>
+          <div>${done ? `<span class="tag-ok">UNLOCKED</span>` : `<span class="small muted">${Math.min(99, Math.floor((donated / m.amount) * 100))}%</span>`}</div>
+        </div>`;
+    }).join("");
+
+    const tiers = [10000, 100000, 500000, 1000000];
+    const btns = tiers.map((amt) => `
+      <button class="btn ${(g.money || 0) >= amt ? "primary" : ""} small" onclick="window.__GAME__.donateToCharity(${amt})" ${(g.money || 0) < amt ? "disabled" : ""}>💖 DONATE $${amt.toLocaleString()}</button>`).join("");
+
+    el.innerHTML = `
+      <div class="info-box small" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div>
+          <b>💖 SOLNECHNY COMMUNITY FOUNDATION</b>
+          <div class="small muted">Invest your courier fortune back into Ostrov Solnechny! Every <b>$100,000</b> donated grants a permanent <b>+1% Delivery Pay Boost</b> (up to +30%) and visually upgrades the Town Fountain Plaza!</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-weight:800;color:#ffd166;">RANK: ${rank}</div>
+          <div class="small" style="color:#2de08b;">DONATED: $${donated.toLocaleString()} • +${boostPct}% PAY</div>
+          <div class="small muted">WALLET: $${Math.round(g.money || 0).toLocaleString()}</div>
+        </div>
+      </div>
+      <div class="info-box small" style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        ${btns}
+      </div>
+      <div class="small" style="color:#ffd166;font-weight:800;margin:6px 0 5px 0;letter-spacing:0.6px;">COMMUNITY MILESTONES &amp; TOWN UPGRADES</div>
+      <div class="upgrade-list">${mRows}</div>`;
   }
 });

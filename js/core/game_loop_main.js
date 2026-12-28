@@ -1850,7 +1850,8 @@ Object.assign(KK.Game.prototype, {
     this._updateWantedAndPatrols(dt, focusGx, focusGy, focusGz);
     this._updateRemotePolicePatrols(dt);
     this._updateCashDropsAndHeist(dt, focusGx, focusGy, focusGz);
-    if (this.audio && this.audio.stepRadioBeat && this.radioStation > 0) this.audio.stepRadioBeat(dt, this.radioStation);
+    const effRadioStation = this.radioStation > 0 ? this.radioStation : ((this.housingDistrict && this.housingDistrict.activePlotRadioStation) || 0);
+    if (this.audio && this.audio.stepRadioBeat && effRadioStation > 0) this.audio.stepRadioBeat(dt, effRadioStation);
     if (this.skinwalker) this.skinwalker.update(dt, this.vehicle, this.particles, this.audio, this.hazards, this);
     if (this.gasStations && runSlowPoi) this.gasStations.update(poiDt, this.vehicle, this.particles, focusGx, focusGz);
     if (this.apsFlashTimer > 0) this.apsFlashTimer = Math.max(0, this.apsFlashTimer - dt);
@@ -3288,6 +3289,8 @@ Object.assign(KK.Game.prototype, {
       const envDt = this._envAudioAccum;
       this._envAudioAccum = 0;
       const rcAud = this.world.getRiverChannel(focusGx, focusGz);
+      const inHousingIsland = !!(this.housingDistrict && this.housingDistrict.isInsideSanctuary && this.housingDistrict.isInsideSanctuary(focusGx, focusGz));
+      const inCafe = !!(inHousingIsland && this.housingDistrict && Math.abs(focusGx - (this.housingDistrict.cfg.x - 76)) < 11 && Math.abs(focusGz - (this.housingDistrict.cfg.z + 88)) < 8);
       this.audio.updateEnvironment(envDt, {
         underwater: isUnderwater,
         altitude: focusGy,
@@ -3296,7 +3299,9 @@ Object.assign(KK.Game.prototype, {
         isNight: this.weather.isNight,
         biomes: this.world.getBiomeWeights(focusGx, focusGz),
         riverDist: rcAud.seg ? rcAud.dist : 999,
-        inSanctuary: this.fatApeFarm.isInsideSanctuary(focusGx, focusGz) || this.buttonsMesa.isInsideSanctuary(focusGx, focusGz) || !!(this.housingDistrict && this.housingDistrict.isInsideSanctuary && this.housingDistrict.isInsideSanctuary(focusGx, focusGz)),
+        inSanctuary: this.fatApeFarm.isInsideSanctuary(focusGx, focusGz) || this.buttonsMesa.isInsideSanctuary(focusGx, focusGz) || inHousingIsland,
+        inHousingIsland,
+        inCafe,
         threatNear: this.cryptids.anyThreatNear,
         sandwormDist: this.cryptids.sandwormDist,
         sandwormActive: this.cryptids.sandwormActive,

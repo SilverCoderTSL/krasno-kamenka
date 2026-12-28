@@ -1666,6 +1666,10 @@ Object.assign(KK.Game.prototype, {
           }
         }
       }
+      if (this.housingDistrict && this.housingDistrict.isVehicleInTownGarage && this.housingDistrict.isVehicleInTownGarage(this.vehicle)) {
+        this.ui.openModal("garage");
+        return true;
+      }
       const nearLm = this.world.getNearbyLandmark(px, pz);
       if (nearLm && !this.claimedLandmarks[nearLm.landmark.id]) { this.claimLandmarkCash(nearLm.landmark); return true; }
 

@@ -432,7 +432,8 @@ KK.SkinwalkerManager = class SkinwalkerManager {
     const bw = this.world.getBiomeWeights(px, pz);
     const inWoods = (bw.taiga > 0.30 || bw.rust > 0.35);
     const inSanctuary = (game.fatApeFarm && game.fatApeFarm.isInsideSanctuary(px, pz, 30)) ||
-                        (game.buttonsMesa && game.buttonsMesa.isInsideSanctuary(px, pz, 30));
+                        (game.buttonsMesa && game.buttonsMesa.isInsideSanctuary(px, pz, 30)) ||
+                        !!(game.housingDistrict && game.housingDistrict.isInsideSanctuary && game.housingDistrict.isInsideSanctuary(px, pz));
 
     if ((this.state === "disguised" || this.state === "stalk" || this.state === "grab") && hazards && hazards.flares) {
       for (const fl of hazards.flares) {

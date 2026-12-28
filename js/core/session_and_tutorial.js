@@ -589,6 +589,8 @@ Object.assign(KK.Game.prototype, {
       seenTutorialTips: this.seenTutorialTips || {},
       tipsEnabled: this.tipsEnabled !== false,
       foodInventory: this.foodInventory || {},
+      groceryCount: this.groceryCount || 0,
+      charityDonated: this.charityDonated || 0,
       ownedHouseVariants: this.ownedHouseVariants || {},
       savedHousePlot: this.savedHousePlot || null
     };
@@ -604,6 +606,13 @@ Object.assign(KK.Game.prototype, {
     if (typeof d.tipsEnabled === "boolean") this.tipsEnabled = d.tipsEnabled;
     if (d.foodInventory && typeof d.foodInventory === "object") {
       this.foodInventory = Object.assign({}, d.foodInventory);
+    }
+    if (typeof d.groceryCount === "number") this.groceryCount = Math.max(0, Math.round(d.groceryCount));
+    if (typeof d.charityDonated === "number") {
+      this.charityDonated = Math.max(0, Math.round(d.charityDonated));
+      if (this.housingDistrict && this.housingDistrict.applyCharityVisuals) {
+        this.housingDistrict.applyCharityVisuals(this.charityDonated);
+      }
     }
     if (d.ownedHouseVariants && typeof d.ownedHouseVariants === "object") {
       this.ownedHouseVariants = Object.assign({}, d.ownedHouseVariants);

@@ -24,6 +24,12 @@ window.KK = window.KK || {};
       this.tippingBucketTimer = 14.0;
       this.lazyRiverRings = [];
       this.fireworks = [];
+      this.lagoonDucks = [];
+      this.fireflyPoints = null;
+      this.fireflyBase = [];
+      this.mishkaTailPivot = null;
+      this.mishkaWagBoost = 0;
+      this.charityVisuals = {};
       this._mudWashCooldown = 0;
 
       // Extra resort materials (reused across merged batches -> 0 extra draw calls)
@@ -52,13 +58,29 @@ window.KK = window.KK || {};
         mudWashFoam: new THREE.MeshBasicMaterial({ color: 0xbae6fd }),
         beanbagA: new THREE.MeshLambertMaterial({ color: 0x38bdf8 }),
         beanbagB: new THREE.MeshLambertMaterial({ color: 0xf472b6 }),
-        beanbagC: new THREE.MeshLambertMaterial({ color: 0xfbbf24 })
+        beanbagC: new THREE.MeshLambertMaterial({ color: 0xfbbf24 }),
+        martWall: new THREE.MeshLambertMaterial({ color: 0xf0fdf4, map: this.tex.stuccoTex }),
+        martGreen: new THREE.MeshLambertMaterial({ color: 0x10b981 }),
+        martShelf: new THREE.MeshLambertMaterial({ color: 0xe2e8f0 }),
+        produceGreen: new THREE.MeshLambertMaterial({ color: 0x22c55e }),
+        produceRed: new THREE.MeshLambertMaterial({ color: 0xef4444 }),
+        produceGold: new THREE.MeshLambertMaterial({ color: 0xfacc15 }),
+        garageWall: new THREE.MeshLambertMaterial({ color: 0x334155 }),
+        garageAmber: new THREE.MeshBasicMaterial({ color: 0xf59e0b }),
+        dogFur: new THREE.MeshLambertMaterial({ color: 0xd97706 }),
+        dogCream: new THREE.MeshLambertMaterial({ color: 0xfef3c7 }),
+        duckWhite: new THREE.MeshLambertMaterial({ color: 0xf8fafc }),
+        duckBeak: new THREE.MeshLambertMaterial({ color: 0xf97316 }),
+        fountainStone: new THREE.MeshLambertMaterial({ color: 0xcbd5e1 }),
+        goldStatue: new THREE.MeshLambertMaterial({ color: 0xfbbf24, emissive: 0x78350f, emissiveIntensity: 0.35 })
       };
 
       this._buildLagoonWater();
+      this._buildBlossomLane();
       this._buildWestBridgeAndGate();
       this._buildBoardwalkPlaza();
       this._buildWaterPark();
+      this._buildAmbientLife();
     },
 
     _addIslandCollider(minX, maxX, minZ, maxZ, minY = -1, maxY = 8, vehicleSolid = true) {
@@ -119,11 +141,23 @@ window.KK = window.KK || {};
     },
 
     // ========================================================================
-    // 1. SINGLE TURQUOISE LAGOON WATER SHEET (1 draw call, never culled!)
+    // 1. SINGLE ROUNDED-RECT TURQUOISE LAGOON WATER SHEET (zero corner bleed!)
     // ========================================================================
     _buildLagoonWater() {
       const wY = -(this.cfg.lagoonWaterDrop || 2.2);
-      const waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(760, 520), this.resortMats.lagoonWater);
+      const hw = 342, hd = 222, r = 46;
+      const shape = new THREE.Shape();
+      shape.moveTo(-hw + r, -hd);
+      shape.lineTo(hw - r, -hd);
+      shape.quadraticCurveTo(hw, -hd, hw, -hd + r);
+      shape.lineTo(hw, hd - r);
+      shape.quadraticCurveTo(hw, hd, hw - r, hd);
+      shape.lineTo(-hw + r, hd);
+      shape.quadraticCurveTo(-hw, hd, -hw, hd - r);
+      shape.lineTo(-hw, -hd + r);
+      shape.quadraticCurveTo(-hw, -hd, -hw + r, -hd);
+
+      const waterMesh = new THREE.Mesh(new THREE.ShapeGeometry(shape, 10), this.resortMats.lagoonWater);
       waterMesh.rotation.x = -Math.PI * 0.5;
       waterMesh.position.set(0, wY, 0);
       waterMesh.renderOrder = 2;
@@ -132,6 +166,78 @@ window.KK = window.KK || {};
       if (this.world && this.world.waterMeshes) {
         this.world.waterMeshes.push(waterMesh);
       }
+    },
+
+    // ========================================================================
+    // 1B. SCENIC "BLOSSOM LANE" APPROACH BOULEVARD (lx: -780 .. -352, lz: 0)
+    // ========================================================================
+    _buildBlossomLane() {
+      const grp = new THREE.Group();
+      const startX = this.cfg.blossomStartX || -780;
+      const endX = this.cfg.bridgeStartX !== undefined ? this.cfg.bridgeStartX : -352;
+      const len = endX - startX;
+      const midX = (startX + endX) * 0.5;
+
+      // Smooth asphalt scenic boulevard + clean gravel/stone shoulders
+      this._addBox(grp, len, 0.16, 12.2, this.mats.asphaltPlain, midX, 0.06, 0);
+      this._addBox(grp, len, 0.12, 1.8, this.mats.paverWarm, midX, 0.05, -7.0);
+      this._addBox(grp, len, 0.12, 1.8, this.mats.paverWarm, midX, 0.05, 7.0);
+
+      // Dashed yellow centerline & cedar rail fence posts + flowerbeds + blossom trees!
+      const flowerMats = [this.mats.blossomPink, this.mats.flowerGold, this.mats.flowerViolet];
+      for (let x = startX + 8; x < endX - 6; x += 12) {
+        this._addBox(grp, 5.4, 0.18, 0.22, this.mats.heliMark, x, 0.07, 0);
+      }
+      for (let x = startX + 12; x < endX - 10; x += 22) {
+        for (const side of [-1, 1]) {
+          // Cedar rail fence segment
+          this._addBox(grp, 0.18, 1.05, 0.18, this.mats.cedarSiding, x, 0.52, side * 9.2);
+          this._addBox(grp, 22.0, 0.12, 0.10, this.mats.cedarSiding, x + 11, 0.85, side * 9.2);
+          this._addBox(grp, 22.0, 0.12, 0.10, this.mats.cedarSiding, x + 11, 0.45, side * 9.2);
+
+          // Colorful wildflower strip along shoulder
+          const fMat = flowerMats[Math.abs(Math.floor(x / 22) + (side > 0 ? 1 : 0)) % flowerMats.length];
+          this._addBox(grp, 5.5, 0.28, 1.2, this.mats.hedge, x + 5, 0.14, side * 8.1);
+          this._addBox(grp, 4.8, 0.18, 0.85, fMat, x + 5, 0.34, side * 8.1);
+
+          // Alternating Cherry Blossom & Lush Park Trees
+          const isBlossom = (Math.abs(Math.floor(x / 22)) + (side > 0 ? 1 : 0)) % 2 === 0;
+          const tz = side * (12.8 + ((Math.abs(x) % 5) * 0.6));
+          if (isBlossom) {
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 3.0, 6), this.mats.bedFrame);
+            trunk.position.set(x, 1.5, tz);
+            grp.add(trunk);
+            const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(2.5, 0), this.mats.blossomPink);
+            crown.position.set(x, 4.1, tz);
+            grp.add(crown);
+            const crown2 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.7, 0), this.mats.blossomPink);
+            crown2.position.set(x + 1.1, 3.6, tz + side * 0.7);
+            grp.add(crown2);
+          } else {
+            this._addStylizedTree(grp, x, 0.05, tz, 1.15, (Math.abs(x) % 3) === 0);
+          }
+
+          // Warm solar lantern post every 44m
+          if (Math.abs(Math.floor((x - startX) / 22)) % 2 === 0) {
+            this._addBox(grp, 0.16, 3.6, 0.16, this.mats.darkMetal, x - 4, 1.8, side * 7.8);
+            this._addBox(grp, 0.42, 0.42, 0.42, this.mats.ledWarm, x - 4, 3.7, side * 7.8);
+          }
+        }
+      }
+
+      // Scenic Welcome Gateway Arch at Blossom Lane Entrance (lx: -760)
+      const ax = startX + 20;
+      this._addBox(grp, 0.65, 6.2, 0.65, this.mats.cedarSiding, ax, 3.1, -8.2);
+      this._addBox(grp, 0.65, 6.2, 0.65, this.mats.cedarSiding, ax, 3.1, 8.2);
+      this._addBox(grp, 0.85, 0.75, 17.6, this.mats.cedarSiding, ax, 6.2, 0);
+      this._addBox(grp, 0.92, 0.14, 16.4, this.mats.ledWarm, ax, 5.78, 0);
+      this._addBox(grp, 0.25, 0.65, 6.0, this.mats.blossomPink, ax, 6.75, 0);
+
+      if (KK.mergeStaticGroup) {
+        KK.mergeStaticGroup(grp, null, { castShadow: false, receiveShadow: true });
+      }
+      this.rootGroup.add(grp);
+      this.blossomLaneGroup = grp;
     },
 
     // ========================================================================
@@ -318,6 +424,49 @@ window.KK = window.KK || {};
       // Glowing warm waterfront safety rail along the south beach edge (lz = 107)
       this._addBox(grp, 252, 0.08, 0.16, this.mats.ledWarm, 0, 0.24, 106.8);
 
+      // ── A0. WALK-IN 24/7 SOLNECHNY MINI-MART (mx: -114, mz: 88, 16m x 12m) ──
+      const mmx = -114, mmz = 88, mmhw = 8.0, mmhd = 6.0, mmy = 0.28, mmH = 3.6;
+      this._addBox(grp, mmhw * 2 + 0.6, 0.28, mmhd * 2 + 0.6, this.mats.stoneWall, mmx, 0.14, mmz);
+      this._addBox(grp, mmhw * 2 - 0.2, 0.06, mmhd * 2 - 0.2, this.mats.sidewalk, mmx, mmy, mmz);
+      this.islandFloorZones.push({ kind: "flat", minX: mmx - mmhw, maxX: mmx + mmhw, minZ: mmz - mmhd, maxZ: mmz + mmhd, y: mmy });
+
+      // Solid collidable Mart walls with North Entrance Door
+      this._addIslandDoor(grp, dynGrp, this.resortMats.martWall, mmx - mmhw, mmz - mmhd, mmx + mmhw, mmz - mmhd, mmy, mmH, 2.4, 2.5, "24/7 Mini-Mart Entrance", true);
+      this._addBox(grp, mmhw * 2 + 0.24, mmH, 0.24, this.resortMats.martWall, mmx, mmy + mmH * 0.5, mmz + mmhd);
+      this._addIslandCollider(mmx - mmhw - 0.2, mmx + mmhw + 0.2, mmz + mmhd - 0.24, mmz + mmhd + 0.24, mmy, mmy + mmH, true);
+      for (const swx of [mmx - mmhw, mmx + mmhw]) {
+        this._addBox(grp, 0.24, 1.0, mmhd * 2, this.resortMats.martWall, swx, mmy + 0.5, mmz);
+        this._addBox(grp, 0.24, 0.85, mmhd * 2, this.resortMats.martWall, swx, mmy + mmH - 0.42, mmz);
+        this._addBox(grp, 0.06, 1.75, mmhd * 2 - 0.8, this.mats.glass, swx, mmy + 1.88, mmz);
+        this._addIslandCollider(swx - 0.24, swx + 0.24, mmz - mmhd, mmz + mmhd, mmy, mmy + mmH, true);
+      }
+      // Roof + Emerald 24/7 Sign Canopy + Parking Bay Lines
+      this._addBox(grp, mmhw * 2 + 2.0, 0.36, mmhd * 2 + 2.0, this.mats.darkMetal, mmx, mmy + mmH + 0.18, mmz);
+      this._addBox(grp, 11.0, 0.65, 0.28, this.resortMats.martGreen, mmx, mmy + mmH + 0.55, mmz - mmhd - 0.85);
+      this._addBox(grp, 10.6, 0.08, 0.12, this.mats.ledWarm, mmx, mmy + mmH - 0.02, mmz - mmhd - 0.9);
+      this._addBox(grp, 9.6, 0.14, 2.2, this.resortMats.martGreen, mmx, mmy + 2.75, mmz - mmhd - 1.1);
+
+      // Mart Interior: Produce Crates, Pantry Aisles & Checkout Counter
+      for (let ai = 0; ai < 2; ai++) {
+        const ax = mmx - 3.6 + ai * 3.6;
+        this._addBox(intGrp, 1.0, 1.45, 5.2, this.resortMats.martShelf, ax, mmy + 0.72, mmz + 1.0);
+        this._addBox(intGrp, 1.08, 0.26, 1.4, this.resortMats.produceGreen, ax, mmy + 1.56, mmz - 0.5);
+        this._addBox(intGrp, 1.08, 0.26, 1.4, this.resortMats.produceRed, ax, mmy + 1.56, mmz + 1.1);
+        this._addBox(intGrp, 1.08, 0.26, 1.4, this.resortMats.produceGold, ax, mmy + 1.56, mmz + 2.7);
+      }
+      // Refrigerated Back Wall
+      this._addBox(intGrp, 11.0, 2.2, 0.75, this.mats.glass, mmx - 0.8, mmy + 1.1, mmz + mmhd - 0.65);
+      this._addBox(intGrp, 10.6, 0.08, 0.2, this.mats.ledCyan, mmx - 0.8, mmy + 2.25, mmz + mmhd - 0.65);
+      // Checkout Counter (East side of Mart)
+      this._addBox(intGrp, 1.2, 1.02, 5.4, this.resortMats.martGreen, mmx + 4.8, mmy + 0.51, mmz + 0.4);
+      this._addBox(intGrp, 1.32, 0.08, 5.6, this.mats.counter, mmx + 4.8, mmy + 1.05, mmz + 0.4);
+      this._addBox(intGrp, 0.55, 0.45, 0.65, this.mats.darkMetal, mmx + 4.8, mmy + 1.32, mmz - 0.6);
+      this.islandInteractables.push({
+        type: "mart_checkout",
+        x: this.cfg.x + mmx + 3.6, y: this.baseH + mmy + 1.1, z: this.cfg.z + mmz + 0.4, radius: 3.8,
+        getLabel: () => `🛒 [F] Solnechny 24/7 Mini-Mart — Buy 3 Fresh Groceries ($50) for Home Cooking`
+      });
+
       // ── A. WALK-IN "KAMENKA CAFÉ & BAKERY" (cx: -76, cz: 88, 18m x 12m) ──
       const cx = -76, cz = 88, chw = 9.0, chd = 6.0, cy = 0.28, cfH = 3.6;
       this._addBox(grp, chw * 2 + 0.6, 0.28, chd * 2 + 0.6, this.mats.stoneWall, cx, 0.14, cz);
@@ -345,6 +494,32 @@ window.KK = window.KK || {};
       this._addBox(grp, 9.0, 0.14, 2.4, this.resortMats.cafeAwning, cx, cy + 2.75, cz - chd - 1.2);
       this._addPottedPlant(grp, cx - 2.6, 0.20, cz - chd - 1.1, 1.15);
       this._addPottedPlant(grp, cx + 2.6, 0.20, cz - chd - 1.1, 1.15);
+
+      // Friendly Town Shiba Inu ("Mishka") greeting guests outside Kamenka Café!
+      const dogGrp = new THREE.Group();
+      dogGrp.position.set(cx + 4.4, 0.20, cz - chd - 1.5);
+      dogGrp.rotation.y = -0.35;
+      this._addBox(dogGrp, 0.42, 0.36, 0.78, this.resortMats.dogFur, 0, 0.44, 0);
+      this._addBox(dogGrp, 0.38, 0.18, 0.68, this.resortMats.dogCream, 0, 0.31, 0.02);
+      this._addBox(dogGrp, 0.36, 0.34, 0.36, this.resortMats.dogFur, 0, 0.68, -0.38);
+      this._addBox(dogGrp, 0.20, 0.16, 0.20, this.resortMats.dogCream, 0, 0.60, -0.58);
+      this._addBox(dogGrp, 0.08, 0.06, 0.06, this.mats.darkMetal, 0, 0.64, -0.68);
+      this._addBox(dogGrp, 0.10, 0.16, 0.08, this.resortMats.dogFur, -0.12, 0.90, -0.34);
+      this._addBox(dogGrp, 0.10, 0.16, 0.08, this.resortMats.dogFur, 0.12, 0.90, -0.34);
+      for (const lx of [-0.14, 0.14]) {
+        for (const lz of [-0.26, 0.26]) this._addBox(dogGrp, 0.11, 0.32, 0.11, this.resortMats.dogCream, lx, 0.16, lz);
+      }
+      const tailPivot = new THREE.Group();
+      tailPivot.position.set(0, 0.56, 0.38);
+      this._addBox(tailPivot, 0.10, 0.34, 0.10, this.resortMats.dogFur, 0, 0.16, 0.08);
+      dogGrp.add(tailPivot);
+      dynGrp.add(dogGrp);
+      this.mishkaTailPivot = tailPivot;
+      this.islandInteractables.push({
+        type: "pet_dog",
+        x: this.cfg.x + cx + 4.4, y: this.baseH + 0.75, z: this.cfg.z + cz - chd - 1.5, radius: 2.8,
+        getLabel: () => `🐕 [F] Pet Mishka the Café Shiba (+15 HP & Happy Tail Wags!)`
+      });
 
       // Café Interior: Espresso & Bakery Counter (East side) + 3 Cozy Booths (West side)
       this._addBox(intGrp, 1.1, 1.02, 7.6, this.mats.cedarSiding, cx + 5.2, cy + 0.51, cz);
@@ -378,6 +553,71 @@ window.KK = window.KK || {};
         });
       }
 
+      // ── A2. TOWN FOUNTAIN & SOLNECHNY COMMUNITY FOUNDATION CHARITY PLAZA (fx: -38, fz: 90) ──
+      const fx = -38, fz = 90;
+      const fBase = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 6.0, 0.75, 16), this.resortMats.fountainStone);
+      fBase.position.set(fx, 0.48, fz);
+      grp.add(fBase);
+      const fWater = new THREE.Mesh(new THREE.CylinderGeometry(5.0, 5.0, 0.14, 16), this.mats.poolWater);
+      fWater.position.set(fx, 0.82, fz);
+      grp.add(fWater);
+      const fMid = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.45, 2.2, 12), this.resortMats.fountainStone);
+      fMid.position.set(fx, 1.6, fz);
+      grp.add(fMid);
+      const fBowl = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 0.9, 0.45, 14), this.resortMats.fountainStone);
+      fBowl.position.set(fx, 2.65, fz);
+      grp.add(fBowl);
+      const fJet = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.42, 2.2, 8), this.resortMats.mudWashFoam);
+      fJet.position.set(fx, 3.85, fz);
+      grp.add(fJet);
+      this._addIslandCollider(fx - 5.6, fx + 5.6, fz - 5.6, fz + 5.6, 0, 4.5, true);
+
+      // Charity Donation Kiosk Pedestal on North edge of Fountain
+      this._addBox(grp, 1.5, 1.45, 0.75, this.mats.darkMetal, fx, 0.85, fz - 6.8);
+      this._addBox(grp, 1.25, 0.55, 0.80, this.mats.ledCyan, fx, 1.18, fz - 6.8);
+      this.islandInteractables.push({
+        type: "charity_fountain",
+        x: this.cfg.x + fx, y: this.baseH + 1.2, z: this.cfg.z + fz - 7.4, radius: 3.6,
+        getLabel: () => `💖 [F] Solnechny Community Foundation — Donate for Town Upgrades & Permanent Pay Boost`
+      });
+
+      // Dynamic Charity Milestone Town Upgrades (toggled by applyCharityVisuals!)
+      const chTier1 = new THREE.Group();
+      const goldRing = new THREE.Mesh(new THREE.TorusGeometry(5.75, 0.16, 8, 24), this.resortMats.goldStatue);
+      goldRing.rotation.x = Math.PI * 0.5;
+      goldRing.position.set(fx, 0.88, fz);
+      chTier1.add(goldRing);
+      for (const ang of [0.7, 2.4, 3.9, 5.5]) {
+        this._addBox(chTier1, 0.35, 0.35, 0.35, this.mats.ledWarm, fx + Math.cos(ang) * 5.6, 1.15, fz + Math.sin(ang) * 5.6);
+      }
+      chTier1.visible = false;
+      dynGrp.add(chTier1);
+
+      const chTier2 = new THREE.Group();
+      for (const side of [-1, 1]) {
+        const bx = fx + side * 8.2, bz = fz - 6.0;
+        const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.30, 2.8, 6), this.mats.bedFrame);
+        tr.position.set(bx, 1.4, bz);
+        chTier2.add(tr);
+        const cr = new THREE.Mesh(new THREE.DodecahedronGeometry(2.2, 0), this.mats.blossomPink);
+        cr.position.set(bx, 3.7, bz);
+        chTier2.add(cr);
+      }
+      chTier2.visible = false;
+      dynGrp.add(chTier2);
+
+      const chTier3 = new THREE.Group();
+      const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.0, 0.8, 10), this.resortMats.goldStatue);
+      pedestal.position.set(fx, 3.15, fz);
+      chTier3.add(pedestal);
+      const star = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), this.resortMats.goldStatue);
+      star.position.set(fx, 4.75, fz);
+      chTier3.add(star);
+      chTier3.visible = false;
+      dynGrp.add(chTier3);
+
+      this.charityVisuals = { tier1: chTier1, tier2: chTier2, tier3: chTier3, star };
+
       // ── B. LAGOON CAR MEET & SHOW-OFF PLAZA (cx: 0, cz: 90) ──
       const pad = new THREE.Mesh(new THREE.CylinderGeometry(16.5, 16.5, 0.24, 28), this.mats.sidewalk);
       pad.position.set(0, 0.12, 90);
@@ -398,6 +638,31 @@ window.KK = window.KK || {};
           getLabel: () => `🪑 [F] Sit on Lagoon Waterfront Bench`
         });
       }
+
+      // ── B2. SOLNECHNY TOWN GARAGE & TUNER BAY (gx: +36, gz: 88, Drive-In Open North!) ──
+      const tgx = 36, tgz = 88, tghw = 8.0, tghd = 6.0, tgH = 4.6;
+      this._addBox(grp, tghw * 2 + 0.4, 0.22, tghd * 2 + 0.4, this.mats.asphaltPlain, tgx, 0.12, tgz);
+      // Solid West, East & South Garage Walls (North side wide open for driving right in!)
+      this._addBox(grp, 0.34, tgH, tghd * 2, this.resortMats.garageWall, tgx - tghw, tgH * 0.5 + 0.1, tgz);
+      this._addBox(grp, 0.34, tgH, tghd * 2, this.resortMats.garageWall, tgx + tghw, tgH * 0.5 + 0.1, tgz);
+      this._addBox(grp, tghw * 2, tgH, 0.34, this.resortMats.garageWall, tgx, tgH * 0.5 + 0.1, tgz + tghd);
+      this._addIslandCollider(tgx - tghw - 0.25, tgx - tghw + 0.25, tgz - tghd, tgz + tghd, 0, tgH, true);
+      this._addIslandCollider(tgx + tghw - 0.25, tgx + tghw + 0.25, tgz - tghd, tgz + tghd, 0, tgH, true);
+      this._addIslandCollider(tgx - tghw, tgx + tghw, tgz + tghd - 0.25, tgz + tghd + 0.25, 0, tgH, true);
+      // Modern Flat Garage Roof + Cyan/Amber Bay Accent Strips
+      this._addBox(grp, tghw * 2 + 1.6, 0.38, tghd * 2 + 1.6, this.mats.darkMetal, tgx, tgH + 0.24, tgz);
+      this._addBox(grp, tghw * 2 + 1.2, 0.14, 0.24, this.resortMats.garageAmber, tgx, tgH + 0.02, tgz - tghd - 0.72);
+      this._addBox(grp, 12.0, 0.08, 0.18, this.mats.ledCyan, tgx, 0.24, tgz - tghd + 0.3);
+      // Twin Hydraulic Car Lift Columns & Red Tool Chest inside the bay
+      this._addBox(grp, 0.36, 3.6, 0.36, this.resortMats.slideBlue, tgx - 3.6, 1.9, tgz + 0.6);
+      this._addBox(grp, 0.36, 3.6, 0.36, this.resortMats.slideBlue, tgx + 3.6, 1.9, tgz + 0.6);
+      this._addBox(grp, 1.8, 1.25, 0.75, this.resortMats.bucketRed, tgx + 5.6, 0.72, tgz + 4.2);
+      this._addBox(grp, 2.2, 1.10, 0.85, this.mats.darkMetal, tgx - 5.4, 0.65, tgz + 4.2);
+      this.islandInteractables.push({
+        type: "town_garage",
+        x: this.cfg.x + tgx, y: this.baseH + 1.1, z: this.cfg.z + tgz, radius: 7.2,
+        getLabel: () => `🔧 [F] Solnechny Town Garage — Swap Vehicles, Repair & Tune Right Here!`
+      });
 
       // ── C. BEACHFRONT STAGE & OPEN-AIR CINEMA (cx: +76, cz: 90) ──
       const sx = 76, sz = 90;
@@ -481,14 +746,24 @@ window.KK = window.KK || {};
       this._addBox(grp, 8.4, 0.12, 0.18, this.mats.ledCyan, tx, deckY + 1.22, tz - 4.0);
       this.islandFloorZones.push({ kind: "flat", minX: tx - 4.2, maxX: tx + 4.2, minZ: tz - 4.2, maxZ: tz + 4.2, y: deckY + 0.16 });
       this._addIslandCollider(tx - 3.8, tx + 3.8, tz - 3.8, tz + 3.8, 0, 3.5, true);
+      // 12m Top Launch Deck Glass-Rail Colliders (prevent walking off back/sides!)
+      this._addIslandCollider(tx - 4.2, tx + 4.2, tz - 4.2, tz - 3.8, deckY, deckY + 2.0, false);
+      this._addIslandCollider(tx - 4.2, tx - 3.8, tz - 4.2, tz + 4.2, deckY, deckY + 2.0, false);
+      this._addIslandCollider(tx + 3.8, tx + 4.2, tz - 4.2, tz + 4.2, deckY, deckY + 2.0, false);
 
-      // Quick-Climb Tower Ladder at Base ([F] teleports cleanly to Launch Deck!)
+      // Quick-Climb Tower Ladder at Base & Climb-Down at Top Deck!
       this._addBox(grp, 1.4, deckY, 0.22, this.mats.chrome, tx - 4.2, deckY * 0.5, tz);
       this.islandInteractables.push({
         type: "climb_slide_tower",
         destX: this.cfg.x + tx, destY: this.baseH + deckY + 0.2, destZ: this.cfg.z + tz,
         x: this.cfg.x + tx - 4.8, y: this.baseH + 1.2, z: this.cfg.z + tz, radius: 3.4,
         getLabel: () => `🪜 [F] Climb to Aqua-Kamenka Slide Launch Deck (12m)`
+      });
+      this.islandInteractables.push({
+        type: "descend_slide_tower",
+        destX: this.cfg.x + tx - 5.2, destY: this.baseH + 0.3, destZ: this.cfg.z + tz,
+        x: this.cfg.x + tx - 3.2, y: this.baseH + deckY + 0.8, z: this.cfg.z + tz, radius: 2.8,
+        getLabel: () => `🪜 [F] Climb Down Slide Tower Ladder`
       });
 
       // Splashdown Pool at the Bottom of Both Slides (cx: 174, cz: +4, 24m x 14m)
@@ -664,6 +939,65 @@ window.KK = window.KK || {};
     },
 
     // ========================================================================
+    // 5. AMBIENT ISLAND LIFE — PADDLING LAGOON DUCKS & EVENING FIREFLIES
+    // ========================================================================
+    _buildAmbientLife() {
+      const wY = -(this.cfg.lagoonWaterDrop || 2.2) + 0.14;
+      const duckZones = [
+        { cx: -115, cz: 146, rx: 16, rz: 10, spd: 0.28, ph: 0.0 },
+        { cx: -102, cz: 148, rx: 14, rz: 9, spd: 0.24, ph: 2.1 },
+        { cx: -20, cz: 148, rx: 18, rz: 11, spd: 0.22, ph: 4.0 },
+        { cx: 65, cz: 146, rx: 16, rz: 10, spd: 0.26, ph: 1.3 },
+        { cx: -50, cz: -146, rx: 18, rz: 10, spd: 0.25, ph: 3.2 },
+        { cx: 80, cz: -144, rx: 16, rz: 10, spd: 0.23, ph: 5.1 }
+      ];
+      for (const dz of duckZones) {
+        const dGrp = new THREE.Group();
+        this._addBox(dGrp, 0.42, 0.24, 0.58, this.resortMats.duckWhite, 0, 0.12, 0);
+        this._addBox(dGrp, 0.24, 0.24, 0.24, this.resortMats.duckWhite, 0, 0.30, -0.26);
+        this._addBox(dGrp, 0.14, 0.08, 0.16, this.resortMats.duckBeak, 0, 0.28, -0.44);
+        dGrp.position.set(dz.cx, wY, dz.cz);
+        this.rootGroup.add(dGrp);
+        this.lagoonDucks.push({ mesh: dGrp, cx: dz.cx, cz: dz.cz, rx: dz.rx, rz: dz.rz, spd: dz.spd, ang: dz.ph, baseY: wY });
+      }
+
+      // Soft Evening Fireflies (1 single THREE.Points draw call, shown at dusk/night!)
+      const count = 56;
+      const positions = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        const fx = (Math.random() - 0.5) * 320;
+        const fy = 1.2 + Math.random() * 4.5;
+        const fz = (Math.random() - 0.5) * 200;
+        positions[i * 3] = fx;
+        positions[i * 3 + 1] = fy;
+        positions[i * 3 + 2] = fz;
+        this.fireflyBase.push({ x: fx, y: fy, z: fz, ph: Math.random() * Math.PI * 2 });
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+      const mat = new THREE.PointsMaterial({ color: 0xfef08a, size: 0.55, transparent: true, opacity: 0.85 });
+      const pts = new THREE.Points(geo, mat);
+      pts.visible = false;
+      this.rootGroup.add(pts);
+      this.fireflyPoints = pts;
+    },
+
+    applyCharityVisuals(totalDonated) {
+      const d = totalDonated || 0;
+      if (!this.charityVisuals) return;
+      if (this.charityVisuals.tier1) this.charityVisuals.tier1.visible = d >= 100000;
+      if (this.charityVisuals.tier2) this.charityVisuals.tier2.visible = d >= 500000;
+      if (this.charityVisuals.tier3) this.charityVisuals.tier3.visible = d >= 1500000;
+    },
+
+    isVehicleInTownGarage(vehicle) {
+      if (!vehicle || !vehicle.pos) return false;
+      const lx = vehicle.pos.x - this.cfg.x;
+      const lz = vehicle.pos.z - this.cfg.z;
+      return lx >= 27.5 && lx <= 44.5 && lz >= 79.5 && lz <= 95.0;
+    },
+
+    // ========================================================================
     // SANCTUARY, VEHICLE COLLISION & FIREWORKS
     // ========================================================================
     isInsideSanctuary(gx, gz) {
@@ -677,6 +1011,15 @@ window.KK = window.KK || {};
 
       const lx = vx - this.cfg.x, lz = vz - this.cfg.z;
       const vRad = Math.max(1.5, ((vehicle.spec && vehicle.spec.bodyWidth) || 2.2) * 0.55);
+
+      // 0. Solid Security Gate Arm Block when lowered (!this.gateOpen)
+      if (!this.gateOpen && this.gateOpenFrac < 0.35) {
+        if (lx > -211.0 - vRad && lx < -209.0 + vRad && lz > -6.6 - vRad && lz < 0.8 + vRad) {
+          if (lx < -210.0) vehicle.pos.x = this.cfg.x - 211.0 - vRad;
+          else vehicle.pos.x = this.cfg.x - 209.0 + vRad;
+          if (vehicle.vel) { vehicle.vel.x *= -0.1; vehicle.vel.z *= 0.3; }
+        }
+      }
 
       // 1. Auto Drive-Thru Mud Wash trigger at West Entry (lx: -175, |lz| < 5.5)
       if (this._mudWashCooldown <= 0 && Math.abs(lx - (-175)) < 5.5 && Math.abs(lz) < 5.2 && vehicle.vState) {
@@ -713,10 +1056,17 @@ window.KK = window.KK || {};
       for (let i = 0; i < this.plots.length; i++) {
         const plot = this.plots[i];
         if (!plot.variantId) continue;
-        if (Math.abs(vx - plot.gx) > 16 || Math.abs(vz - plot.gz) > 16) continue;
+        if (Math.abs(vx - plot.gx) > 18 || Math.abs(vz - plot.gz) > 18) continue;
         const pl = this._worldToPlotLocal(plot, vx, vz);
-        const hw = plot.variantId === "estate" ? 9.2 : (plot.variantId === "villa" ? 8.0 : (plot.variantId === "cottage" ? 7.2 : (plot.variantId === "townhouse" ? 6.8 : 5.2)));
-        const hd = plot.variantId === "estate" ? 6.4 : (plot.variantId === "villa" ? 5.8 : (plot.variantId === "dacha" ? 4.2 : 5.2));
+        const hw = plot.variantId === "palace" ? 11.4
+          : (plot.variantId === "mansion" ? 10.6
+          : (plot.variantId === "estate" ? 9.2
+          : (plot.variantId === "villa" ? 8.0
+          : (plot.variantId === "cottage" ? 7.2
+          : (plot.variantId === "townhouse" ? 6.8 : 5.2)))));
+        const hd = plot.variantId === "palace" ? 6.8
+          : (plot.variantId === "mansion" || plot.variantId === "estate" ? 6.4
+          : (plot.variantId === "villa" ? 5.8 : (plot.variantId === "dacha" ? 4.2 : 5.2)));
         if (Math.abs(pl.x) < hw + vRad && Math.abs(pl.z) < hd + vRad) {
           const penX = (hw + vRad) - Math.abs(pl.x);
           const penZ = (hd + vRad) - Math.abs(pl.z);
@@ -750,11 +1100,60 @@ window.KK = window.KK || {};
 
     _updateResortIsland(dt, focusGx, focusGz, game) {
       if (this._mudWashCooldown > 0) this._mudWashCooldown = Math.max(0, this._mudWashCooldown - dt);
+      const now = performance.now() * 0.001;
 
-      // Distance LOD for Café interior
+      // Distance LOD for Café & Mini-Mart interiors
       if (this.plazaInteriorGroup) {
-        const dCafe = Math.hypot(focusGx - (this.cfg.x - 76), focusGz - (this.cfg.z + 88));
-        this.plazaInteriorGroup.visible = dCafe < 90;
+        const nearShops = Math.abs(focusGx - (this.cfg.x - 95)) < 110 && Math.abs(focusGz - (this.cfg.z + 88)) < 95;
+        this.plazaInteriorGroup.visible = nearShops;
+      }
+
+      // Animate Mishka the Café Shiba's happy wagging tail!
+      if (this.mishkaTailPivot) {
+        if (this.mishkaWagBoost > 0) this.mishkaWagBoost = Math.max(0, this.mishkaWagBoost - dt);
+        const wagFreq = this.mishkaWagBoost > 0 ? 18 : 5.5;
+        const wagAmp = this.mishkaWagBoost > 0 ? 0.65 : 0.25;
+        this.mishkaTailPivot.rotation.z = Math.sin(now * wagFreq) * wagAmp;
+      }
+
+      // Animate Golden Charity Monument Star
+      if (this.charityVisuals && this.charityVisuals.tier3 && this.charityVisuals.tier3.visible && this.charityVisuals.star) {
+        this.charityVisuals.star.rotation.y += dt * 0.85;
+      }
+
+      // Animate Paddling Lagoon Ducks when player is near the island
+      const nearIsland = Math.abs(focusGx - this.cfg.x) < 380 && Math.abs(focusGz - this.cfg.z) < 260;
+      if (nearIsland) {
+        for (let i = 0; i < this.lagoonDucks.length; i++) {
+          const d = this.lagoonDucks[i];
+          d.ang += dt * d.spd;
+          const nx = d.cx + Math.cos(d.ang) * d.rx;
+          const nz = d.cz + Math.sin(d.ang) * d.rz;
+          const vx = -Math.sin(d.ang) * d.rx;
+          const vz = Math.cos(d.ang) * d.rz;
+          d.mesh.position.set(nx, d.baseY + Math.sin(now * 3.2 + i) * 0.04, nz);
+          d.mesh.rotation.y = Math.atan2(-vx, -vz);
+        }
+      }
+
+      // Animate Evening Fireflies (visible at dusk / night only!)
+      if (this.fireflyPoints) {
+        const tod = (game && typeof game.timeOfDay === "number") ? game.timeOfDay : 12;
+        const isDuskOrNight = nearIsland && (tod < 6.2 || tod > 18.2);
+        this.fireflyPoints.visible = isDuskOrNight;
+        if (isDuskOrNight) {
+          const posAttr = this.fireflyPoints.geometry.attributes.position;
+          for (let i = 0; i < this.fireflyBase.length; i++) {
+            const fb = this.fireflyBase[i];
+            posAttr.setXYZ(
+              i,
+              fb.x + Math.sin(now * 0.7 + fb.ph) * 2.2,
+              fb.y + Math.sin(now * 1.4 + fb.ph * 2) * 0.55,
+              fb.z + Math.cos(now * 0.65 + fb.ph) * 2.2
+            );
+          }
+          posAttr.needsUpdate = true;
+        }
       }
 
       // Animate Security Gate Arm

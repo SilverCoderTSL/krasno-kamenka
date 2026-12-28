@@ -43,6 +43,7 @@ KK.CryptidManager = class CryptidManager {
   _inSanctuary(gx, gz, pad = 35) {
     if (KK.FAT_APE_FARM && Math.hypot(gx - KK.FAT_APE_FARM.x, gz - KK.FAT_APE_FARM.z) < (KK.FAT_APE_FARM.radius + pad)) return true;
     if (KK.BUTTONS_MESA && Math.hypot(gx - KK.BUTTONS_MESA.x, gz - KK.BUTTONS_MESA.z) < (KK.BUTTONS_MESA.radius + pad)) return true;
+    if (KK.HOUSING_DISTRICT && Math.abs(gx - KK.HOUSING_DISTRICT.x) < (360 + pad) && Math.abs(gz - KK.HOUSING_DISTRICT.z) < (240 + pad)) return true;
     return false;
   }
 
