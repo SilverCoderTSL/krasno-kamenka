@@ -682,6 +682,7 @@ KK.LanNetwork = class LanNetwork {
       winches: Object.values(ws.winches),
       convoys: Object.values(ws.convoys),
       trackLeaderboards: (KK.RaceTimer && KK.RaceTimer.exportLeaderboards) ? KK.RaceTimer.exportLeaderboards() : (g && g.trackLeaderboards ? g.trackLeaderboards : null),
+      houses: (g && g.housingDistrict && g.housingDistrict.getNetworkSnapshot) ? g.housingDistrict.getNetworkSnapshot() : null,
       wildlifeTier: (g && g.perfOpts && g.perfOpts.preset) ? g.perfOpts.preset : "med"
     };
   }

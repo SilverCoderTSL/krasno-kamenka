@@ -512,6 +512,15 @@ KK.Game = class Game {
             : `Hosting Room ${msg.roomCode}! Click the green status pill to copy Invite Link!`);
         } else if (msg.roomCode) {
           this.ui.addChatLine("ONLINE", `Connected to Room ${msg.roomCode}!`, true);
+          if (this.housingDistrict && this.housingDistrict.getNetworkSnapshot && this.network && this.network.sendHouseSnapshot) {
+            setTimeout(() => {
+              if (!this.network || !this.network.connected) return;
+              const mySnap = this.housingDistrict.getNetworkSnapshot(true);
+              if (mySnap.plots && mySnap.plots.length > 0) {
+                this.network.sendHouseSnapshot(mySnap.plots, null);
+              }
+            }, 350);
+          }
         }
         if (this.startMenu && this.startMenu.isOpen) this.startMenu.renderTab();
       },
@@ -575,6 +584,9 @@ KK.Game = class Game {
         }
         if ((snap.tornado || snap.hurricane !== undefined) && !this.network.isHost && this.hazards) {
           this.hazards.applySyncState(snap.tornado || null, snap.hurricane);
+        }
+        if (snap.houses && !this.network.isHost && this.housingDistrict && this.housingDistrict.applyNetworkSnapshot) {
+          this.housingDistrict.applyNetworkSnapshot(snap.houses, this);
         }
       },
       onTreeBreak: (msg) => {
@@ -1019,6 +1031,7 @@ KK.Game = class Game {
         if (this.boats && this.boats.removeRemoteBoat) this.boats.removeRemoteBoat(pid);
         if (this.skinwalker && this.skinwalker.removeRemote) this.skinwalker.removeRemote(pid);
         if (this._clearRemotePoliceForPeer) this._clearRemotePoliceForPeer(pid);
+        if (this.housingDistrict && this.housingDistrict.clearRemoteHousesForPeer) this.housingDistrict.clearRemoteHousesForPeer(pid);
         this.ui.addChatLine("DISPATCH", `${cs || pid} left the Oblast.`, true);
       },
       onConvoys: (convoys, evMsg) => {

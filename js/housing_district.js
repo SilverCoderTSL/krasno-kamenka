@@ -1299,6 +1299,7 @@ KK.HousingDistrict = class HousingDistrict {
       plot.variantId = null;
       plot.ownerName = null;
       plot.ownerIsLocal = false;
+      plot.ownerPeerId = null;
       plot.partyOn = false;
       this._updatePlotSign(plot);
       return plot;
@@ -1308,6 +1309,7 @@ KK.HousingDistrict = class HousingDistrict {
     plot.variantId = vid;
     plot.ownerName = opts.ownerName || plot.ownerName || "Player";
     plot.ownerIsLocal = opts.ownerIsLocal !== undefined ? !!opts.ownerIsLocal : plot.ownerIsLocal;
+    plot.ownerPeerId = plot.ownerIsLocal ? null : (opts.ownerPeerId || plot.ownerPeerId || null);
     this._updatePlotSign(plot);
     plot.wallColor = opts.wallColor || vDef.wallColor;
     plot.accentColor = opts.accentColor || vDef.accentColor;
@@ -2533,15 +2535,17 @@ KK.HousingDistrict = class HousingDistrict {
     }
   }
 
-  getNetworkSnapshot() {
+  getNetworkSnapshot(localOnly = false) {
     const plots = [];
     for (let i = 0; i < this.plots.length; i++) {
       const p = this.plots[i];
       if (!p || !p.variantId) continue;
+      if (localOnly && !p.ownerIsLocal) continue;
       plots.push({
         id: p.id,
         variantId: p.variantId,
         ownerName: p.ownerName || "Player",
+        ownerPeerId: p.ownerIsLocal ? null : (p.ownerPeerId || null),
         wallColor: p.wallColor,
         accentColor: p.accentColor,
         roofColor: p.roofColor,
@@ -2563,6 +2567,16 @@ KK.HousingDistrict = class HousingDistrict {
     };
   }
 
+  clearRemoteHousesForPeer(peerId) {
+    if (!peerId) return;
+    for (let i = 0; i < this.plots.length; i++) {
+      const p = this.plots[i];
+      if (p && !p.ownerIsLocal && p.variantId && p.ownerPeerId === peerId) {
+        this.clearPlot(p.id);
+      }
+    }
+  }
+
   applyNetworkSnapshot(snap, game) {
     if (!snap) return;
     if (Array.isArray(snap.plots)) {
@@ -2570,7 +2584,7 @@ KK.HousingDistrict = class HousingDistrict {
         const sp = snap.plots[i];
         const existing = this.plots.find((p) => p.id === sp.id);
         if (existing && existing.ownerIsLocal && existing.variantId) continue;
-        this.applyRemoteHouseEvent({ plotId: sp.id, action: "set_house", data: sp }, game);
+        this.applyRemoteHouseEvent({ plotId: sp.id, peerId: sp.ownerPeerId || snap.peerId || null, action: "set_house", data: sp }, game);
       }
     }
     if (snap.beachParty) {
@@ -2584,10 +2598,12 @@ KK.HousingDistrict = class HousingDistrict {
     if (!plot) return;
     const d = msg.data || {};
     if (msg.action === "set_house") {
+      if (plot.ownerIsLocal && plot.variantId) return;
       this.setPlotHouse(plot.id, {
         variantId: d.variantId,
         ownerName: d.ownerName || "Friend",
         ownerIsLocal: false,
+        ownerPeerId: d.ownerPeerId || msg.peerId || null,
         wallColor: d.wallColor,
         accentColor: d.accentColor,
         roofColor: d.roofColor,
