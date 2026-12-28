@@ -1867,6 +1867,9 @@ Object.assign(KK.Game.prototype, {
     if (this.audio && this.audio.stepRadioBeat && (effRadioStation > 0 || (this.audio._lastRadioStation || 0) > 0)) {
       this.audio.stepRadioBeat(dt, effRadioStation);
     }
+    if (this.audio && this.audio.setRadioEcho) {
+      this.audio.setRadioEcho(!!(this.radioStation === 0 && this.housingDistrict && this.housingDistrict.activeBeachPartyEcho));
+    }
     if (this.skinwalker) this.skinwalker.update(dt, this.vehicle, this.particles, this.audio, this.hazards, this);
     if (this.gasStations && runSlowPoi) this.gasStations.update(poiDt, this.vehicle, this.particles, focusGx, focusGz);
     if (this.apsFlashTimer > 0) this.apsFlashTimer = Math.max(0, this.apsFlashTimer - dt);

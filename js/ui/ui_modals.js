@@ -2534,5 +2534,64 @@ Object.assign(KK.UIManager.prototype, {
       </div>
       <div class="small" style="color:#ffd166;font-weight:800;margin:6px 0 5px 0;letter-spacing:0.6px;">COMMUNITY MILESTONES &amp; TOWN UPGRADES</div>
       <div class="upgrade-list">${mRows}</div>`;
+  },
+
+  renderPartyDjModal() {
+    const el = document.getElementById("party_dj-content");
+    if (!el) return;
+    const g = this.game;
+    const hd = g.housingDistrict;
+    if (!hd) return;
+    const isOn = !!hd.beachPartyOn;
+    const curSt = hd.beachPartyStation || 2;
+    const echoOn = hd.beachPartyEcho !== false;
+    const themeIdx = hd.beachPartyTheme || 0;
+    const themes = ["Cyber Neon", "Sunset Gold", "Tropical Rave"];
+    const tracks = KK.RADIO_STATION_NAMES || ["OFF", "Daybreak - White Bat Audio", "Icon - White Bat Audio", "Scorched Earth - White Bat Audio", "Second Chance - White Bat Audio", "Sleepless - White Bat Audio", "Solara - White Bat Audio"];
+
+    let trackBtns = "";
+    for (let i = 1; i < tracks.length; i++) {
+      const active = isOn && curSt === i;
+      trackBtns += `
+        <button type="button" class="btn ${active ? "primary" : "ghost"} small"
+          onclick="window.__GAME__.housingDistrict.setBeachPartyState({ on: true, station: ${i} }, window.__GAME__); window.__GAME__.ui.renderPartyDjModal();"
+          style="justify-content:flex-start;text-align:left;">
+          ${active ? "🔊 PLAYING:" : "🎵"} ${tracks[i]}
+        </button>`;
+    }
+
+    el.innerHTML = `
+      <div class="info-box small" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-color:${isOn ? "#2de08b" : "#38bdf8"};">
+        <div>
+          <b>🎧 SOLNECHNY BEACH PARTY — LIVE DJ CONSOLE</b>
+          <div class="small muted">Control the Beachfront Concert PA! Music plays with deep stadium echo strictly within the Beach Party Stage &amp; Dancefloor area (58m).</div>
+        </div>
+        <button type="button" class="btn ${isOn ? "warn" : "primary"}"
+          onclick="window.__GAME__.housingDistrict.setBeachPartyState({ on: ${!isOn} }, window.__GAME__); window.__GAME__.ui.renderPartyDjModal();">
+          ${isOn ? "⏹ END BEACH PARTY" : "🎉 START BEACH PARTY (+20% PAY)"}
+        </button>
+      </div>
+      <div class="info-box small" style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button type="button" class="btn ${echoOn ? "primary" : "ghost"} small"
+          onclick="window.__GAME__.housingDistrict.setBeachPartyState({ echo: ${!echoOn} }, window.__GAME__); window.__GAME__.ui.renderPartyDjModal();">
+          🔊 CONCERT PA ECHO: ${echoOn ? "ON" : "OFF"}
+        </button>
+        <button type="button" class="btn accent small"
+          onclick="window.__GAME__.housingDistrict.setBeachPartyState({ theme: ${(themeIdx + 1) % 3} }, window.__GAME__); window.__GAME__.ui.renderPartyDjModal();">
+          🌈 LIGHT SHOW: ${themes[themeIdx]}
+        </button>
+        <button type="button" class="btn primary small"
+          onclick="window.__GAME__.housingDistrict.launchFireworksSalvo(76, 102, 6); window.__GAME__.ui.toast('🎆 Stage Fireworks Salvo Launched!');">
+          🎆 FIREWORKS SALVO
+        </button>
+        <button type="button" class="btn small"
+          onclick="window.__GAME__.housingDistrict.triggerStageConfetti(window.__GAME__);">
+          💨 STAGE CONFETTI BURST
+        </button>
+      </div>
+      <div class="small" style="color:#ffd166;font-weight:800;margin:6px 0 5px 0;letter-spacing:0.6px;">SELECT BEACH STAGE TRACK (WHITE BAT AUDIO)</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px;">
+        ${trackBtns}
+      </div>`;
   }
 });

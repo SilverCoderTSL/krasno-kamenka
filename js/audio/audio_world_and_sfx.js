@@ -2783,6 +2783,37 @@ Object.assign(KK.AudioEngine.prototype, {
     } else if (el.paused) {
       el.play().catch(() => {});
     }
+  },
+
+  setRadioEcho(enabled) {
+    if (!this.started || !this.ctx || !this.radioBus) return;
+    if (!this._radioEchoWet) {
+      try {
+        const d1 = this.ctx.createDelay(1.0);
+        const d2 = this.ctx.createDelay(1.0);
+        d1.delayTime.value = 0.21;
+        d2.delayTime.value = 0.37;
+        const fb1 = this.ctx.createGain(); fb1.gain.value = 0.42;
+        const fb2 = this.ctx.createGain(); fb2.gain.value = 0.36;
+        const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2500;
+        const wet = this.ctx.createGain(); wet.gain.value = 0;
+        this.radioBus.connect(d1);
+        this.radioBus.connect(d2);
+        d1.connect(fb1); fb1.connect(d2);
+        d2.connect(fb2); fb2.connect(d1);
+        d1.connect(lp); d2.connect(lp);
+        lp.connect(wet); wet.connect(this.master);
+        this._radioEchoWet = wet;
+      } catch (e) {
+        return;
+      }
+    }
+    const t = this.ctx.currentTime;
+    const tgt = (enabled && !this.muted) ? 0.65 : 0.0;
+    if (this._radioEchoTarget !== tgt) {
+      this._radioEchoTarget = tgt;
+      this._radioEchoWet.gain.setTargetAtTime(tgt, t, 0.14);
+    }
   }
 });
 

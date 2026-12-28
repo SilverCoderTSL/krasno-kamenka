@@ -598,13 +598,38 @@ window.KK = window.KK || {};
       grp.add(fJet);
       this._addIslandCollider(fx - 5.6, fx + 5.6, fz - 5.6, fz + 5.6, 0, 4.5, true);
 
+      // Unmistakable Charity Donation Center Arch & Glowing Monument Sign facing South Ring Road!
+      this._addBox(grp, 0.32, 4.6, 0.32, this.mats.darkMetal, fx - 3.2, 2.3, fz - 7.8);
+      this._addBox(grp, 0.32, 4.6, 0.32, this.mats.darkMetal, fx + 3.2, 2.3, fz - 7.8);
+      this._addBox(grp, 6.8, 1.55, 0.24, this.mats.darkMetal, fx, 4.2, fz - 7.8);
+      this._addBox(grp, 6.6, 0.10, 0.30, this.resortMats.goldStatue, fx, 5.02, fz - 7.8);
+      this._addBox(grp, 6.6, 0.10, 0.30, this.mats.ledCyan, fx, 3.38, fz - 7.8);
+      // Readable front/back CanvasTexture Monument Sign ("CHARITY FOUNDATION • DONATE HERE [F]")
+      const chCanvas = document.createElement("canvas");
+      chCanvas.width = 512; chCanvas.height = 128;
+      const chCtx = chCanvas.getContext("2d");
+      chCtx.fillStyle = "#0f172a"; chCtx.fillRect(0, 0, 512, 128);
+      chCtx.strokeStyle = "#f472b6"; chCtx.lineWidth = 6; chCtx.strokeRect(6, 6, 500, 116);
+      chCtx.textAlign = "center";
+      chCtx.fillStyle = "#f472b6"; chCtx.font = "bold 34px sans-serif";
+      chCtx.fillText("SOLNECHNY CHARITY CENTER", 256, 52);
+      chCtx.fillStyle = "#fde047"; chCtx.font = "bold 22px monospace";
+      chCtx.fillText("DONATE FOR +30% PAY & TOWN UPGRADES [F]", 256, 98);
+      const chTex = new THREE.CanvasTexture(chCanvas);
+      const chSignMat = new THREE.MeshBasicMaterial({ map: chTex });
+      const chSignF = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 1.38), chSignMat);
+      chSignF.position.set(fx, 4.2, fz - 7.94); chSignF.rotation.y = Math.PI;
+      const chSignB = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 1.38), chSignMat);
+      chSignB.position.set(fx, 4.2, fz - 7.66);
+      dynGrp.add(chSignF, chSignB);
+
       // Charity Donation Kiosk Pedestal on North edge of Fountain
-      this._addBox(grp, 1.5, 1.45, 0.75, this.mats.darkMetal, fx, 0.85, fz - 6.8);
-      this._addBox(grp, 1.25, 0.55, 0.80, this.mats.ledCyan, fx, 1.18, fz - 6.8);
+      this._addBox(grp, 1.8, 1.45, 0.85, this.mats.darkMetal, fx, 0.85, fz - 6.8);
+      this._addBox(grp, 1.45, 0.58, 0.90, this.mats.ledCyan, fx, 1.18, fz - 6.8);
       this.islandInteractables.push({
         type: "charity_fountain",
-        x: this.cfg.x + fx, y: this.baseH + 1.2, z: this.cfg.z + fz - 7.4, radius: 3.6,
-        getLabel: () => `💖 [F] Solnechny Community Foundation — Donate for Town Upgrades & Permanent Pay Boost`
+        x: this.cfg.x + fx, y: this.baseH + 1.2, z: this.cfg.z + fz - 7.4, radius: 4.4,
+        getLabel: () => `💖 [F] Solnechny Charity Center — Donate for Town Upgrades & Permanent +30% Pay Boost`
       });
 
       // Dynamic Charity Milestone Town Upgrades (toggled by applyCharityVisuals!)
@@ -690,46 +715,114 @@ window.KK = window.KK || {};
         getLabel: () => `🔧 [F] Solnechny Town Garage — Swap Vehicles, Repair & Tune Right Here!`
       });
 
-      // ── C. BEACHFRONT STAGE & OPEN-AIR CINEMA (cx: +76, cz: 90) ──
+      // ── C. BEACHFRONT PARTY STAGE, GLOWING DANCEFLOOR, VOLLEYBALL & BONFIRE PLAZA (cx: +76, cz: 90) ──
       const sx = 76, sz = 90;
-      // Raised Concert / DJ Stage Deck
+      // Raised Concert / DJ Stage Deck + Twin Giant PA Speaker Stacks + Overhead Lighting Truss Arch!
       this._addBox(grp, 16, 0.95, 8.5, this.mats.darkMetal, sx, 0.48, sz + 7.5);
       this._addBox(grp, 15.6, 0.08, 0.14, this.mats.ledCyan, sx, 0.98, sz + 3.25);
       this.islandFloorZones.push({ kind: "flat", minX: sx - 8, maxX: sx + 8, minZ: sz + 3.2, maxZ: sz + 11.8, y: 0.96 });
+      // Twin PA Speaker Towers & Overhead Concert Truss
+      for (const side of [-1, 1]) {
+        this._addBox(grp, 2.2, 4.4, 1.8, this.mats.darkMetal, sx + side * 9.2, 2.4, sz + 6.5);
+        this._addBox(grp, 1.6, 1.4, 0.12, this.mats.ledCyan, sx + side * 9.2, 3.4, sz + 5.56);
+        this._addBox(grp, 1.6, 1.4, 0.12, this.resortMats.slidePink, sx + side * 9.2, 1.6, sz + 5.56);
+        this._addBox(grp, 0.35, 8.0, 0.35, this.mats.chrome, sx + side * 7.8, 4.4, sz + 3.6);
+        this._addIslandCollider(sx + side * 9.2 - 1.2, sx + side * 9.2 + 1.2, sz + 5.5, sz + 7.5, 0, 4.8, true);
+      }
+      this._addBox(grp, 16.0, 0.36, 0.36, this.mats.chrome, sx, 8.35, sz + 3.6);
       // Giant Glowing Open-Air Cinema Backdrop Screen + Truss Pillars
       this._addBox(grp, 14.4, 6.8, 0.45, this.mats.darkMetal, sx, 4.5, sz + 11.4);
       this._addBox(grp, 13.6, 6.0, 0.52, this.resortMats.cinemaScreen, sx, 4.5, sz + 11.3);
       this._addIslandCollider(sx - 7.5, sx + 7.5, sz + 10.8, sz + 12.0, 0, 8, true);
 
-      // DJ Stage Console ([F] Host Island Beach Party + Fireworks!)
+      // DJ Stage Console ([F] Open Live Beach Party DJ Console!)
       this._addBox(grp, 2.8, 1.15, 1.0, this.mats.darkMetal, sx, 1.52, sz + 6.2);
       this._addBox(grp, 2.4, 0.12, 0.7, this.mats.tvOn, sx, 2.14, sz + 6.2);
       this.islandInteractables.push({
         type: "beach_party_dj",
-        x: this.cfg.x + sx, y: this.baseH + 1.8, z: this.cfg.z + sz + 5.8, radius: 3.6,
-        getLabel: () => `🎉 [F] ${this.beachPartyOn ? "End Island Beach Party" : "HOST ISLAND BEACH PARTY! (Lights + Fireworks +20% Pay)"}`
+        x: this.cfg.x + sx, y: this.baseH + 1.8, z: this.cfg.z + sz + 5.8, radius: 3.8,
+        getLabel: () => `🎧 [F] Open Beach Party DJ Booth (Tracks, Stadium Echo, Lights & Fireworks!)`
       });
 
-      // Stage Party Light Orbs (dynamic visibility)
+      // Glowing Checkered Party Dancefloor right in front of Stage!
+      const dfCols = [this.mats.ledCyan, this.resortMats.slidePink, this.resortMats.slideYellow, this.mats.ledWarm];
+      for (let ix = -2; ix <= 2; ix++) {
+        for (let iz = 0; iz < 3; iz++) {
+          this._addBox(grp, 2.3, 0.08, 2.3, dfCols[Math.abs(ix + iz) % dfCols.length], sx + ix * 2.45, 0.22, sz - 0.5 + iz * 2.45);
+        }
+      }
+      this.islandInteractables.push({
+        type: "beach_dance",
+        x: this.cfg.x + sx, y: this.baseH + 0.4, z: this.cfg.z + sz + 1.2, radius: 4.5,
+        getLabel: () => `💃 [F] Dance on the Glowing Beach Dancefloor!`
+      });
+
+      // Stage Party Light Orbs (dynamic visibility + live theme color)
       const stLights = new THREE.Group();
       const stCols = [0xff4d6d, 0x38bdf8, 0xfacc15, 0x2de08b, 0xc084fc];
       for (let i = 0; i < 8; i++) {
-        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 6, 6), new THREE.MeshBasicMaterial({ color: stCols[i % stCols.length] }));
-        orb.position.set(sx - 7 + i * 2.0, 8.2, sz + 10.8);
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.36, 6, 6), new THREE.MeshBasicMaterial({ color: stCols[i % stCols.length] }));
+        orb.position.set(sx - 7 + i * 2.0, 8.15, sz + 3.6);
         stLights.add(orb);
       }
       stLights.visible = false;
       dynGrp.add(stLights);
       this.beachStageLights = stLights;
 
-      // Cozy Colorful Beanbag Seating facing the Stage & Cinema Screen!
+      // Beach Volleyball Court & Interactive Bouncing 3D Volleyball (East of Stage: lx +104, lz +90)!
+      const vbx = 104, vbz = 90;
+      this._addBox(grp, 14.0, 0.14, 9.0, this.mats.paverWarm, vbx, 0.15, vbz);
+      this._addBox(grp, 13.6, 0.06, 0.14, this.mats.crosswalk, vbx, 0.23, vbz - 4.3);
+      this._addBox(grp, 13.6, 0.06, 0.14, this.mats.crosswalk, vbx, 0.23, vbz + 4.3);
+      this._addBox(grp, 0.16, 2.6, 0.16, this.mats.chrome, vbx, 1.4, vbz - 4.4);
+      this._addBox(grp, 0.16, 2.6, 0.16, this.mats.chrome, vbx, 1.4, vbz + 4.4);
+      this._addBox(grp, 0.06, 1.0, 8.8, this.mats.glass, vbx, 2.15, vbz);
+      const vball = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), this.resortMats.slideYellow);
+      vball.position.set(vbx - 3.2, 0.55, vbz);
+      dynGrp.add(vball);
+      this.beachVolleyballMesh = vball;
+      this.islandInteractables.push({
+        type: "beach_volleyball",
+        x: this.cfg.x + vbx, y: this.baseH + 1.1, z: this.cfg.z + vbz, radius: 6.2,
+        getLabel: () => `🏐 [F] Spike Beach Volleyball Over the Net!`
+      });
+
+      // Cozy Beach Bonfire Pit & Tiki Torch Ring (East of Volleyball: lx +118, lz +90)
+      const bfx = 118, bfz = 90;
+      const bfRing = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.8, 0.45, 12), this.mats.stoneWall);
+      bfRing.position.set(bfx, 0.35, bfz);
+      grp.add(bfRing);
+      const bfFlame = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.4, 8), this.mats.fireGlow);
+      bfFlame.position.set(bfx, 1.05, bfz);
+      grp.add(bfFlame);
+      for (let ti = 0; ti < 4; ti++) {
+        const ta = (ti / 4) * Math.PI * 2 + 0.4;
+        const txT = bfx + Math.cos(ta) * 4.2, tzT = bfz + Math.sin(ta) * 4.2;
+        this._addBox(grp, 0.12, 2.2, 0.12, this.mats.cedarSiding, txT, 1.2, tzT);
+        this._addBox(grp, 0.24, 0.32, 0.24, this.mats.fireGlow, txT, 2.4, tzT);
+      }
+      this.islandInteractables.push({
+        type: "beach_bonfire",
+        x: this.cfg.x + bfx, y: this.baseH + 0.9, z: this.cfg.z + bfz, radius: 4.0,
+        getLabel: () => `🔥 [F] Roast Marshmallows at Beach Bonfire (+20 HP!)`
+      });
+
+      // Cozy Colorful Beanbag Seating & Beach Parasols facing the Stage!
       const bbMats = [this.resortMats.beanbagA, this.resortMats.beanbagB, this.resortMats.beanbagC];
       for (let bi = 0; bi < 6; bi++) {
         const bx = sx - 7.5 + bi * 3.0;
-        const bz = sz - 3.5;
+        const bz = sz - 5.2;
         const bag = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.95, 0.55, 10), bbMats[bi % 3]);
         bag.position.set(bx, 0.42, bz);
         grp.add(bag);
+        if (bi === 1 || bi === 4) {
+          const pPole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.5, 6), this.mats.chrome);
+          pPole.position.set(bx, 1.35, bz - 1.4);
+          grp.add(pPole);
+          const pTop = new THREE.Mesh(new THREE.ConeGeometry(1.6, 0.55, 8), bbMats[(bi + 1) % 3]);
+          pTop.position.set(bx, 2.65, bz - 1.4);
+          grp.add(pTop);
+        }
         this.islandInteractables.push({
           type: "seat", label: "Beach Cinema Beanbag",
           x: this.cfg.x + bx, y: this.baseH + 0.55, z: this.cfg.z + bz, yaw: 0, radius: 2.2,
@@ -846,6 +939,67 @@ window.KK = window.KK || {};
         x: this.cfg.x + tx - 2.2, y: this.baseH + deckY + 0.8, z: this.cfg.z + tz + 3.4, radius: 3.0,
         getLabel: () => `🌀 [F] RIDE Blue Spiral Tube Slide!`
       });
+
+      // SLIDE 3: PINK MEGA WAVE RACER (twin-hump air-time roller-coaster water slide!)
+      const pinkPts = [];
+      for (let i = 0; i <= 18; i++) {
+        const t = i / 18;
+        const hump = Math.sin(t * Math.PI * 3) * 1.15 * (1 - t);
+        const y = Math.max(0.55, deckY * (1 - t) + hump + 0.55);
+        pinkPts.push({ x: tx + 0.0 + t * 2.5, y, z: tz + 3.6 + t * 25.0 });
+      }
+      buildSlideChute(pinkPts, this.resortMats.slidePink, 0.78);
+      this.islandInteractables.push({
+        type: "water_slide", slideName: "Pink Mega Wave Racer", pts: pinkPts,
+        x: this.cfg.x + tx, y: this.baseH + deckY + 0.8, z: this.cfg.z + tz + 3.6, radius: 3.0,
+        getLabel: () => `🎢 [F] RIDE Pink Mega Wave Racer Slide!`
+      });
+
+      // MEGA AQUA-TRAMPOLINE BOUNCE PAD (launches you flying into the Splashdown Pool!)
+      const trX = 158, trZ = 4;
+      const trBase = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.1, 0.55, 16), this.resortMats.slideBlue);
+      trBase.position.set(trX, 0.42, trZ);
+      grp.add(trBase);
+      const trTop = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 0.12, 16), this.resortMats.slideYellow);
+      trTop.position.set(trX, 0.72, trZ);
+      grp.add(trTop);
+      this.islandInteractables.push({
+        type: "water_bounce",
+        x: this.cfg.x + trX, y: this.baseH + 0.9, z: this.cfg.z + trZ, radius: 3.4,
+        getLabel: () => `🤸 [F] BOUNCE on Mega Aqua-Trampoline into Splashdown Pool!`
+      });
+
+      // INTERACTIVE WATER CANNON TURRET on Splashdown Pool Deck!
+      const wcX = 189, wcZ = 11;
+      this._addBox(grp, 0.9, 1.1, 0.9, this.resortMats.slideOrange, wcX, 0.65, wcZ);
+      const wcBar = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 1.6, 8), this.mats.chrome);
+      wcBar.position.set(wcX - 0.5, 1.35, wcZ - 0.4);
+      wcBar.rotation.z = 1.1; wcBar.rotation.y = 0.5;
+      grp.add(wcBar);
+      this.islandInteractables.push({
+        type: "water_cannon",
+        x: this.cfg.x + wcX, y: this.baseH + 1.1, z: this.cfg.z + wcZ, radius: 3.2,
+        getLabel: () => `💦 [F] Fire Aqua-Kamenka Water Cannon Across Pool!`
+      });
+
+      // Poolside Resort Sun Loungers & Colorful Umbrellas along the Water Park Deck!
+      const wpUmMats = [this.resortMats.slidePink, this.resortMats.slideYellow, this.resortMats.slideOrange];
+      for (let li = 0; li < 3; li++) {
+        const lxW = 164 + li * 8, lzW = -12;
+        this._addBox(grp, 0.9, 0.28, 2.1, this.mats.cedarSiding, lxW, 0.34, lzW);
+        this._addBox(grp, 0.82, 0.12, 1.95, this.mats.sofaCream, lxW, 0.50, lzW);
+        const uPole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 6), this.mats.chrome);
+        uPole.position.set(lxW + 1.2, 1.35, lzW);
+        grp.add(uPole);
+        const uTop = new THREE.Mesh(new THREE.ConeGeometry(1.55, 0.52, 8), wpUmMats[li % 3]);
+        uTop.position.set(lxW + 1.2, 2.6, lzW);
+        grp.add(uTop);
+        this.islandInteractables.push({
+          type: "seat", label: "Water Park Sun Lounger",
+          x: this.cfg.x + lxW, y: this.baseH + 0.58, z: this.cfg.z + lzW, yaw: 0, radius: 2.2,
+          getLabel: () => `🏖️ [F] Relax on Water Park Sun Lounger`
+        });
+      }
 
       // ── B. HIGH-DIVE TOWER (3m / 7m / 12m Boards) (cx: 204, cz: -14) ──
       const dx = 204, dz = -14;
@@ -1224,9 +1378,21 @@ window.KK = window.KK || {};
         }
       }
 
-      // Animate Beach Stage Party Lights
+      // Animate Beach Stage Party Lights & Bouncing 3D Beach Volleyball!
       if (this.beachPartyOn && this.beachStageLights) {
         this.beachStageLights.position.y = Math.sin(performance.now() * 0.008) * 0.14;
+      }
+      if (this._vballArc && this.beachVolleyballMesh) {
+        this._vballArc.t += dt * 1.15;
+        if (this._vballArc.t >= 1.0) {
+          this.beachVolleyballMesh.position.set(104 + this._vballArc.dir * 3.4, 0.55, 90);
+          this._vballArc = null;
+        } else {
+          const u = this._vballArc.t;
+          const xStart = 104 - this._vballArc.dir * 3.4;
+          const xEnd = 104 + this._vballArc.dir * 3.4;
+          this.beachVolleyballMesh.position.set(xStart + (xEnd - xStart) * u, 0.55 + Math.sin(u * Math.PI) * 4.2, 90 + Math.sin(u * Math.PI * 2) * 0.8);
+        }
       }
 
       // Animate Lazy River Floating Rings + Gentle Circular Current for On-Foot Players!

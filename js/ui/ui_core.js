@@ -501,7 +501,8 @@ KK.UIManager = class UIManager {
       players: "ONLINE LOBBY — FRIENDS & CASH TRANSFER [TAB]",
       house_plot: "OSTROV SOLNECHNY — PLOT BUILDER & HOME CUSTOMIZATION",
       kitchen: "HOME KITCHEN & CAFÉ — COOK MEALS FOR [E] INVENTORY",
-      charity: "SOLNECHNY COMMUNITY FOUNDATION — CHARITY & TOWN UPGRADES"
+      charity: "SOLNECHNY COMMUNITY FOUNDATION — CHARITY & TOWN UPGRADES",
+      party_dj: "SOLNECHNY BEACH PARTY — LIVE DJ BOOTH & STAGE FX"
     };
     document.getElementById("modal-title").textContent = titles[name] || "MENU";
     if (name === "garage") {
@@ -526,6 +527,7 @@ KK.UIManager = class UIManager {
     if (name === "house_plot" && this.renderHousePlotModal) this.renderHousePlotModal();
     if (name === "kitchen" && this.renderKitchenModal) this.renderKitchenModal();
     if (name === "charity" && this.renderCharityModal) this.renderCharityModal();
+    if (name === "party_dj" && this.renderPartyDjModal) this.renderPartyDjModal();
     if (name === "map") { if (this.mapCtrl) this.mapCtrl.open(); else this.renderMap(); }
     if (name === "field_repair") this.renderFieldRepair();
     if (name === "coop_pit") this.renderCoopPitCrew();

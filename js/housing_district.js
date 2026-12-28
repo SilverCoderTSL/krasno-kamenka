@@ -290,7 +290,7 @@ KK.HousingDistrict = class HousingDistrict {
 
   _buildStreetGrid() {
     const grp = new THREE.Group();
-    const streetLen = 250;
+    const streetLen = 224; // Stops cleanly at both roundabout rims (±112m) — zero clipping!
     // Main East-West paved boulevard ("Solnechnaya Boulevard")
     const mainRoad = new THREE.Mesh(new THREE.BoxGeometry(streetLen, 0.14, 11.8), this.mats.asphaltPlain);
     mainRoad.position.set(0, 0.05, 0);
@@ -298,33 +298,33 @@ KK.HousingDistrict = class HousingDistrict {
     grp.add(mainRoad);
 
     // Dashed yellow centerlines
-    for (let x = -114; x <= 114; x += 10) {
+    for (let x = -102; x <= 102; x += 10) {
       this._addBox(grp, 5.2, 0.16, 0.22, this.mats.heliMark, x, 0.055, 0);
     }
-    // Crisp white crosswalks at both ends of the boulevard
-    for (const cx of [-116, 116]) {
+    // Crisp white crosswalks cleanly outside both roundabouts
+    for (const cx of [-108, 108]) {
       for (let cz = -4.2; cz <= 4.2; cz += 1.4) {
         this._addBox(grp, 2.8, 0.16, 0.65, this.mats.crosswalk, cx, 0.056, cz);
       }
     }
 
-    // North & South Travertine Paver Sidewalks + Raised Curbs (stop cleanly at roundabout aprons ±111m!)
+    // North & South Travertine Paver Sidewalks + Raised Curbs (stop cleanly at roundabout aprons ±110.5m!)
     for (const sz of [-7.5, 7.5]) {
-      this._addBox(grp, 222, 0.22, 3.2, this.mats.sidewalk, 0, 0.08, sz);
+      this._addBox(grp, 220, 0.22, 3.2, this.mats.sidewalk, 0, 0.08, sz);
     }
 
-    // Revamped Smooth 32-Segment Circular Roundabouts at West (-128) & East (+128) Ends!
+    // Revamped Smooth 32-Segment Circular Roundabouts at West (-128) & East (+128) Ends (zero clipping!)
     for (const ex of [-128, 128]) {
-      const outerApron = new THREE.Mesh(new THREE.CylinderGeometry(17.8, 18.0, 0.12, 32), this.mats.sidewalk);
-      outerApron.position.set(ex, 0.04, 0);
+      const outerApron = new THREE.Mesh(new THREE.CylinderGeometry(17.8, 18.0, 0.10, 32), this.mats.sidewalk);
+      outerApron.position.set(ex, 0.035, 0);
       grp.add(outerApron);
       const pad = new THREE.Mesh(new THREE.CylinderGeometry(16.4, 16.4, 0.16, 32), this.mats.asphaltPlain);
-      pad.position.set(ex, 0.06, 0);
+      pad.position.set(ex, 0.068, 0);
       grp.add(pad);
       // Clean circular dashed white roundabout lane markings (12 segments around r=11.4m)
       for (let d = 0; d < 12; d++) {
         const ang = (d / 12) * Math.PI * 2;
-        this._addBox(grp, 2.2, 0.04, 0.24, this.mats.crosswalk, ex + Math.cos(ang) * 11.4, 0.15, Math.sin(ang) * 11.4, -ang + Math.PI * 0.5);
+        this._addBox(grp, 2.2, 0.04, 0.24, this.mats.crosswalk, ex + Math.cos(ang) * 11.4, 0.158, Math.sin(ang) * 11.4, -ang + Math.PI * 0.5);
       }
       // Raised circular stone curb + glowing warm LED ring + flowerbed + centerpiece lantern obelisk!
       const curb = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.5, 0.34, 28), this.mats.paverWarm);
@@ -352,8 +352,8 @@ KK.HousingDistrict = class HousingDistrict {
       this._addBox(grp, 1.05, 0.16, 1.05, this.mats.darkMetal, ex, 5.20, 0);
     }
 
-    // East Travertine Promenade connecting East Roundabout directly into Aqua-Kamenka Water Park!
-    this._addBox(grp, 22, 0.18, 12.0, this.mats.paverWarm, 144, 0.08, 0);
+    // East Travertine Promenade starting cleanly at East Roundabout outer rim (+144.4m -> +158m)!
+    this._addBox(grp, 14, 0.18, 12.0, this.mats.paverWarm, 151.4, 0.08, 0);
 
     // Sleek Modern Boulevard Streetlamps, Festive Overhead String Lights & Planter Trees!
     for (let x = -108; x <= 108; x += 36) {
@@ -960,18 +960,46 @@ KK.HousingDistrict = class HousingDistrict {
   }
 
   _addBackyardPool(plot, extGrp, x, z, w, d, withDivingBoard = false) {
-    // Raised travertine stone pool deck surround + glowing infinity LED coping + turquoise basin
-    this._addBox(extGrp, w + 4.2, 0.24, d + 4.2, this.mats.paverWarm, x, 0.12, z);
-    this._addBox(extGrp, w + 0.28, 0.06, d + 0.28, this.mats.ledCyan, x, 0.245, z);
+    // Raised travertine stone pool deck + 4-sided beveled coping border + glowing cyan underwater rim
+    this._addBox(extGrp, w + 4.4, 0.24, d + 4.4, this.mats.paverWarm, x, 0.12, z);
+    const rimH = 0.22, rimT = 0.42;
+    this._addBox(extGrp, w + rimT * 2, rimH, rimT, this.mats.marbleWhite, x, 0.28, z - d * 0.5 - rimT * 0.5);
+    this._addBox(extGrp, w + rimT * 2, rimH, rimT, this.mats.marbleWhite, x, 0.28, z + d * 0.5 + rimT * 0.5);
+    this._addBox(extGrp, rimT, rimH, d, this.mats.marbleWhite, x - w * 0.5 - rimT * 0.5, 0.28, z);
+    this._addBox(extGrp, rimT, rimH, d, this.mats.marbleWhite, x + w * 0.5 + rimT * 0.5, 0.28, z);
+    this._addBox(extGrp, w + 0.18, 0.06, d + 0.18, this.mats.ledCyan, x, 0.25, z);
     this._addBox(extGrp, w, 0.16, d, this.mats.poolTile, x, 0.08, z);
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.2, d - 0.2), this.mats.poolWater);
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.1, d - 0.1), this.mats.poolWater);
     water.rotation.x = -Math.PI * 0.5;
-    water.position.set(x, 0.26, z);
+    water.position.set(x, 0.30, z);
     extGrp.add(water);
 
+    // Chrome Pool Ladder with twin curved handrails + steps
+    const ladX = x - w * 0.36, ladZ = z + d * 0.5 - 0.08;
+    for (const ox of [-0.28, 0.28]) {
+      this._addBox(extGrp, 0.06, 0.85, 0.06, this.mats.chrome, ladX + ox, 0.62, ladZ + 0.22);
+      this._addBox(extGrp, 0.06, 0.06, 0.48, this.mats.chrome, ladX + ox, 1.02, ladZ);
+      this._addBox(extGrp, 0.06, 0.72, 0.06, this.mats.chrome, ladX + ox, 0.66, ladZ - 0.22);
+    }
+
+    // Floating Inflatable Pool Donut & Colorful Beach Ball on the turquoise surface!
+    const floatRing = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.20, 8, 16), this.mats.blossomPink);
+    floatRing.rotation.x = Math.PI * 0.5;
+    floatRing.position.set(x - w * 0.16, 0.38, z - d * 0.10);
+    extGrp.add(floatRing);
+    const beachBall = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), this.mats.flowerGold);
+    beachBall.position.set(x + w * 0.22, 0.44, z + d * 0.12);
+    extGrp.add(beachBall);
+
+    // Stone Waterfall Feature Wall (North edge) + Diving Board (South edge)
     if (withDivingBoard) {
-      this._addBox(extGrp, 0.65, 0.10, 2.1, this.mats.windowFrame, x, 0.58, z + d * 0.5 + 0.35);
-      this._addBox(extGrp, 0.50, 0.42, 0.50, this.mats.chrome, x, 0.32, z + d * 0.5 + 1.0);
+      this._addBox(extGrp, 0.65, 0.10, 2.1, this.mats.windowFrame, x, 0.64, z + d * 0.5 + 0.35);
+      this._addBox(extGrp, 0.50, 0.44, 0.50, this.mats.chrome, x, 0.38, z + d * 0.5 + 1.0);
+      // Luxury Stone Waterfall Spillway Wall on back edge!
+      this._addBox(extGrp, 3.2, 1.45, 0.45, this.mats.stoneWall, x, 0.92, z - d * 0.5 - 0.55);
+      this._addBox(extGrp, 2.4, 0.12, 0.55, this.mats.chrome, x, 1.42, z - d * 0.5 - 0.32);
+      this._addBox(extGrp, 2.2, 1.15, 0.08, this.mats.poolWater, x, 0.86, z - d * 0.5 - 0.06);
+      this._addBox(extGrp, 2.4, 0.06, 0.08, this.mats.ledCyan, x, 1.48, z - d * 0.5 - 0.10);
     }
 
     // Modern Cedar Pergola + Cozy Sunken Fire-Pit Lounge beside the pool!
@@ -983,7 +1011,6 @@ KK.HousingDistrict = class HousingDistrict {
     const ember = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.12, 10), this.mats.fireGlow);
     ember.position.set(fpX, 0.62, fpZ);
     extGrp.add(ember);
-    // 4 modern pergola posts + cedar slat canopy
     for (const px of [-1.9, 1.9]) {
       for (const pz of [-1.9, 1.9]) {
         this._addBox(extGrp, 0.16, 2.9, 0.16, this.mats.darkMetal, fpX + px, 1.65, fpZ + pz);
@@ -993,9 +1020,9 @@ KK.HousingDistrict = class HousingDistrict {
       this._addBox(extGrp, 3.9, 0.08, 0.14, this.mats.cedarSiding, fpX, 3.12, fpZ + sl);
     }
 
-    // 2 Poolside Loungers (sittable!) + potted palms/cypresses
+    // 2 Poolside Loungers (sittable!) + Resort Sun Umbrella + Potted Greenery
     for (const sx of [-w * 0.35, w * 0.35]) {
-      const lx = x + sx, lz = z - d * 0.5 - 1.25;
+      const lx = x + sx, lz = z - d * 0.5 - 1.55;
       this._addBox(extGrp, 0.86, 0.28, 2.0, this.mats.cedarSiding, lx, 0.32, lz);
       this._addBox(extGrp, 0.80, 0.12, 1.9, this.mats.sofaCream, lx, 0.48, lz);
       const lW = this._plotLocalToWorld(plot, lx, 0.55, lz);
@@ -1004,10 +1031,19 @@ KK.HousingDistrict = class HousingDistrict {
         getLabel: () => `🏖️ [F] Relax on Pool Lounger`
       });
     }
+    // Resort Sun Umbrella between loungers!
+    const umX = x, umZ = z - d * 0.5 - 1.55;
+    const umPole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.35, 6), this.mats.chrome);
+    umPole.position.set(umX, 1.35, umZ);
+    extGrp.add(umPole);
+    const umTop = new THREE.Mesh(new THREE.ConeGeometry(1.55, 0.55, 8), this.mats.ledCyan);
+    umTop.position.set(umX, 2.55, umZ);
+    extGrp.add(umTop);
+
     this._addPottedPlant(extGrp, x - w * 0.5 - 1.4, 0.24, z - d * 0.5 - 1.2, 1.25, this.mats.windowFrame);
     this._addPottedPlant(extGrp, x - w * 0.5 - 1.4, 0.24, z + d * 0.5 + 1.2, 1.25, this.mats.windowFrame);
 
-    plot.poolBox = { minX: x - w * 0.5, maxX: x + w * 0.5, minZ: z - d * 0.5, maxZ: z + d * 0.5, waterY: this.baseH + 0.26 };
+    plot.poolBox = { minX: x - w * 0.5, maxX: x + w * 0.5, minZ: z - d * 0.5, maxZ: z + d * 0.5, waterY: this.baseH + 0.30 };
   }
 
   _addStaircase(plot, extGrp, x, y0, y1, zStart, zEnd, stairW = 1.65, isModern = false) {
@@ -1642,27 +1678,49 @@ KK.HousingDistrict = class HousingDistrict {
       return true;
     }
     if (item.type === "beach_party_dj") {
-      this.beachPartyOn = !this.beachPartyOn;
-      if (this.beachStageLights) this.beachStageLights.visible = this.beachPartyOn;
-      if (this.beachPartyOn) {
-        game.homeBuffs = game.homeBuffs || {};
-        game.homeBuffs.partyHype = 720;
-        this.activePlotRadioStation = 2; // Icon - White Bat Audio
-        if (game.audio && game.audio.stepRadioBeat && !(game.radioStation > 0)) {
-          game.audio.stepRadioBeat(0, 2);
-        }
-        if (this.launchFireworksSalvo) this.launchFireworksSalvo(76, 102, 5);
-        if (game.ui) game.ui.toast("🎉 ISLAND BEACH PARTY STARTED! Music + Lights + Fireworks + +20% Delivery Pay (12m)!");
-        if (game.network && game.network.send) {
-          game.network.send({ type: "chat_msg", sender: "OSTROV SOLNECHNY", text: `🎉 ${game.network.callsign || "A player"} started a BEACH PARTY at Solnechny Boardwalk Stage!`, system: true });
-        }
-      } else {
-        this.activePlotRadioStation = 0;
-        if (game.audio && game.audio.stepRadioBeat && !(game.radioStation > 0)) {
-          game.audio.stepRadioBeat(0, 0);
-        }
-        if (game.ui) game.ui.toast("Island beach party ended.");
+      if (game.ui && game.ui.openModal) game.ui.openModal("party_dj");
+      return true;
+    }
+    if (item.type === "water_bounce") {
+      if (game.playerFoot) {
+        game.playerFoot.seated = null;
+        game.playerFoot.diveArc = {
+          sx: game.playerFoot.x, sy: game.playerFoot.y + 0.2, sz: game.playerFoot.z,
+          ex: this.cfg.x + 174, ey: this.baseH + 0.35, ez: this.cfg.z + 4,
+          t: 0, dur: 1.45
+        };
+        if (game.audio && game.audio.playImpact) game.audio.playImpact(0.35);
+        if (game.ui) game.ui.toast("🤸 BOING!! Mega Aqua-Trampoline launch into the Splashdown Pool!");
       }
+      return true;
+    }
+    if (item.type === "water_cannon") {
+      if (game.particles && game.particles.spawnWaterSplash) {
+        for (let k = 0; k < 3; k++) {
+          game.particles.spawnWaterSplash(this.cfg.x + 174 + (k - 1) * 4, this.baseH + 1.8 + k * 0.6, this.cfg.z + 4, 16);
+        }
+      }
+      if (game.audio && game.audio.playImpact) game.audio.playImpact(0.28);
+      if (game.ui) game.ui.toast("💦 SPLASH! Fired the Aqua-Kamenka Water Cannon across the pool!");
+      return true;
+    }
+    if (item.type === "beach_dance") {
+      if (game.triggerOnFootEmote) game.triggerOnFootEmote("dance");
+      else { game.onFootEmote = "dance"; game.onFootEmoteTimer = 6.0; }
+      if (game.ui) game.ui.toast("💃 Hit the Solnechny Glowing Dancefloor! (Kazachok Party Moves!)");
+      return true;
+    }
+    if (item.type === "beach_volleyball") {
+      this._vballArc = { t: 0, dir: (this._vballDir = -(this._vballDir || 1)) };
+      if (game.audio && game.audio.playImpact) game.audio.playImpact(0.22);
+      if (game.ui) game.ui.toast("🏐 SPIKE! Launched the Beach Volleyball over the net!");
+      return true;
+    }
+    if (item.type === "beach_bonfire") {
+      game.playerHp = Math.min(115, (game.playerHp || 100) + 20);
+      game._shellShockTimer = 0;
+      if (game.audio && game.audio.playCash) game.audio.playCash();
+      if (game.ui) game.ui.toast("🔥 Warmed up & roasted marshmallows at the Solnechny Beach Bonfire! (+20 HP)");
       return true;
     }
     if (item.type === "climb_slide_tower" || item.type === "descend_slide_tower") {
@@ -1846,6 +1904,65 @@ KK.HousingDistrict = class HousingDistrict {
     }
   }
 
+  setBeachPartyState(opts = {}, game = null) {
+    const prevOn = !!this.beachPartyOn;
+    if (opts.on !== undefined) this.beachPartyOn = !!opts.on;
+    if (opts.station !== undefined) this.beachPartyStation = Math.max(1, Math.min(6, opts.station | 0));
+    if (opts.echo !== undefined) this.beachPartyEcho = !!opts.echo;
+    if (opts.theme !== undefined) {
+      this.beachPartyTheme = opts.theme % 3;
+      if (this.beachStageLights) {
+        const palettes = [
+          [0xff4d6d, 0x38bdf8, 0xc084fc, 0x2de08b],
+          [0xf59e0b, 0xfbbf24, 0xfb7185, 0xfde047],
+          [0x22d3ee, 0x34d399, 0xf472b6, 0xfacc15]
+        ];
+        const pal = palettes[this.beachPartyTheme] || palettes[0];
+        this.beachStageLights.children.forEach((orb, idx) => {
+          if (orb.material && orb.material.color) orb.material.color.setHex(pal[idx % pal.length]);
+        });
+      }
+    }
+    if (this.beachStageLights) this.beachStageLights.visible = this.beachPartyOn;
+    const st = this.beachPartyStation || 2;
+    if (this.beachPartyOn) {
+      if (game) {
+        game.homeBuffs = game.homeBuffs || {};
+        game.homeBuffs.partyHype = 720;
+        if (game.audio && game.audio.stepRadioBeat && !(game.radioStation > 0)) {
+          game.audio.stepRadioBeat(0, st);
+        }
+        if (game.audio && game.audio.setRadioEcho && !(game.radioStation > 0)) {
+          game.audio.setRadioEcho(this.beachPartyEcho !== false);
+        }
+        if (!prevOn) {
+          if (this.launchFireworksSalvo) this.launchFireworksSalvo(76, 102, 5);
+          if (game.ui) game.ui.toast("🎉 BEACH PARTY LIVE! Stadium Echo PA + Lights + Fireworks + +20% Pay (12m)!");
+          if (game.network && game.network.send) {
+            game.network.send({ type: "chat_msg", sender: "OSTROV SOLNECHNY", text: `🎉 ${game.network.callsign || "A player"} started a BEACH PARTY at Solnechny Stage!`, system: true });
+          }
+        }
+      }
+    } else if (game) {
+      this.activePlotRadioStation = 0;
+      this.activeBeachPartyEcho = false;
+      if (game.audio && game.audio.stepRadioBeat && !(game.radioStation > 0)) game.audio.stepRadioBeat(0, 0);
+      if (game.audio && game.audio.setRadioEcho) game.audio.setRadioEcho(false);
+      if (prevOn && game.ui) game.ui.toast("Beach party ended.");
+    }
+  }
+
+  triggerStageConfetti(game) {
+    if (game && game.particles && game.particles.spawnExplosion) {
+      const cols = [0xff4d6d, 0x38bdf8, 0xfacc15, 0x2de08b, 0xc084fc];
+      for (let i = 0; i < 5; i++) {
+        game.particles.spawnExplosion(this.cfg.x + 76 + (i - 2) * 3.5, this.baseH + 4.5, this.cfg.z + 96, 1.1, cols[i]);
+      }
+    }
+    if (game && game.audio && game.audio.playImpact) game.audio.playImpact(0.24);
+    if (game && game.ui) game.ui.toast("💨 CONFETTI CANNONS FIRED!");
+  }
+
   // ==========================================================================
   // PER-FRAME UPDATE (Door Animations, 85m Interior LOD, Shared Room Light, Per-Home Radio, Pool & Resort!)
   // ==========================================================================
@@ -1855,7 +1972,9 @@ KK.HousingDistrict = class HousingDistrict {
     this.rootGroup.visible = showDistrict;
     if (!showDistrict) {
       this.sharedRoomLight.intensity = 0;
+      if (this.islandNightLight) this.islandNightLight.intensity = 0;
       this.activePlotRadioStation = 0;
+      this.activeBeachPartyEcho = false;
       return;
     }
 
@@ -1863,15 +1982,20 @@ KK.HousingDistrict = class HousingDistrict {
 
     let litX = 0, litY = 0, litZ = 0, litFound = false;
     let plotRadio = 0;
+    let beachEcho = false;
     const pGx = (game && game.onFoot && game.playerFoot) ? game.playerFoot.x : focusGx;
     const pGy = (game && game.onFoot && game.playerFoot) ? game.playerFoot.y : this.baseH;
     const pGz = (game && game.onFoot && game.playerFoot) ? game.playerFoot.z : focusGz;
 
-    // Island Beach Party Stage Music (plays across Beach Stage & Boardwalk Plaza!)
+    // Island Beach Party Stage Music: strictly limited to Beach Stage & Dancefloor area (58m) with Concert Echo!
     if (this.beachPartyOn) {
       const dStage = Math.hypot(pGx - (this.cfg.x + 76), pGz - (this.cfg.z + 90));
-      if (dStage < 80) plotRadio = 2; // Icon - White Bat Audio
+      if (dStage < 58) {
+        plotRadio = this.beachPartyStation || 2;
+        beachEcho = (this.beachPartyEcho !== false);
+      }
     }
+    this.activeBeachPartyEcho = beachEcho;
 
     for (let i = 0; i < this.plots.length; i++) {
       const plot = this.plots[i];

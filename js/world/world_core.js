@@ -1645,6 +1645,15 @@ KK.World = class World {
                   potholeDepth = 0;
                   onBridge = true;
                 }
+              } else if (Math.abs(lxH) <= (hd.islandHalfX || 232) + 2 && Math.abs(lzH) <= (hd.islandHalfZ || 118) + 2) {
+                // Clean paved town/sidewalk ground across all of Ostrov Solnechny (cars NEVER get muddy/dirty inside town!)
+                surface = "asphalt";
+                mudDepth = 0;
+                potholeDepth = 0;
+              } else if (lxH >= (hd.blossomStartX || -780) - 6 && lxH <= bStart && Math.abs(lzH) < 9.5) {
+                surface = "asphalt";
+                mudDepth = 0;
+                potholeDepth = 0;
               }
             }
           }
