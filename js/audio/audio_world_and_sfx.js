@@ -2895,7 +2895,7 @@ Object.assign(KK.AudioEngine.prototype, {
     }
   },
 
-  // Haunting Dual-Port Civil Defense Tornado Siren (Thunderbolt-style dissonant wail + rotating-horn doppler + canyon echo!)
+  // Haunting Dual-Port Civil Defense Tornado Siren (LOUD, terrifying Thunderbolt/S-40 dissonant wail + overdrive megaphone bite + deep canyon echo!)
   updateTornadoSiren(active, level = 0, dt = 0.016) {
     if (!this.started || !this.ctx) return;
     const t = this.ctx.currentTime;
@@ -2904,33 +2904,47 @@ Object.assign(KK.AudioEngine.prototype, {
     if (!this._cdSirenGain) {
       if (want <= 0) return; // Lazy-init only when first triggered!
       try {
-        const oscA = this.ctx.createOscillator(); oscA.type = "sawtooth"; oscA.frequency.value = 260;
-        const oscB = this.ctx.createOscillator(); oscB.type = "sawtooth"; oscB.frequency.value = 325;
-        const oscSub = this.ctx.createOscillator(); oscSub.type = "triangle"; oscSub.frequency.value = 130;
+        const oscA = this.ctx.createOscillator(); oscA.type = "sawtooth"; oscA.frequency.value = 240;
+        const oscB = this.ctx.createOscillator(); oscB.type = "sawtooth"; oscB.frequency.value = 304;
+        const oscC = this.ctx.createOscillator(); oscC.type = "square";   oscC.frequency.value = 482;
+        const oscSub = this.ctx.createOscillator(); oscSub.type = "triangle"; oscSub.frequency.value = 120;
 
-        const gA = this.ctx.createGain(); gA.gain.value = 0.56;
-        const gB = this.ctx.createGain(); gB.gain.value = 0.44;
-        const gSub = this.ctx.createGain(); gSub.gain.value = 0.28;
+        const gA = this.ctx.createGain(); gA.gain.value = 0.62;
+        const gB = this.ctx.createGain(); gB.gain.value = 0.56;
+        const gC = this.ctx.createGain(); gC.gain.value = 0.24;
+        const gSub = this.ctx.createGain(); gSub.gain.value = 0.36;
 
-        const bp = this.ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 540; bp.Q.value = 1.45;
-        const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1450; lp.Q.value = 0.9;
+        // Raw civil-defense horn overdrive (soft saturation makes it cut through engines, wind & rain!)
+        const shaper = this.ctx.createWaveShaper();
+        const curve = new Float32Array(256);
+        for (let i = 0; i < 256; i++) {
+          const x = (i * 2) / 255 - 1;
+          curve[i] = Math.tanh(x * 2.4);
+        }
+        shaper.curve = curve;
+
+        const bp = this.ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 620; bp.Q.value = 1.15;
+        const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2400; lp.Q.value = 1.1;
         const mainGain = this.ctx.createGain(); mainGain.gain.value = 0.0001;
 
-        // Haunting outdoor valley echo tail
-        const d1 = this.ctx.createDelay(1.0); d1.delayTime.value = 0.36;
-        const d2 = this.ctx.createDelay(1.0); d2.delayTime.value = 0.61;
-        const fb1 = this.ctx.createGain(); fb1.gain.value = 0.38;
-        const fb2 = this.ctx.createGain(); fb2.gain.value = 0.32;
-        const echoLP = this.ctx.createBiquadFilter(); echoLP.type = "lowpass"; echoLP.frequency.value = 980;
-        const echoWet = this.ctx.createGain(); echoWet.gain.value = 0.52;
+        // Cavernous eerie valley echo tail
+        const d1 = this.ctx.createDelay(1.2); d1.delayTime.value = 0.42;
+        const d2 = this.ctx.createDelay(1.2); d2.delayTime.value = 0.71;
+        const fb1 = this.ctx.createGain(); fb1.gain.value = 0.48;
+        const fb2 = this.ctx.createGain(); fb2.gain.value = 0.42;
+        const echoLP = this.ctx.createBiquadFilter(); echoLP.type = "lowpass"; echoLP.frequency.value = 1350;
+        const echoWet = this.ctx.createGain(); echoWet.gain.value = 0.72;
 
-        oscA.connect(gA); gA.connect(bp);
-        oscB.connect(gB); gB.connect(bp);
+        oscA.connect(gA); gA.connect(shaper);
+        oscB.connect(gB); gB.connect(shaper);
+        oscC.connect(gC); gC.connect(shaper);
+        shaper.connect(bp);
         oscSub.connect(gSub); gSub.connect(lp);
         bp.connect(lp);
         lp.connect(mainGain);
 
-        const outBus = this.ambientBus || this.master;
+        // Route directly to master so it is LOUD and unmistakable over engines/weather!
+        const outBus = this.master || this.ambientBus;
         mainGain.connect(outBus);
         mainGain.connect(d1);
         mainGain.connect(d2);
@@ -2939,9 +2953,10 @@ Object.assign(KK.AudioEngine.prototype, {
         d1.connect(echoLP); d2.connect(echoLP);
         echoLP.connect(echoWet); echoWet.connect(outBus);
 
-        oscA.start(t); oscB.start(t); oscSub.start(t);
+        oscA.start(t); oscB.start(t); oscC.start(t); oscSub.start(t);
         this._cdSirenOscA = oscA;
         this._cdSirenOscB = oscB;
+        this._cdSirenOscC = oscC;
         this._cdSirenOscSub = oscSub;
         this._cdSirenBP = bp;
         this._cdSirenLP = lp;
@@ -2954,45 +2969,73 @@ Object.assign(KK.AudioEngine.prototype, {
     }
 
     if (want <= 0) {
-      // Slow mechanical power-down groan to silence
-      this._cdSirenOscA.frequency.setTargetAtTime(145, t, 0.85);
-      this._cdSirenOscB.frequency.setTargetAtTime(181, t, 0.85);
-      this._cdSirenOscSub.frequency.setTargetAtTime(72, t, 0.85);
-      this._cdSirenGain.gain.setTargetAtTime(0.0, t, 0.38);
+      // Eerie dying rotor spin-down groan to silence
+      this._cdSirenOscA.frequency.setTargetAtTime(115, t, 0.95);
+      this._cdSirenOscB.frequency.setTargetAtTime(146, t, 0.95);
+      this._cdSirenOscC.frequency.setTargetAtTime(230, t, 0.95);
+      this._cdSirenOscSub.frequency.setTargetAtTime(58, t, 0.95);
+      this._cdSirenGain.gain.setTargetAtTime(0.0, t, 0.45);
       return;
     }
 
-    // Slow eerie ~9.5s mechanical civil-defense wail cycle: climbs up, holds ominous peak with slight sag, groans back down
+    // Terrifying ~9.0s mechanical civil-defense wail: heavy climb, ominous peak with broken-voltage sag & rotor flutter, long chilling groan down
     const step = Math.min(0.1, dt || 0.016);
-    this._cdSirenPhase = (this._cdSirenPhase + step * 0.105) % 1.0;
-    this._cdSirenSpin = (this._cdSirenSpin + step * 1.35) % (Math.PI * 2);
+    this._cdSirenPhase = (this._cdSirenPhase + step * 0.112) % 1.0;
+    this._cdSirenSpin = (this._cdSirenSpin + step * 1.45) % (Math.PI * 2);
 
     const p = this._cdSirenPhase;
     let wail;
-    if (p < 0.38) {
-      // Wind-up climb
-      wail = Math.pow(p / 0.38, 0.78);
-    } else if (p < 0.62) {
-      // High eerie sustain with slight haunting voltage-sag wobble
-      wail = 1.0 - 0.035 * Math.sin((p - 0.38) * 34.0);
+    if (p < 0.34) {
+      wail = Math.pow(p / 0.34, 0.72);
+    } else if (p < 0.64) {
+      // Unsettling eerie voltage-sag wobble & broken-siren dread at peak!
+      wail = 1.0 - 0.055 * Math.sin((p - 0.34) * 28.0) - 0.025 * Math.sin((p - 0.34) * 67.0);
     } else {
-      // Long chilling descent groan
-      wail = Math.pow(1.0 - (p - 0.62) / 0.38, 1.25);
+      wail = Math.pow(1.0 - (p - 0.64) / 0.36, 1.32);
     }
 
-    // Dual-horn rotation doppler & directional sweep (horn points toward & away from listener!)
-    const hornSweep = 0.78 + 0.22 * Math.cos(this._cdSirenSpin * 2.0);
-    const doppler = 1.0 + 0.012 * Math.sin(this._cdSirenSpin * 2.0);
+    // Rotating horn sweep & doppler shift
+    const hornSweep = 0.80 + 0.20 * Math.cos(this._cdSirenSpin * 2.0);
+    const doppler = 1.0 + 0.016 * Math.sin(this._cdSirenSpin * 2.0);
 
-    const fBase = (210 + wail * 335) * doppler;
-    // Classic creepy Federal Signal dual-port ratio (~1.248 = haunted minor/diminished civil defense chord)
-    const fDual = fBase * 1.248;
+    const fBase = (195 + wail * 415) * doppler;
+    // Haunted minor/tritone dual-port civil-defense chord (1.265x) + metallic upper harmonic
+    const fDual = fBase * 1.265;
+    const fHigh = fBase * 2.012;
 
-    this._cdSirenOscA.frequency.setTargetAtTime(fBase, t, 0.06);
-    this._cdSirenOscB.frequency.setTargetAtTime(fDual, t, 0.06);
-    this._cdSirenOscSub.frequency.setTargetAtTime(fBase * 0.5, t, 0.08);
-    this._cdSirenBP.frequency.setTargetAtTime(Math.max(260, fBase * 1.32), t, 0.08);
-    this._cdSirenLP.frequency.setTargetAtTime(720 + want * 1250 * hornSweep, t, 0.10);
-    this._cdSirenGain.gain.setTargetAtTime(Math.min(0.36, want * 0.30 * hornSweep * (0.62 + 0.38 * wail)), t, 0.10);
+    this._cdSirenOscA.frequency.setTargetAtTime(fBase, t, 0.05);
+    this._cdSirenOscB.frequency.setTargetAtTime(fDual, t, 0.05);
+    this._cdSirenOscC.frequency.setTargetAtTime(fHigh, t, 0.05);
+    this._cdSirenOscSub.frequency.setTargetAtTime(fBase * 0.5, t, 0.07);
+    this._cdSirenBP.frequency.setTargetAtTime(Math.max(280, fBase * 1.42), t, 0.07);
+    this._cdSirenLP.frequency.setTargetAtTime(1050 + want * 2150 * hornSweep, t, 0.08);
+    // Loud, spine-chilling output (up to 0.74 directly on master!)
+    this._cdSirenGain.gain.setTargetAtTime(Math.min(0.76, want * 0.72 * hornSweep * (0.68 + 0.32 * wail)), t, 0.08);
+  },
+
+  // Punchy synthesized Shiba Inu bark for Inspector Borka & Mishka!
+  playDogBark(angry = false) {
+    if (!this.started || this.muted || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    const dst = this.master;
+    const barks = angry ? [0, 0.17, 0.34] : [0, 0.16];
+    for (let i = 0; i < barks.length; i++) {
+      const bt = t + barks[i];
+      const osc = this.ctx.createOscillator();
+      osc.type = "sawtooth";
+      const f0 = angry ? (275 - i * 16) : (340 + i * 24);
+      osc.frequency.setValueAtTime(f0 * 1.18, bt);
+      osc.frequency.exponentialRampToValueAtTime(f0 * 0.58, bt + 0.11);
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.setValueAtTime(angry ? 780 : 980, bt);
+      bp.Q.value = 2.6;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, bt);
+      g.gain.linearRampToValueAtTime(angry ? 0.34 : 0.24, bt + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, bt + 0.125);
+      osc.connect(bp); bp.connect(g); g.connect(dst);
+      osc.start(bt); osc.stop(bt + 0.135);
+    }
   }
 });

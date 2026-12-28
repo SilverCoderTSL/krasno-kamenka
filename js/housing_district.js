@@ -2221,9 +2221,23 @@ KK.HousingDistrict = class HousingDistrict {
         this._sirenTestTimer = 0;
         if (game.ui) game.ui.toast("🔇 Ostrov Solnechny Tornado Siren test silenced.");
       } else {
-        this._sirenTestTimer = 11.0;
-        if (game.ui) game.ui.toast("🚨 CIVIL DEFENSE SIREN TEST — OSTROV SOLNECHNY (11s)");
+        this._sirenTestTimer = 14.0;
+        if (game.ui) game.ui.toast("🚨 CIVIL DEFENSE SIREN TEST — OSTROV SOLNECHNY (14s)");
       }
+      return true;
+    }
+    if (item.type === "borka_treat") {
+      if ((game.money || 0) < 50) {
+        if (game.ui) game.ui.toast("🐕 Inspector Borka wants a ₽50 Shiba biscuit!", true);
+        return true;
+      }
+      game.money -= 50;
+      this._borkaOffenses = 0;
+      this._borkaHappyBoost = 4.0;
+      game.playerHp = Math.min(115, (game.playerHp || 100) + 15);
+      if (game.audio && game.audio.playDogBark) game.audio.playDogBark(false);
+      if (game.audio && game.audio.playCash) game.audio.playCash();
+      if (game.ui) game.ui.toast("🐕🚔 Woof! Inspector Borka loved the treat! (+15 HP & All Resort Warnings Cleared!)");
       return true;
     }
     if (item.type === "charity_fountain") {
@@ -2861,11 +2875,175 @@ KK.HousingDistrict = class HousingDistrict {
     if (game && game.audio && game.audio.updateTornadoSiren && this.tornadoSirenPos) {
       if (sirenActive) {
         const dSiren = Math.hypot(pGx - this.tornadoSirenPos.x, pGz - this.tornadoSirenPos.z);
-        // Audible across the entire island, lagoon, & bridge (950m reach)
-        const atten = dSiren < 950 ? Math.pow(Math.max(0, 1.0 - dSiren / 950), 1.15) : 0;
-        game.audio.updateTornadoSiren(atten > 0.01, Math.max(0.18, atten), dt);
+        // Loud, haunting reach across the entire island, lagoon, bridge & taiga (1,400m)
+        const atten = dSiren < 1400 ? Math.pow(Math.max(0, 1.0 - dSiren / 1400), 0.92) : 0;
+        game.audio.updateTornadoSiren(atten > 0.01, Math.max(0.28, atten), dt);
       } else {
         game.audio.updateTornadoSiren(false, 0, dt);
+      }
+    }
+
+    // ── CHIEF INSPECTOR BORKA: LAGOON PEACEKEEPING CHECKPOINT & ANTI-ARMOR TOW ──
+    if (this._borkaHappyBoost > 0) this._borkaHappyBoost = Math.max(0, this._borkaHappyBoost - dt);
+    if (this._borkaGateWarnCd > 0) this._borkaGateWarnCd = Math.max(0, this._borkaGateWarnCd - dt);
+    if (this._borkaGunCd > 0) this._borkaGunCd = Math.max(0, this._borkaGunCd - dt);
+    if (this._borkaOffenseDecay > 0) {
+      this._borkaOffenseDecay -= dt;
+      if (this._borkaOffenseDecay <= 0) this._borkaOffenses = 0;
+    }
+
+    let armorAlert = false;
+    if (game && !game.onFoot && !game.activePlane && !game.activeBoat && game.vehicle) {
+      const v = game.vehicle;
+      const vid = game.activeVehicleId || (v.spec && v.spec.id) || "";
+      if (this.isMilitaryVehicle(vid, v.spec)) {
+        const vlx = v.x - this.cfg.x;
+        const vlz = v.z - this.cfg.z;
+        // 1. At the West Bridge Security Gate (-236 .. -204): Slam barrier shut & push armor back!
+        if (vlx >= -236 && vlx <= -204 && Math.abs(vlz) < 14) {
+          armorAlert = true;
+          this.gateOpen = false;
+          if (vlx > -216) {
+            v.x = this.cfg.x - 216.2;
+            if (v.vx > -6) v.vx = -10.5;
+          }
+          if (this._borkaGateWarnCd <= 0) {
+            this._borkaGateWarnCd = 3.2;
+            if (game.audio && game.audio.playDogBark) game.audio.playDogBark(true);
+            if (game.ui && game.ui.toast) {
+              game.ui.toast("🐕🚔 INSPECTOR BORKA: NO BTRs / TANKS IN OSTROV SOLNECHNY! TURN AROUND, COMRADE!", true);
+            }
+          }
+        }
+        // 2. Sneaked/Spawned Inside the Island (-204 .. +330): 5-second Shiba Tactical Tow to Mainland Gate!
+        else if (vlx > -204 && vlx < 330 && Math.abs(vlz) < 215) {
+          armorAlert = true;
+          if (!this._borkaTowTimer || this._borkaTowTimer <= 0) {
+            this._borkaTowTimer = 5.0;
+            this._borkaLastSec = 6;
+          } else {
+            this._borkaTowTimer -= dt;
+          }
+          const secLeft = Math.ceil(this._borkaTowTimer);
+          if (secLeft < (this._borkaLastSec || 6) && secLeft > 0) {
+            this._borkaLastSec = secLeft;
+            if (secLeft === 5 || secLeft === 3 || secLeft === 1) {
+              if (game.audio && game.audio.playDogBark) game.audio.playDogBark(true);
+            }
+            if (game.ui && game.ui.toast) {
+              game.ui.toast(`🐕🚔 BORKA: MILITARY ARMOR DETECTED! Towing to Mainland Gate in ${secLeft}s...`, true);
+            }
+          }
+          if (this._borkaTowTimer <= 0) {
+            this._borkaTowTimer = 0;
+            const fine = Math.min(game.money || 0, 5000);
+            if (fine > 0) game.money -= fine;
+            const drop = this.getMainlandGateDropPos();
+            const dropY = game.world ? game.world.getHeight(drop.x, drop.z) : this.baseH;
+            v.x = drop.x; v.z = drop.z; v.y = dropY + 0.6;
+            v.vx = 0; v.vy = 0; v.vz = 0;
+            v.yaw = drop.yaw; v.angVel = 0;
+            if (game.audio && game.audio.playDogBark) game.audio.playDogBark(true);
+            if (game.ui && game.ui.toast) {
+              game.ui.toast(`🐕🚔 SHIBA TACTICAL TOW! Armor relocated to Mainland Gate${fine > 0 ? ` (−₽${fine.toLocaleString()} Illegal Armor Parking)` : ""}!`, true);
+            }
+          }
+        } else {
+          this._borkaTowTimer = 0;
+        }
+      } else {
+        this._borkaTowTimer = 0;
+      }
+    } else {
+      this._borkaTowTimer = 0;
+    }
+
+    // Animate Inspector Borka (wagging tail, alert hop, flashing red checkpoint beacon!)
+    if (this.borkaTailPivot) {
+      const tNow = performance.now() * 0.001;
+      const freq = armorAlert ? 22 : (this._borkaHappyBoost > 0 ? 18 : 6);
+      const amp = armorAlert ? 0.55 : (this._borkaHappyBoost > 0 ? 0.65 : 0.24);
+      this.borkaTailPivot.rotation.z = Math.sin(tNow * freq) * amp;
+    }
+    if (this.borkaGroup) {
+      this.borkaGroup.position.y = armorAlert
+        ? 0.12 + Math.abs(Math.sin(performance.now() * 0.014)) * 0.28
+        : 0.12;
+    }
+    if (this.borkaScanBeaconMat) {
+      if (armorAlert) {
+        const fl = Math.sin(performance.now() * 0.018) > 0;
+        this.borkaScanBeaconMat.color.setHex(fl ? 0xff1e27 : 0x7f1d1d);
+      } else {
+        this.borkaScanBeaconMat.color.setHex(0x22c55e);
+      }
+    }
+  }
+
+  // ==========================================================================
+  // INSPECTOR BORKA PEACEKEEPING HELPERS (No Military Armor & Gunfire Fines!)
+  // ==========================================================================
+  isMilitaryVehicle(vid, spec) {
+    if (spec && (spec.isTracked || spec.isSchreckensfurst || spec.isTonkMuseum || spec.isMilitary || spec.military || spec.hasTurret)) {
+      return true;
+    }
+    const id = String(vid || (spec && spec.id) || "").toLowerCase();
+    if (!id) return false;
+    return /(btr|t72|t80|t90|bm21|shilka|pantsir|harimau|komodo_turret|humvee_turret|megacruiser_sam|p1000|ratte|pzkpfw|maus|tank|mlrs|bmp|bradley|abrams|leopard|kv2|katyusha)/.test(id);
+  }
+
+  isInsideResortZone(gx, gz) {
+    const lx = gx - this.cfg.x;
+    const lz = gz - this.cfg.z;
+    return lx >= -218 && lx <= 330 && Math.abs(lz) <= 215;
+  }
+
+  getMainlandGateDropPos() {
+    return { x: this.cfg.x - 368, z: this.cfg.z, yaw: -Math.PI * 0.5 };
+  }
+
+  reportGunfire(game, isHeavy = false) {
+    if (!game) return;
+    const px = (game.onFoot && game.playerFoot) ? game.playerFoot.x : (game.vehicle ? game.vehicle.x : 0);
+    const pz = (game.onFoot && game.playerFoot) ? game.playerFoot.z : (game.vehicle ? game.vehicle.z : 0);
+    if (!this.isInsideResortZone(px, pz)) return;
+    if (this._borkaGunCd > 0) return;
+    this._borkaGunCd = 2.4;
+    this._borkaOffenseDecay = 180;
+    this._borkaOffenses = (this._borkaOffenses || 0) + (isHeavy ? 2 : 1);
+
+    if (game.audio && game.audio.playDogBark) game.audio.playDogBark(true);
+
+    const n = this._borkaOffenses;
+    const fines = [0, 2500, 5000, 12000, 20000];
+    const wantFine = fines[Math.min(n, fines.length - 1)];
+    const paid = Math.min(game.money || 0, wantFine);
+    if (paid > 0) game.money -= paid;
+
+    if (n >= 4) {
+      this._borkaOffenses = 0;
+      if (game.equippedWeapon) game.equippedWeapon = null;
+      if (game.onFoot && game.playerFoot) {
+        const drop = this.getMainlandGateDropPos();
+        game.playerFoot.x = drop.x;
+        game.playerFoot.z = drop.z;
+        game.playerFoot.y = game.world ? game.world.getHeight(drop.x, drop.z) : this.baseH;
+        game.playerFoot.vx = 0; game.playerFoot.vy = 0; game.playerFoot.vz = 0;
+      }
+      if (game.ui && game.ui.toast) {
+        game.ui.toast(`🐕🚔 ESCORTED OUT BY INSPECTOR BORKA! (−₽${paid.toLocaleString()}) Weapon holstered — come back when you're chill!`, true);
+      }
+    } else if (n === 3) {
+      if (game.ui && game.ui.toast) {
+        game.ui.toast(`🐕🚔 INSPECTOR BORKA: −₽${paid.toLocaleString()} FINE (FINAL WARNING!) One more shot and you're escorted off Ostrov Solnechny!`, true);
+      }
+    } else if (n === 2) {
+      if (game.ui && game.ui.toast) {
+        game.ui.toast(`🐕🚔 INSPECTOR BORKA: −₽${paid.toLocaleString()} FINE (2nd Offense) — Put the weapon away, comrade!`, true);
+      }
+    } else {
+      if (game.ui && game.ui.toast) {
+        game.ui.toast(`🐕🚔 INSPECTOR BORKA: −₽${paid.toLocaleString()} FINE — Disturbing the Lagoon Peace! (Give Borka a treat at the gate to clear warnings)`, true);
       }
     }
   }

@@ -1313,6 +1313,9 @@ Object.assign(KK.Game.prototype, {
           hitEntity = { kind: "wall", wallHit: houseHit };
         }
       }
+      if (this.housingDistrict && this.housingDistrict.reportGunfire) {
+        this.housingDistrict.reportGunfire(this, !!(wSpec && (wSpec.explosive || wSpec.id === "rpg7")));
+      }
 
       // 1. Check Cryptids closer than terrain & walls
       if (this.cryptids && this.cryptids.allList) {

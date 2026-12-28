@@ -69,10 +69,38 @@ Object.assign(KK.Game.prototype, {
     if (!silent) {
       // #6 Always deliver/teleport switched vehicle to the garage the player is currently in!
       const movedToBay = this._recallVehicleToActiveGarage(true, false);
+      let borkaValeted = false;
+      if (this.housingDistrict && this.housingDistrict.isMilitaryVehicle && this.housingDistrict.isInsideResortZone) {
+        const pxChk = (this.onFoot && this.playerFoot) ? this.playerFoot.x : this.vehicle.x;
+        const pzChk = (this.onFoot && this.playerFoot) ? this.playerFoot.z : this.vehicle.z;
+        if (this.housingDistrict.isMilitaryVehicle(vid, KK.VEHICLES[vid]) &&
+            (this.housingDistrict.isInsideResortZone(this.vehicle.x, this.vehicle.z) || this.housingDistrict.isInsideResortZone(pxChk, pzChk))) {
+          const drop = this.housingDistrict.getMainlandGateDropPos();
+          const dropY = this.world ? this.world.getHeight(drop.x, drop.z) : this.housingDistrict.baseH;
+          this.vehicle.x = drop.x;
+          this.vehicle.z = drop.z;
+          this.vehicle.y = dropY + 0.6;
+          this.vehicle.vx = 0; this.vehicle.vy = 0; this.vehicle.vz = 0;
+          this.vehicle.yaw = drop.yaw;
+          this.vehicle.angVel = 0;
+          if (this.onFoot && this.playerFoot) {
+            this.playerFoot.x = drop.x - 4.5;
+            this.playerFoot.z = drop.z + 3.5;
+            this.playerFoot.y = this.world ? this.world.getHeight(this.playerFoot.x, this.playerFoot.z) : dropY;
+            this.playerFoot.vx = 0; this.playerFoot.vy = 0; this.playerFoot.vz = 0;
+          }
+          if (this.audio && this.audio.playDogBark) this.audio.playDogBark(true);
+          borkaValeted = true;
+        }
+      }
       this._saveProgress();
       this.ui.renderGarage();
       const swEng = KK.ENGINES[this.vehicle.vState.engineId];
-      this.ui.toast(`Active Rig: ${KK.VEHICLES[vid].name} (${swEng.stockHp} HP ${swEng.layout})${movedToBay ? " — Delivered to Garage!" : ""}`);
+      if (borkaValeted) {
+        this.ui.toast(`🐕🚔 Inspector Borka: "No armor on the resort lawn! Valeted your ${KK.VEHICLES[vid].name} to the Mainland Gate!"`, true);
+      } else {
+        this.ui.toast(`Active Rig: ${KK.VEHICLES[vid].name} (${swEng.stockHp} HP ${swEng.layout})${movedToBay ? " — Delivered to Garage!" : ""}`);
+      }
       const swSpec = KK.VEHICLES[vid];
       if (swSpec && (swSpec.isTracked || vid === "btr80" || vid === "bm21" || vid === "komodo_turret")) {
         this.showContextualTip("armored", "🛡 FIELD TIP — ARMORED COMBAT SYSTEMS", [

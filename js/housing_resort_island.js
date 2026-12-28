@@ -409,6 +409,61 @@ window.KK = window.KK || {};
         getLabel: () => `🚧 [F] ${this.gateOpen ? "Lower" : "Raise"} Ostrov Solnechny Security Gate`
       });
 
+      // ── CHIEF INSPECTOR BORKA — SHIBA PEACEKEEPER AT THE BRIDGE CHECKPOINT (lx: -212.5, lz: -6.2) ──
+      const borkaGrp = new THREE.Group();
+      borkaGrp.position.set(gx - 2.6, 0.12, -6.2);
+      borkaGrp.rotation.y = -Math.PI * 0.35; // Facing oncoming bridge traffic!
+      const borkaFur = new THREE.MeshLambertMaterial({ color: 0xe68a2e });
+      const borkaCream = new THREE.MeshLambertMaterial({ color: 0xfef3c7 });
+      const borkaVest = new THREE.MeshLambertMaterial({ color: 0xd9f99d });
+      const borkaCap = new THREE.MeshLambertMaterial({ color: 0x1e3a8a });
+      const borkaDark = new THREE.MeshLambertMaterial({ color: 0x111827 });
+      const borkaGold = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+      // Proud Shiba body & cream belly + high-vis safety vest
+      this._addBox(borkaGrp, 0.62, 0.56, 0.96, borkaFur, 0, 0.56, 0);
+      this._addBox(borkaGrp, 0.50, 0.24, 0.82, borkaCream, 0, 0.38, 0.04);
+      this._addBox(borkaGrp, 0.66, 0.44, 0.58, borkaVest, 0, 0.60, 0.02);
+      this._addBox(borkaGrp, 0.68, 0.07, 0.60, this.mats.chrome, 0, 0.62, 0.02);
+      // 4 sturdy Shiba legs
+      for (const lx of [-0.20, 0.20]) {
+        for (const lz of [-0.30, 0.30]) {
+          this._addBox(borkaGrp, 0.16, 0.38, 0.16, borkaFur, lx, 0.19, lz);
+        }
+      }
+      // Head, snout, pointed ears, cool sunglasses & Militsiya peaked cap!
+      this._addBox(borkaGrp, 0.52, 0.46, 0.48, borkaFur, 0, 0.96, 0.46);
+      this._addBox(borkaGrp, 0.28, 0.20, 0.24, borkaCream, 0, 0.88, 0.72);
+      this._addBox(borkaGrp, 0.10, 0.08, 0.08, borkaDark, 0, 0.93, 0.84);
+      this._addBox(borkaGrp, 0.14, 0.22, 0.10, borkaFur, -0.18, 1.24, 0.42);
+      this._addBox(borkaGrp, 0.14, 0.22, 0.10, borkaFur,  0.18, 1.24, 0.42);
+      // Cool officer shades
+      this._addBox(borkaGrp, 0.44, 0.10, 0.08, borkaDark, 0, 1.02, 0.70);
+      // Navy Militsiya peaked officer cap + gold star badge!
+      this._addBox(borkaGrp, 0.46, 0.16, 0.44, borkaCap, 0, 1.24, 0.46);
+      this._addBox(borkaGrp, 0.38, 0.05, 0.22, borkaDark, 0, 1.18, 0.68);
+      this._addBox(borkaGrp, 0.09, 0.09, 0.06, borkaGold, 0, 1.26, 0.69);
+      // Striped traffic baton held upright beside right shoulder
+      this._addBox(borkaGrp, 0.07, 0.52, 0.07, this.resortMats.gateWhite, -0.38, 0.78, 0.36);
+      this._addBox(borkaGrp, 0.08, 0.12, 0.08, borkaDark, -0.38, 0.66, 0.36);
+      this._addBox(borkaGrp, 0.08, 0.12, 0.08, borkaDark, -0.38, 0.90, 0.36);
+      // Curly wagging Shiba tail
+      const bTail = new THREE.Group();
+      bTail.position.set(0, 0.78, -0.46);
+      this._addBox(bTail, 0.16, 0.38, 0.16, borkaFur, 0, 0.18, -0.06);
+      borkaGrp.add(bTail);
+      dynGrp.add(borkaGrp);
+      this.borkaGroup = borkaGrp;
+      this.borkaTailPivot = bTail;
+      // Overhead Checkpoint Scanner Beacon (green = clear, flashing red = BANNED ARMOR!)
+      this.borkaScanBeaconMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+      this._addBox(dynGrp, 0.45, 0.45, 0.45, this.borkaScanBeaconMat, gx - 3.6, 4.72, 0);
+      this._addBox(dynGrp, 0.22, 0.72, 6.4, this.resortMats.gateRed, gx - 3.75, 4.78, 0);
+      this.islandInteractables.push({
+        type: "borka_treat",
+        x: this.cfg.x + gx - 2.6, y: this.baseH + 0.9, z: this.cfg.z - 6.2, radius: 4.2,
+        getLabel: () => `🐕🚔 [F] Give Inspector Borka a Treat (₽50 — Clears Warnings & +15 HP!)`
+      });
+
       // ── DRIVE-THRU MUD WASH BAY (lx: -175, lz: 0) ──
       const wx = -175;
       for (const wz of [-6.4, 6.4]) {
