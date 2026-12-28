@@ -122,9 +122,13 @@ KK._MiniMqttWss = class MiniMqttWss {
   }
 
   _sendConnect() {
-    // MQTT 3.1.1 CONNECT: Protocol "MQTT", Level 4, Clean Session (0x02) + optional LWT (0x04), KeepAlive 90s (0x5a)
+    // MQTT 3.1.1 CONNECT: Protocol "MQTT", Level 4, Clean Session (0x02) + optional LWT (0x04) + Will Retain (0x20), KeepAlive 90s (0x5a)
     const hasLwt = !!(this.lwt && this.lwt.topic && typeof this.lwt.payload === "string");
-    const flags = hasLwt ? 0x06 : 0x02;
+    let flags = 0x02;
+    if (hasLwt) {
+      flags |= 0x04;
+      if (this.lwt.retain) flags |= 0x20;
+    }
     const varHdr = new Uint8Array([0x00, 0x04, 0x4d, 0x51, 0x54, 0x54, 0x04, flags, 0x00, 0x5a]);
     const parts = [varHdr, this._encodeStr(this.clientId)];
     if (hasLwt) {
@@ -145,12 +149,12 @@ KK._MiniMqttWss = class MiniMqttWss {
     try { this.ws.send(pkt); } catch (e) {}
   }
 
-  publish(topic, textPayload, dropIfCongested = false) {
+  publish(topic, textPayload, dropIfCongested = false, retain = false) {
     if (!this.connected || !this.ws || this.ws.readyState !== WebSocket.OPEN) return;
     if (dropIfCongested && this.ws.bufferedAmount > 49152) return;
     const tBytes = this._encodeStr(topic);
     const pBytes = this.enc.encode(textPayload);
-    const pkt = this._buildPacket(0x30, [tBytes, pBytes]); // QoS 0, Retain 0
+    const pkt = this._buildPacket(retain ? 0x31 : 0x30, [tBytes, pBytes]); // QoS 0, Retain 0|1
     try { this.ws.send(pkt); } catch (e) {}
   }
 
@@ -205,6 +209,14 @@ KK._MiniMqttWss = class MiniMqttWss {
   }
 };
 
+// Shared WSS Relay Broker Pool (used by both LanNetwork & PublicServerBrowser)
+KK.WSS_BROKERS = [
+  { prefix: "KK", name: "HIVEMQ-TLS",  url: "wss://broker.hivemq.com:8884/mqtt" },
+  { prefix: "K2", name: "EMQX-TLS",    url: "wss://broker.emqx.io:8084/mqtt" },
+  { prefix: "K3", name: "ECLIPSE-443", url: "wss://mqtt.eclipseprojects.io/mqtt" }
+];
+KK.PUBLIC_ROOMS_TOPIC_PREFIX = "kk_oblast_v14/public_rooms/";
+
 // ============================================================================
 // MAIN ONLINE NETWORK CONTROLLER (Drop-in Replacement for KK.LanNetwork)
 // ============================================================================
@@ -215,6 +227,11 @@ KK.LanNetwork = class LanNetwork {
     this.peerId = null;
     this.roomCode = "";
     this.isHost = false;
+    this.maxPlayers = 10;
+    this.isPublic = false;
+    this.roomName = "";
+    this.roomLocked = false;
+    this.kickedPeers = new Set();
     this.callsign = localStorage.getItem("kk_callsign") || ("COMRADE-" + Math.floor(10 + Math.random() * 89));
     this.hostAddr = "";
     this.roster = [];
@@ -223,11 +240,7 @@ KK.LanNetwork = class LanNetwork {
     this.sendAccum = 0;
 
     // WSS Relay Broker Pool (Auto-failover; prefix encodes broker so Host & Joiner ALWAYS meet on the same relay!)
-    this._brokers = [
-      { prefix: "KK", name: "HIVEMQ-TLS",  url: "wss://broker.hivemq.com:8884/mqtt" },
-      { prefix: "K2", name: "EMQX-TLS",    url: "wss://broker.emqx.io:8084/mqtt" },
-      { prefix: "K3", name: "ECLIPSE-443", url: "wss://mqtt.eclipseprojects.io/mqtt" }
-    ];
+    this._brokers = KK.WSS_BROKERS;
     this.mqtt = null;
     this.topicToHost = "";
     this.topicFromHost = "";
@@ -246,6 +259,7 @@ KK.LanNetwork = class LanNetwork {
     this._reconnectTimer = null;
     this._reconnectAttempts = 0;
     this._lastHostRx = 0;
+    this._pubTickCount = 0;
 
     // Salted SHA-256 hash of Silver's Dev Key (raw key is NEVER stored in public JS!)
     this._devKeySalt = "kk-dev-v14:";
@@ -253,8 +267,12 @@ KK.LanNetwork = class LanNetwork {
     this._accountsKey = "kk_accounts_v14";
 
     const sendBye = () => {
-      if (this.mode === "wss_client" && this.mqtt && this.mqtt.connected && this.peerId) {
+      if (!this.mqtt || !this.mqtt.connected) return;
+      if (this.mode === "wss_client" && this.peerId) {
         this.mqtt.publish(this.topicToHost, JSON.stringify({ type: "client_bye", peerId: this.peerId, callsign: this.callsign }));
+      } else if (this.mode === "wss_host" && this.roomCode) {
+        this._clearPublicListing();
+        this._publishFromHost({ type: "host_bye", peerId: this.peerId, roomCode: this.roomCode });
       }
     };
     window.addEventListener("beforeunload", sendBye);
@@ -264,6 +282,10 @@ KK.LanNetwork = class LanNetwork {
         this.mqtt.sendPingNow();
       }
     });
+  }
+
+  get connected() {
+    return !!(this.mode !== "offline" && this.mqtt && this.mqtt.connected);
   }
 
   // ==========================================================================
@@ -489,9 +511,22 @@ KK.LanNetwork = class LanNetwork {
     if (this._clientPingTimer) { clearInterval(this._clientPingTimer); this._clientPingTimer = null; }
     if (this._reconnectTimer) { clearTimeout(this._reconnectTimer); this._reconnectTimer = null; }
     if (!preserveReconnect) this._reconnectAttempts = 0;
+
+    if (this.mqtt && this.mqtt.connected) {
+      if (this.mode === "wss_host" && this.roomCode && !preserveReconnect) {
+        this._clearPublicListing();
+        this._publishFromHost({ type: "host_bye", peerId: this.peerId, roomCode: this.roomCode });
+      } else if (this.mode === "wss_client" && this.peerId && this.topicToHost && !preserveReconnect) {
+        try { this.mqtt.publish(this.topicToHost, JSON.stringify({ type: "client_bye", peerId: this.peerId, callsign: this.callsign })); } catch (e) {}
+      }
+    }
     if (this.mqtt) { this.mqtt.close(); this.mqtt = null; }
 
     this.hostPeers.clear();
+    if (!preserveReconnect) {
+      this.kickedPeers.clear();
+      this.roomLocked = false;
+    }
     for (const [pid, rp] of this.remotePlayers.entries()) {
       if (this.cb.onPeerLeft) this.cb.onPeerLeft(pid, rp.callsign);
     }
@@ -503,6 +538,77 @@ KK.LanNetwork = class LanNetwork {
     this.peerId = null;
     if (this.cb.onRoster) this.cb.onRoster([], false);
     if (this.cb.onStatus) this.cb.onStatus("SOLO MODE — CLICK HOST OR JOIN", false);
+  }
+
+  _publishPublicListing() {
+    if (this.mode !== "wss_host" || !this.isPublic || !this.roomCode || !this.mqtt || !this.mqtt.connected) return;
+    const ws = this.hostWorldState;
+    const payload = {
+      v: 1,
+      code: this.roomCode,
+      name: (this.roomName || `${this.callsign}'s Oblast`).slice(0, 32),
+      host: String(this.callsign || "HOST").slice(0, 20),
+      players: 1 + this.hostPeers.size,
+      max: this.maxPlayers,
+      locked: !!this.roomLocked,
+      weather: (ws && ws.weather) || "clear",
+      time: (ws && typeof ws.timeOfDay === "number") ? +ws.timeOfDay.toFixed(2) : 8.5,
+      ver: window.__KK_MANIFEST_VER__ || "32.59.0",
+      ts: Date.now()
+    };
+    try {
+      this.mqtt.publish(KK.PUBLIC_ROOMS_TOPIC_PREFIX + this.roomCode, JSON.stringify(payload), false, true);
+    } catch (e) {}
+  }
+
+  _clearPublicListing() {
+    if (!this.roomCode || !this.mqtt || !this.mqtt.connected) return;
+    try {
+      this.mqtt.publish(KK.PUBLIC_ROOMS_TOPIC_PREFIX + this.roomCode, "", false, true);
+    } catch (e) {}
+  }
+
+  setRoomPublic(isPublic, roomName = null) {
+    this.isPublic = !!isPublic;
+    if (typeof roomName === "string") {
+      this.roomName = roomName.trim().slice(0, 32);
+    }
+    if (this.mode === "wss_host" && this.mqtt && this.mqtt.connected) {
+      if (this.isPublic) this._publishPublicListing();
+      else this._clearPublicListing();
+    }
+    return this.isPublic;
+  }
+
+  setRoomLocked(locked) {
+    this.roomLocked = !!locked;
+    if (this.mode === "wss_host" && this.isPublic) this._publishPublicListing();
+    return this.roomLocked;
+  }
+
+  kickPeer(targetPeerId, reason = "Removed by room host.") {
+    if (this.mode !== "wss_host" || !this.isHost || !targetPeerId || targetPeerId === this.peerId) return false;
+    const old = this.hostPeers.get(targetPeerId);
+    this.kickedPeers.add(targetPeerId);
+    this.hostPeers.delete(targetPeerId);
+    if (this.hostWorldState) {
+      delete this.hostWorldState.players[targetPeerId];
+      delete this.hostWorldState.winches[targetPeerId];
+      if (this.hostWorldState.sleepingPeers) delete this.hostWorldState.sleepingPeers[targetPeerId];
+    }
+    this._publishFromHost({ type: "kicked", _to: targetPeerId, reason });
+    const leftPkt = { type: "peer_left", peerId: targetPeerId, callsign: (old && old.callsign) || targetPeerId };
+    this._handleMessage(leftPkt);
+    this._publishFromHost(leftPkt);
+    const rPkt = this._buildHostRosterPacket();
+    this.roster = rPkt.peers;
+    if (this.cb.onRoster) this.cb.onRoster(this.roster, true);
+    this._publishFromHost(rPkt);
+    if (this.isPublic) this._publishPublicListing();
+    if (this.hostWorldState && this.hostWorldState.sleepingPeers && Object.keys(this.hostWorldState.sleepingPeers).length > 0) {
+      this._evaluateHostSleep();
+    }
+    return true;
   }
 
   _initHostWorldState() {
@@ -741,6 +847,7 @@ KK.LanNetwork = class LanNetwork {
         this.roster = rPkt.peers;
         if (this.cb.onRoster) this.cb.onRoster(this.roster, true);
         this._publishFromHost(rPkt);
+        if (this.isPublic) this._publishPublicListing();
         if (ws.sleepingPeers && Object.keys(ws.sleepingPeers).length > 0) this._evaluateHostSleep();
       }
 
@@ -761,15 +868,28 @@ KK.LanNetwork = class LanNetwork {
       this._envTickCount = ((this._envTickCount || 0) + 1) % 3;
       if (this.hostPeers.size > 0 && (weatherChanged || this._envTickCount === 0)) this._publishFromHost(pkt);
       if (weatherChanged && this.cb.onEnvSync) this.cb.onEnvSync(pkt);
+
+      // Refresh retained Public Server Browser listing every ~14s (or immediately on weather change)
+      this._pubTickCount = ((this._pubTickCount || 0) + 1) % 7;
+      if (this.isPublic && (weatherChanged || this._pubTickCount === 0)) {
+        this._publishPublicListing();
+      }
     }, 2000);
   }
 
-  hostRoom(callsign = null) {
+  hostRoom(callsign = null, opts = null) {
     if (callsign) {
       this.callsign = callsign.slice(0, 20);
       localStorage.setItem("kk_callsign", this.callsign);
     }
     this.disconnect();
+    if (opts && typeof opts === "object") {
+      this.isPublic = !!opts.isPublic;
+      this.roomName = String(opts.roomName || "").trim().slice(0, 32);
+    } else {
+      this.isPublic = false;
+      this.roomName = "";
+    }
     const suffix = this._randCode(4);
     this._tryHostBroker(0, suffix);
   }
@@ -798,8 +918,12 @@ KK.LanNetwork = class LanNetwork {
           this._tryHostBroker(brokerIdx, suffix, false);
         }, delayMs);
       } else {
+        if (this.worldClockTimer) { clearInterval(this.worldClockTimer); this.worldClockTimer = null; }
         this.mode = "offline";
         this.isHost = false;
+        this.roomCode = "";
+        this.roomLocked = false;
+        this.kickedPeers.clear();
         this.hostPeers.clear();
         if (this.cb.onRoster) this.cb.onRoster([], false);
         if (this.cb.onStatus) this.cb.onStatus("RELAY DROPPED — CLICK HOST TO RE-OPEN", false);
@@ -817,6 +941,12 @@ KK.LanNetwork = class LanNetwork {
       }
     };
 
+    // Host LWT auto-clears retained public room card if the host tab crashes unexpectedly
+    const hostLwt = {
+      topic: KK.PUBLIC_ROOMS_TOPIC_PREFIX + roomCode,
+      payload: "",
+      retain: true
+    };
     const mqtt = new KK._MiniMqttWss(br.url, clientId, {
       onConnect: () => {
         if (settled) return;
@@ -838,19 +968,20 @@ KK.LanNetwork = class LanNetwork {
 
         mqtt.subscribe(this.topicToHost);
         mqtt.subscribe(this.topicPeers);
-        console.log(`[ONLINE] Hosting Room ${roomCode} on ${br.name}!`);
+        console.log(`[ONLINE] Hosting ${this.isPublic ? "PUBLIC " : ""}Room ${roomCode} on ${br.name}!`);
 
         const hostIn = document.getElementById("lan-host-input");
         if (hostIn) hostIn.value = roomCode;
         const smIn = document.getElementById("sm-host-input");
         if (smIn) smIn.value = roomCode;
 
-        if (this.cb.onStatus) this.cb.onStatus("HOSTING: " + roomCode + " (COPY)", true);
-        if (this.cb.onWelcome) this.cb.onWelcome({ type: "welcome", peerId: this.peerId, isHost: true, roomCode });
+        if (this.cb.onStatus) this.cb.onStatus((this.isPublic ? "PUBLIC: " : "HOSTING: ") + roomCode + " (COPY)", true);
+        if (this.cb.onWelcome) this.cb.onWelcome({ type: "welcome", peerId: this.peerId, isHost: true, roomCode, isPublic: this.isPublic });
         if (this.cb.onSnapshot) this.cb.onSnapshot(this._buildHostSnapshot());
         const rPkt = this._buildHostRosterPacket();
         this.roster = rPkt.peers;
         if (this.cb.onRoster) this.cb.onRoster(this.roster, true);
+        if (this.isPublic) this._publishPublicListing();
         this._startHostWorldClock();
       },
       onSuback: () => {
@@ -861,6 +992,14 @@ KK.LanNetwork = class LanNetwork {
         try { msg = JSON.parse(text); } catch (e) { return; }
         if (!msg || !msg.type || !msg.peerId || msg.peerId === this.peerId) return;
         const cid = msg.peerId;
+
+        // Ignore kicked peers permanently for this host session
+        if (this.kickedPeers.has(cid)) {
+          if (msg.type === "join_hello") {
+            this._publishFromHost({ type: "kicked", _to: cid, reason: "You were kicked from this room." });
+          }
+          return;
+        }
 
         if (msg.type === "client_bye") {
           const old = this.hostPeers.get(cid);
@@ -878,6 +1017,7 @@ KK.LanNetwork = class LanNetwork {
             this.roster = rPkt.peers;
             if (this.cb.onRoster) this.cb.onRoster(this.roster, true);
             this._publishFromHost(rPkt);
+            if (this.isPublic) this._publishPublicListing();
             if (this.hostWorldState && this.hostWorldState.sleepingPeers && Object.keys(this.hostWorldState.sleepingPeers).length > 0) {
               this._evaluateHostSleep();
             }
@@ -886,6 +1026,21 @@ KK.LanNetwork = class LanNetwork {
         }
 
         const isNewPeer = !this.hostPeers.has(cid);
+        if (isNewPeer) {
+          if (this.roomLocked) {
+            if (msg.type === "join_hello") {
+              this._publishFromHost({ type: "room_locked", _to: cid, roomCode: this.roomCode });
+            }
+            return;
+          }
+          if (1 + this.hostPeers.size >= this.maxPlayers) {
+            if (msg.type === "join_hello") {
+              this._publishFromHost({ type: "room_full", _to: cid, roomCode: this.roomCode, maxPlayers: this.maxPlayers });
+            }
+            return;
+          }
+        }
+
         const entry = this.hostPeers.get(cid) || { peerId: cid, callsign: msg.callsign || "DRIVER", lastSeen: Date.now() };
         entry.lastSeen = Date.now();
         if (msg.callsign) entry.callsign = String(msg.callsign).slice(0, 20);
@@ -903,9 +1058,10 @@ KK.LanNetwork = class LanNetwork {
             this.roster = rPkt.peers;
             if (this.cb.onRoster) this.cb.onRoster(this.roster, true);
             this._publishFromHost(rPkt);
+            if (this.isPublic) this._publishPublicListing();
           }, 80);
           if (isNewPeer) {
-            const joinChat = { type: "chat_msg", sender: "DISPATCH", text: `${entry.callsign} joined room ${this.roomCode}!`, system: true };
+            const joinChat = { type: "chat_msg", sender: "DISPATCH", text: `${entry.callsign} joined room ${this.roomCode}! (${1 + this.hostPeers.size}/${this.maxPlayers})`, system: true };
             this._handleMessage(joinChat);
             setTimeout(() => { if (this.mode === "wss_host") this._publishFromHost(joinChat); }, 140);
           }
@@ -913,6 +1069,25 @@ KK.LanNetwork = class LanNetwork {
         }
 
         if (msg.type === "client_ping") { const rpPing = this.remotePlayers.get(cid); if (rpPing) rpPing.lastSeen = performance.now(); return; }
+
+        // Public-room anti-grief: block host-authoritative & control packets from clients
+        const HOST_ONLY_TYPES = {
+          env_control: 1, gp_clear: 1, welcome: 1, server_snapshot: 1, roster: 1,
+          peer_left: 1, env_sync: 1, sleep_sync: 1, sleep_complete: 1,
+          room_full: 1, room_locked: 1, kicked: 1, host_bye: 1,
+          cryptid_sync: 1, ocean_cryptid_sync: 1, plakuchiy_sync: 1,
+          mecha_sync: 1, fortress_sync: 1, hazard_sync: 1,
+          npc_traffic_sync: 1, zolotoy_transit_sync: 1
+        };
+        if (HOST_ONLY_TYPES[msg.type]) {
+          return;
+        }
+        if (msg.type === "chat_msg") {
+          msg.system = false;
+          msg.sender = entry.callsign || "DRIVER";
+          msg.text = String(msg.text || "").slice(0, 240);
+          if (!msg.text.trim()) return;
+        }
 
         this._applyHostWorldState(msg);
         this._handleMessage(msg);
@@ -930,7 +1105,7 @@ KK.LanNetwork = class LanNetwork {
           scheduleHostReconnect();
         }
       }
-    });
+    }, hostLwt);
 
     const failTimer = setTimeout(() => {
       handleHostFail();
@@ -1012,9 +1187,10 @@ KK.LanNetwork = class LanNetwork {
 
         this._joinTimeout = setTimeout(() => {
           if (!handshakeOk) {
-            if (this._joinRetryTimer) { clearInterval(this._joinRetryTimer); this._joinRetryTimer = null; }
-            if (this.cb.onStatus) this.cb.onStatus(`HOST OF ${code} NOT RESPONDING`, false);
             console.log(`[ONLINE] Timed out waiting for Host of ${code} to reply.`);
+            this.disconnect();
+            if (this.cb.onStatus) this.cb.onStatus(`HOST OF ${code} NOT RESPONDING`, false);
+            if (this.cb.onRoomRejected) this.cb.onRoomRejected("timeout", { roomCode: code });
           }
         }, 10000);
       },
@@ -1025,7 +1201,7 @@ KK.LanNetwork = class LanNetwork {
         let msg = null;
         try { msg = JSON.parse(text); } catch (e) { return; }
         if (!msg || !msg.type) return;
-        // Filter directed packets (`welcome`, `server_snapshot`) meant for another client
+        // Filter directed packets (`welcome`, `server_snapshot`, `room_full`, `room_locked`, `kicked`) meant for another client
         if (msg._to && msg._to !== this.peerId) return;
         // Ignore our own echoed packets relayed back by Host
         if (msg.peerId && msg.peerId === this.peerId && msg.type !== "welcome" && msg.type !== "convoy_create" && msg.type !== "convoy_join" && msg.type !== "convoy_complete") {
@@ -1035,6 +1211,32 @@ KK.LanNetwork = class LanNetwork {
         if (_topic === topicFromHost) {
           this._lastHostRx = Date.now();
         }
+        if (msg.type === "room_full") {
+          const maxP = msg.maxPlayers || this.maxPlayers;
+          this.disconnect();
+          if (this.cb.onStatus) this.cb.onStatus(`ROOM ${code} FULL (${maxP}/${maxP}) — SOLO MODE`, false);
+          if (this.cb.onRoomRejected) this.cb.onRoomRejected("full", msg);
+          return;
+        }
+        if (msg.type === "room_locked") {
+          this.disconnect();
+          if (this.cb.onStatus) this.cb.onStatus(`ROOM ${code} LOCKED BY HOST — SOLO MODE`, false);
+          if (this.cb.onRoomRejected) this.cb.onRoomRejected("locked", msg);
+          return;
+        }
+        if (msg.type === "kicked") {
+          this.disconnect();
+          if (this.cb.onStatus) this.cb.onStatus("KICKED BY HOST — SOLO MODE", false);
+          if (this.cb.onRoomRejected) this.cb.onRoomRejected("kicked", msg);
+          return;
+        }
+        if (msg.type === "host_bye") {
+          this.disconnect();
+          if (this.cb.onStatus) this.cb.onStatus(`HOST CLOSED ${code} — SOLO MODE`, false);
+          if (this.cb.onRoomRejected) this.cb.onRoomRejected("host_closed", msg);
+          return;
+        }
+
         if (msg.type === "welcome" && !handshakeOk) {
           handshakeOk = true;
           this._reconnectAttempts = 0;
@@ -1051,8 +1253,8 @@ KK.LanNetwork = class LanNetwork {
             if (this.mode !== "wss_client") return;
             if (this._lastHostRx > 0 && (Date.now() - this._lastHostRx) > 24000) {
               console.log(`[ONLINE] Host of ${code} timed out (>24s silent).`);
-              if (this.cb.onStatus) this.cb.onStatus(`HOST OF ${code} DISCONNECTED — SOLO MODE`, false);
               this.disconnect();
+              if (this.cb.onStatus) this.cb.onStatus(`HOST OF ${code} DISCONNECTED — SOLO MODE`, false);
               return;
             }
             if (this.mqtt && this.mqtt.connected) {
@@ -1758,3 +1960,191 @@ KK.LanNetwork = class LanNetwork {
     this.send({ type: "dj_party_sync", state, _noDrop: true });
   }
 };
+
+// ============================================================================
+// LIVE PUBLIC SERVER BROWSER (Interim MQTT Retained Discovery — Max 10 Players)
+// Shared by both the in-game Start Menu SERVERS tab and standalone servers.html
+// ============================================================================
+KK.PublicServerBrowser = class PublicServerBrowser {
+  constructor(onUpdate) {
+    this.onUpdate = typeof onUpdate === "function" ? onUpdate : null;
+    this.rooms = new Map(); // roomCode -> sanitized room object
+    this._clients = [];
+    this._brokerStates = new Map(); // broker.name -> "connecting" | "online" | "offline"
+    this._pruneTimer = null;
+    this._connectTimers = [];
+    this._running = false;
+    this._staleMs = 90000;
+  }
+
+  _randId() {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let out = "";
+    for (let i = 0; i < 8; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    return out;
+  }
+
+  _isFresh(room, now) {
+    if (!room) return false;
+    const rxAge = now - (room._rxAt || 0);
+    if (rxAge > this._staleMs) return false;
+    if (typeof room.ts === "number" && room.ts > 0) {
+      const tsAge = now - room.ts;
+      // Allow up to 5 min future clock skew; reject anything older than _staleMs
+      if (tsAge > this._staleMs || tsAge < -300000) return false;
+    }
+    return true;
+  }
+
+  getRooms() {
+    const now = Date.now();
+    const list = [];
+    for (const [code, room] of this.rooms.entries()) {
+      if (this._isFresh(room, now)) {
+        list.push(room);
+      } else {
+        this.rooms.delete(code);
+      }
+    }
+    // Sort: open rooms with players first, then open empty, then full/locked, newest first
+    list.sort((a, b) => {
+      const aJoinable = !a.locked && a.players < a.max ? 1 : 0;
+      const bJoinable = !b.locked && b.players < b.max ? 1 : 0;
+      if (bJoinable !== aJoinable) return bJoinable - aJoinable;
+      if (b.players !== a.players) return b.players - a.players;
+      return (b.ts || 0) - (a.ts || 0);
+    });
+    return list;
+  }
+
+  getStatus() {
+    let online = 0;
+    let connecting = 0;
+    for (const st of this._brokerStates.values()) {
+      if (st === "online") online++;
+      else if (st === "connecting") connecting++;
+    }
+    return {
+      running: this._running,
+      onlineBrokers: online,
+      connectingBrokers: connecting,
+      totalBrokers: KK.WSS_BROKERS.length
+    };
+  }
+
+  _emit() {
+    if (this.onUpdate) {
+      try { this.onUpdate(this.getRooms(), this.getStatus()); } catch (e) {}
+    }
+  }
+
+  start() {
+    if (this._running) {
+      this._emit();
+      return;
+    }
+    this._running = true;
+    this._clients = [];
+    this._brokerStates.clear();
+
+    const prefix = KK.PUBLIC_ROOMS_TOPIC_PREFIX;
+    this._connectTimers = [];
+    for (const br of KK.WSS_BROKERS) {
+      this._brokerStates.set(br.name, "connecting");
+      const cid = `kk_b_${this._randId()}`;
+      let connTimer = null;
+      const client = new KK._MiniMqttWss(br.url, cid, {
+        onConnect: () => {
+          if (connTimer) { clearTimeout(connTimer); connTimer = null; }
+          if (!this._running) { client.close(); return; }
+          this._brokerStates.set(br.name, "online");
+          client.subscribe(prefix + "+");
+          this._emit();
+        },
+        onMessage: (topic, text) => {
+          if (!this._running || !topic || !topic.startsWith(prefix)) return;
+          const topicCode = topic.slice(prefix.length).trim().toUpperCase();
+          if (!/^[A-Z0-9]{2}-[A-Z0-9]{4}$/.test(topicCode)) return;
+          if (!text || !text.trim()) {
+            if (this.rooms.delete(topicCode)) this._emit();
+            return;
+          }
+          let data = null;
+          try { data = JSON.parse(text); } catch (e) { return; }
+          if (!data || typeof data !== "object") return;
+          const code = String(data.code || topicCode).trim().toUpperCase();
+          if (code !== topicCode) return;
+          const maxP = Math.max(2, Math.min(10, Math.round(Number(data.max) || 10)));
+          const players = Math.max(1, Math.min(maxP, Math.round(Number(data.players) || 1)));
+          const room = {
+            code,
+            name: String(data.name || `${data.host || "Comrade"}'s Oblast`).trim().slice(0, 32) || `${code} World`,
+            host: String(data.host || "HOST").trim().slice(0, 20) || "HOST",
+            players,
+            max: maxP,
+            locked: !!data.locked,
+            weather: String(data.weather || "clear").slice(0, 14).toLowerCase(),
+            time: (typeof data.time === "number" && !isNaN(data.time)) ? ((data.time % 24) + 24) % 24 : 8.5,
+            ver: String(data.ver || "").slice(0, 14),
+            ts: Number(data.ts) || Date.now(),
+            broker: br.name,
+            _rxAt: Date.now()
+          };
+          if (this._isFresh(room, Date.now())) {
+            this.rooms.set(code, room);
+            this._emit();
+          } else if (this.rooms.delete(code)) {
+            this._emit();
+          }
+        },
+        onError: () => {
+          if (connTimer) { clearTimeout(connTimer); connTimer = null; }
+          if (!this._running) return;
+          this._brokerStates.set(br.name, "offline");
+          this._emit();
+        },
+        onClose: () => {
+          if (connTimer) { clearTimeout(connTimer); connTimer = null; }
+          if (!this._running) return;
+          this._brokerStates.set(br.name, "offline");
+          this._emit();
+        }
+      });
+      connTimer = setTimeout(() => {
+        if (this._running && this._brokerStates.get(br.name) === "connecting") {
+          this._brokerStates.set(br.name, "offline");
+          try { client.close(); } catch (e) {}
+          this._emit();
+        }
+      }, 6000);
+      this._connectTimers.push(connTimer);
+      this._clients.push(client);
+      client.connect();
+    }
+
+    this._pruneTimer = setInterval(() => {
+      if (!this._running) return;
+      this._emit();
+    }, 5000);
+    this._emit();
+  }
+
+  refresh() {
+    this.stop();
+    this.rooms.clear();
+    this.start();
+  }
+
+  stop() {
+    this._running = false;
+    if (this._pruneTimer) { clearInterval(this._pruneTimer); this._pruneTimer = null; }
+    for (const t of this._connectTimers) clearTimeout(t);
+    this._connectTimers = [];
+    for (const c of this._clients) {
+      try { c.close(); } catch (e) {}
+    }
+    this._clients = [];
+    this._brokerStates.clear();
+  }
+};
+

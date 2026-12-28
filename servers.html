@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Krasno-Kamenka Oblast — Public Server Browser</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d1522'/%3E%3Ctext x='16' y='23' font-size='18' text-anchor='middle' fill='%2338bdf8' font-family='monospace' font-weight='bold'%3EKK%3C/text%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #070c14;
+      --panel: rgba(13, 21, 34, 0.88);
+      --panel-hover: rgba(19, 32, 52, 0.96);
+      --border: rgba(148, 163, 184, 0.16);
+      --accent: #38bdf8;
+      --green: #4ade80;
+      --amber: #facc15;
+      --red: #f87171;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--sans);
+      color: var(--text);
+      background:
+        radial-gradient(circle at 18% 12%, rgba(56, 189, 248, 0.14), transparent 42%),
+        radial-gradient(circle at 82% 88%, rgba(74, 222, 128, 0.10), transparent 44%),
+        var(--bg);
+    }
+    .wrap {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 28px 18px 48px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .kicker {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 1.6px;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(22px, 3.6vw, 32px);
+      letter-spacing: 0.4px;
+      font-weight: 900;
+    }
+    .ver-pill {
+      display: inline-block;
+      vertical-align: middle;
+      margin-left: 8px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 11px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .hdr-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 14px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.14s ease;
+    }
+    .btn:hover:not(:disabled) {
+      border-color: rgba(56, 189, 248, 0.65);
+      background: rgba(56, 189, 248, 0.14);
+    }
+    .btn.primary {
+      background: var(--accent);
+      color: #06101b;
+      border-color: transparent;
+    }
+    .btn.primary:hover:not(:disabled) { background: #7dd3fc; }
+    .btn.accent {
+      background: var(--green);
+      color: #05160c;
+      border-color: transparent;
+    }
+    .btn.accent:hover:not(:disabled) { background: #86efac; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 18px 0 14px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+    }
+    .toolbar-left, .toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--amber);
+      box-shadow: 0 0 10px var(--amber);
+      display: inline-block;
+    }
+    .status-dot.online { background: var(--green); box-shadow: 0 0 10px var(--green); }
+    .status-dot.offline { background: var(--red); box-shadow: 0 0 10px var(--red); }
+    .status-text {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .inp {
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: rgba(4, 9, 17, 0.85);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 12px;
+      outline: none;
+    }
+    .inp:focus { border-color: var(--accent); }
+    .chk-lbl {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding: 14px 16px;
+      border-radius: 9px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      transition: border-color 0.14s ease, background 0.14s ease, transform 0.14s ease;
+    }
+    .card:hover {
+      border-color: rgba(56, 189, 248, 0.55);
+      background: var(--panel-hover);
+      transform: translateY(-1px);
+    }
+    .card-main { min-width: 220px; flex: 1; }
+    .card-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: #ffffff;
+      margin-bottom: 5px;
+    }
+    .card-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .card-meta b { color: #e2e8f0; }
+    .card-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .cap-box {
+      min-width: 96px;
+      text-align: right;
+    }
+    .cap-pill {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 800;
+      padding: 4px 9px;
+      border-radius: 5px;
+      background: rgba(74, 222, 128, 0.14);
+      color: var(--green);
+      border: 1px solid rgba(74, 222, 128, 0.35);
+    }
+    .cap-pill.full {
+      background: rgba(248, 113, 113, 0.14);
+      color: var(--red);
+      border-color: rgba(248, 113, 113, 0.35);
+    }
+    .cap-pill.locked {
+      background: rgba(250, 204, 21, 0.14);
+      color: var(--amber);
+      border-color: rgba(250, 204, 21, 0.35);
+    }
+    .cap-bar {
+      margin-top: 5px;
+      height: 4px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+    .cap-bar-fill {
+      height: 100%;
+      background: var(--green);
+      transition: width 0.25s ease;
+    }
+    .cap-bar-fill.full { background: var(--red); }
+
+    .empty {
+      padding: 36px 20px;
+      text-align: center;
+      border-radius: 10px;
+      background: var(--panel);
+      border: 1px dashed rgba(148, 163, 184, 0.28);
+      color: var(--muted);
+    }
+    .empty h2 { margin: 0 0 8px; color: var(--text); font-size: 18px; }
+    .empty p { margin: 0 0 16px; font-size: 13px; }
+
+    .direct-join {
+      margin-top: 22px;
+      padding: 14px 16px;
+      border-radius: 9px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .direct-join-label {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .direct-join-form {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <div class="kicker">KRASNO-KAMENKA OBLAST // PUBLIC DIRECTORY (MAX 10 PLAYERS / WORLD)</div>
+        <h1>PUBLIC SERVERS <span class="ver-pill">v32.59.0</span></h1>
+      </div>
+      <div class="hdr-actions">
+        <a class="btn accent" href="index.html?host=public">🌐 HOST PUBLIC WORLD</a>
+        <a class="btn" href="index.html">◀ PLAY SOLO / GAME</a>
+      </div>
+    </header>
+
+    <section class="toolbar">
+      <div class="toolbar-left">
+        <span id="relay-dot" class="status-dot"></span>
+        <span id="relay-status" class="status-text">Connecting to online relays...</span>
+      </div>
+      <div class="toolbar-right">
+        <input id="search-input" class="inp" type="text" placeholder="Search world or host..." />
+        <label class="chk-lbl">
+          <input id="hide-full-chk" type="checkbox" style="accent-color:#4ade80;" />
+          HIDE FULL / LOCKED
+        </label>
+        <button id="refresh-btn" class="btn">↻ REFRESH</button>
+      </div>
+    </section>
+
+    <main id="server-list" class="grid">
+      <div class="empty">
+        <h2>Scanning Online Relays...</h2>
+        <p>Looking for live public worlds across HiveMQ, EMQX, and Eclipse WSS relays.</p>
+      </div>
+    </main>
+
+    <section class="direct-join">
+      <div class="direct-join-label">Have a private invite code? Join directly without browsing:</div>
+      <form id="direct-join-form" class="direct-join-form">
+        <input id="direct-code-input" class="inp" type="text" maxlength="12" placeholder="KK-A1B2" />
+        <button type="submit" class="btn primary">JOIN CODE</button>
+      </form>
+    </section>
+  </div>
+
+  <script src="js/network.js?v=32.59.0"></script>
+  <script>
+    (function () {
+      "use strict";
+      const listEl = document.getElementById("server-list");
+      const dotEl = document.getElementById("relay-dot");
+      const statusEl = document.getElementById("relay-status");
+      const searchEl = document.getElementById("search-input");
+      const hideFullEl = document.getElementById("hide-full-chk");
+      const refreshBtn = document.getElementById("refresh-btn");
+      const directForm = document.getElementById("direct-join-form");
+      const directInput = document.getElementById("direct-code-input");
+
+      let latestRooms = [];
+      let latestStatus = { onlineBrokers: 0, connectingBrokers: 3, totalBrokers: 3 };
+
+      const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
+      const fmtTime = (t) => {
+        const hh = Math.floor(t || 0) % 24;
+        const mm = Math.floor(((t || 0) - Math.floor(t || 0)) * 60);
+        return String(hh).padStart(2, "0") + ":" + String(mm).padStart(2, "0");
+      };
+
+      function render() {
+        const st = latestStatus;
+        if (st.onlineBrokers > 0) {
+          dotEl.className = "status-dot online";
+          statusEl.textContent = `${latestRooms.length} PUBLIC ${latestRooms.length === 1 ? "WORLD" : "WORLDS"} LIVE • ${st.onlineBrokers}/${st.totalBrokers} RELAYS ONLINE`;
+        } else if (st.connectingBrokers > 0) {
+          dotEl.className = "status-dot";
+          statusEl.textContent = "Scanning online relays...";
+        } else {
+          dotEl.className = "status-dot offline";
+          statusEl.textContent = "All relays unreachable — check connection or refresh";
+        }
+
+        const q = (searchEl.value || "").trim().toLowerCase();
+        const hideFull = !!hideFullEl.checked;
+        const filtered = latestRooms.filter((r) => {
+          if (hideFull && (r.locked || r.players >= r.max)) return false;
+          if (!q) return true;
+          return r.name.toLowerCase().includes(q) || r.host.toLowerCase().includes(q) || r.code.toLowerCase().includes(q);
+        });
+
+        if (filtered.length === 0) {
+          listEl.innerHTML = `
+            <div class="empty">
+              <h2>${latestRooms.length === 0 ? "No Public Worlds Online Right Now" : "No Matching Public Worlds"}</h2>
+              <p>${latestRooms.length === 0
+                ? "Be the first to open an Oblast session — up to 10 players can join in one click."
+                : "Try clearing your search filter or unchecking Hide Full / Locked."}</p>
+              <a class="btn accent" href="index.html?host=public">🌐 HOST A PUBLIC WORLD</a>
+            </div>`;
+          return;
+        }
+
+        listEl.innerHTML = filtered.map((r) => {
+          const isFull = r.players >= r.max;
+          const pct = Math.min(100, Math.round((r.players / Math.max(1, r.max)) * 100));
+          const capCls = r.locked ? "locked" : (isFull ? "full" : "");
+          let btnHtml = `<a class="btn primary" href="index.html?room=${encodeURIComponent(r.code)}">JOIN WORLD ▶</a>`;
+          if (r.locked) btnHtml = `<button class="btn" disabled>🔒 LOCKED</button>`;
+          else if (isFull) btnHtml = `<button class="btn" disabled>FULL (10/10)</button>`;
+
+          return `
+            <article class="card">
+              <div class="card-main">
+                <div class="card-title">${esc(r.name)}</div>
+                <div class="card-meta">
+                  <span>HOST: <b>${esc(r.host)}</b></span>
+                  <span>CODE: <b>${esc(r.code)}</b></span>
+                  <span>TIME: <b>${fmtTime(r.time)}</b></span>
+                  <span>WEATHER: <b>${esc(r.weather.toUpperCase())}</b></span>
+                  ${r.ver ? `<span>v${esc(r.ver)}</span>` : ""}
+                </div>
+              </div>
+              <div class="card-right">
+                <div class="cap-box">
+                  <span class="cap-pill ${capCls}">${r.players}/${r.max} PLAYERS</span>
+                  <div class="cap-bar"><div class="cap-bar-fill ${isFull ? "full" : ""}" style="width:${pct}%"></div></div>
+                </div>
+                ${btnHtml}
+              </div>
+            </article>`;
+        }).join("");
+      }
+
+      const browser = new window.KK.PublicServerBrowser((rooms, st) => {
+        latestRooms = rooms || [];
+        latestStatus = st || latestStatus;
+        render();
+      });
+      browser.start();
+
+      searchEl.addEventListener("input", render);
+      hideFullEl.addEventListener("change", render);
+      refreshBtn.addEventListener("click", () => {
+        latestRooms = [];
+        render();
+        browser.refresh();
+      });
+      directForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        let code = (directInput.value || "").trim().toUpperCase();
+        if (!code) return;
+        if (/^[A-Z0-9]{4}$/.test(code)) code = "KK-" + code;
+        window.location.href = "index.html?room=" + encodeURIComponent(code);
+      });
+      window.addEventListener("beforeunload", () => browser.stop());
+    })();
+  </script>
+</body>
+</html>

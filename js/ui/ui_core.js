@@ -189,8 +189,41 @@ KK.UIManager = class UIManager {
     if (q("btn-lan-host")) {
       q("btn-lan-host").onclick = () => {
         const cs = q("lan-callsign-input") ? q("lan-callsign-input").value.trim() : "";
-        this.game.network.hostRoom(cs || this.game.network.callsign);
-        this.toast("Connecting Online Relay & creating Room...");
+        const isPub = !!(q("lan-public-chk") && q("lan-public-chk").checked);
+        this.game.network.hostRoom(cs || this.game.network.callsign, { isPublic: isPub });
+        this.toast(isPub ? "Connecting Relay & creating PUBLIC World (Max 10)..." : "Connecting Online Relay & creating Room...");
+      };
+    }
+    if (q("lan-public-chk")) {
+      q("lan-public-chk").onchange = (e) => {
+        const isPub = !!e.target.checked;
+        if (this.game.network && this.game.network.mode === "wss_host") {
+          this.game.network.setRoomPublic(isPub);
+          this.toast(isPub ? `World ${this.game.network.roomCode} is now PUBLIC in Server Browser!` : `World ${this.game.network.roomCode} is now PRIVATE.`);
+          if (this.game.network.cb.onStatus) {
+            this.game.network.cb.onStatus((isPub ? "PUBLIC: " : "HOSTING: ") + this.game.network.roomCode + " (COPY)", true);
+          }
+          if (this.activeModal === "players") this.renderOnlinePlayers();
+        }
+      };
+    }
+    if (q("btn-lan-lock")) {
+      q("btn-lan-lock").onclick = () => {
+        if (!this.game.network || this.game.network.mode !== "wss_host") return;
+        const locked = this.game.network.setRoomLocked(!this.game.network.roomLocked);
+        q("btn-lan-lock").textContent = locked ? "🔒 LOCKED" : "🔓 OPEN";
+        this.toast(locked ? "Room LOCKED — no new players can join." : "Room UNLOCKED — open for joiners.");
+        if (this.activeModal === "players") this.renderOnlinePlayers();
+      };
+    }
+    if (q("btn-lan-servers")) {
+      q("btn-lan-servers").onclick = () => {
+        if (this.game && this.game.startMenu) {
+          this.game.startMenu.activeTab = "servers";
+          this.game.startMenu.open();
+        } else {
+          window.open("servers.html", "_blank", "noopener");
+        }
       };
     }
     if (q("btn-lan-connect")) {
@@ -456,11 +489,24 @@ KK.UIManager = class UIManager {
   }
 
   updateRoster(peers) {
+    const net = this.game && this.game.network;
+    const lockBtn = document.getElementById("btn-lan-lock");
+    if (lockBtn) {
+      const isHostLive = !!(net && net.isHost && net.mode === "wss_host");
+      lockBtn.style.display = isHostLive ? "" : "none";
+      if (isHostLive) lockBtn.textContent = net.roomLocked ? "🔒 LOCKED" : "🔓 OPEN";
+    }
+    const pubChk = document.getElementById("lan-public-chk");
+    if (pubChk && net && net.mode === "wss_host") {
+      pubChk.checked = !!net.isPublic;
+    }
     const el = document.getElementById("lan-roster");
     if (!el) return;
     if (!peers || peers.length === 0) { el.innerHTML = `<span class="muted">Solo / Click HOST to play online</span>`; return; }
     const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
-    el.innerHTML = peers.map((p) => `<span class="peer-pill ${p.isHost ? "host" : ""}">${esc(p.callsign)}${p.isHost ? " ★" : ""}</span>`).join("");
+    const maxP = (net && net.maxPlayers) || 10;
+    el.innerHTML = `<span class="peer-pill" style="opacity:0.85;">${peers.length}/${maxP}</span>` +
+      peers.map((p) => `<span class="peer-pill ${p.isHost ? "host" : ""}">${esc(p.callsign)}${p.isHost ? " ★" : ""}</span>`).join("");
   }
 
   openModal(name) {

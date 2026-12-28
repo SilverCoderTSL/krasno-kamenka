@@ -507,10 +507,28 @@ KK.Game = class Game {
       onWelcome: (msg) => {
         if (msg.isHost && msg.roomCode) {
           this.ui.addChatLine("ONLINE", `Hosting Room ${msg.roomCode}! Share link: ${this.network.getShareInviteUrl()}`, true);
-          this.ui.toast(`Hosting Room ${msg.roomCode}! Click the green status pill to copy Invite Link!`);
+          this.ui.toast(msg.isPublic
+            ? `Hosting PUBLIC World ${msg.roomCode} (Max 10)! Listed in Server Browser.`
+            : `Hosting Room ${msg.roomCode}! Click the green status pill to copy Invite Link!`);
         } else if (msg.roomCode) {
           this.ui.addChatLine("ONLINE", `Connected to Room ${msg.roomCode}!`, true);
         }
+        if (this.startMenu && this.startMenu.isOpen) this.startMenu.renderTab();
+      },
+      onRoomRejected: (reason, msg) => {
+        if (reason === "full") {
+          const maxP = (msg && msg.maxPlayers) || 10;
+          this.ui.toast(`Room ${(msg && msg.roomCode) || ""} is FULL (${maxP}/${maxP} players)!`, true);
+        } else if (reason === "locked") {
+          this.ui.toast(`Room ${(msg && msg.roomCode) || ""} is LOCKED by the host.`, true);
+        } else if (reason === "kicked") {
+          this.ui.toast((msg && msg.reason) || "You were kicked by the room host.", true);
+        } else if (reason === "host_closed") {
+          this.ui.toast(`Host closed room ${(msg && msg.roomCode) || ""}. Returned to Solo Mode.`, true);
+        } else if (reason === "timeout") {
+          this.ui.toast(`Host of ${(msg && msg.roomCode) || "room"} did not respond. Returned to Solo Mode.`, true);
+        }
+        if (this.ui && this.ui.activeModal === "players") this.ui.renderOnlinePlayers();
         if (this.startMenu && this.startMenu.isOpen) this.startMenu.renderTab();
       },
       onSnapshot: (snap) => {
@@ -1013,12 +1031,18 @@ KK.Game = class Game {
     const hostInput = document.getElementById("lan-host-input"), csInput = document.getElementById("lan-callsign-input");
     if (csInput) csInput.value = this.network.callsign;
 
-    // Auto-join if opened via shared Invite Link (?room=KK-XXXX), else start cleanly in Solo Mode!
-    const urlRoom = new URLSearchParams(window.location.search).get("room");
+    // Auto-join if opened via shared Invite Link (?room=KK-XXXX) or auto-host public (?host=public) from servers.html
+    const urlParams = new URLSearchParams(window.location.search);
+    const urlRoom = urlParams.get("room");
+    const urlHost = urlParams.get("host");
     if (urlRoom && urlRoom.trim()) {
       const cleanRoom = urlRoom.trim().toUpperCase();
       if (hostInput) hostInput.value = cleanRoom;
       this.network.joinRoom(cleanRoom, this.network.callsign);
+    } else if (urlHost && urlHost.trim().toLowerCase() === "public") {
+      const pubChk = document.getElementById("lan-public-chk");
+      if (pubChk) pubChk.checked = true;
+      this.network.hostRoom(this.network.callsign, { isPublic: true });
     } else {
       if (hostInput) hostInput.value = "";
       if (this.network.cb.onStatus) this.network.cb.onStatus("SOLO MODE — CLICK HOST OR JOIN", false);

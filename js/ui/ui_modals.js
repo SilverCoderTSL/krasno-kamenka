@@ -1136,6 +1136,7 @@ Object.assign(KK.UIManager.prototype, {
           ${selRp ? `<button class="btn accent small" onclick="window.__GAME__.teleportToFriend('${safePid}')">⚡ TELEPORT</button>` : ""}
           <button class="btn small ${isFr ? "warn" : "accent"}" onclick="window.__GAME__.toggleFriend('${safePid}', '${safeCs}')">${isFr ? "★ UNFRIEND" : "+ FRIEND"}</button>
           <button class="btn warn small" onclick="window.__GAME__.placeBountyOnPeer('${safePid}', '${safeCs}', 2500)">🎯 BOUNTY</button>
+          ${(net && net.isHost && net.mode === "wss_host") ? `<button class="btn danger small" onclick="if(window.__GAME__.network.kickPeer('${safePid}')){window.__GAME__.ui.toast('Player kicked from room.');window.__GAME__.ui.renderOnlinePlayers();}">🚫 KICK</button>` : ""}
         </div>
         <div class="sb-transfer-bar">
           <span class="small muted">TRANSFER CASH</span>
@@ -1148,14 +1149,20 @@ Object.assign(KK.UIManager.prototype, {
         </div>`;
     }
 
+    const maxP = (net && net.maxPlayers) || 10;
+    const hostCtrlHtml = (net && net.isHost && net.mode === "wss_host") ? `
+      <button class="btn small ${net.isPublic ? "accent" : ""}" onclick="const net=window.__GAME__.network; const pub=net.setRoomPublic(!net.isPublic); const c=document.getElementById('lan-public-chk'); if(c) c.checked=pub; if(net.cb&&net.cb.onStatus) net.cb.onStatus((pub?'PUBLIC: ':'HOSTING: ')+net.roomCode+' (COPY)',true); window.__GAME__.ui.toast(pub?'World listed PUBLIC!':'World set to PRIVATE.'); window.__GAME__.ui.renderOnlinePlayers();">${net.isPublic ? "🌐 PUBLIC" : "🔒 PRIVATE"}</button>
+      <button class="btn small ${net.roomLocked ? "warn" : ""}" onclick="const lk=window.__GAME__.network.setRoomLocked(!window.__GAME__.network.roomLocked); const b=document.getElementById('btn-lan-lock'); if(b) b.textContent=lk?'🔒 LOCKED':'🔓 OPEN'; window.__GAME__.ui.toast(lk?'Room LOCKED.':'Room UNLOCKED.'); window.__GAME__.ui.renderOnlinePlayers();">${net.roomLocked ? "🔒 LOCKED" : "🔓 OPEN"}</button>` : "";
+
     el.innerHTML = `
       <div class="sb-shell">
         <div class="sb-topbar">
           <div class="sb-server-info">
             <span class="sb-live-dot ${isOnline ? "online" : "solo"}"></span>
             <span class="sb-server-title">${isOnline ? `ROOM ${esc(net.roomCode || "LIVE")}` : "SOLO SANDBOX"}</span>
-            <span class="sb-count-pill">${totalOnline} ${totalOnline === 1 ? "PLAYER" : "PLAYERS"}</span>
+            <span class="sb-count-pill">${totalOnline}/${maxP} ${totalOnline === 1 ? "PLAYER" : "PLAYERS"}</span>
             ${g.weather ? `<span class="sb-env-pill">${g.weather.getTimeString()} • ${esc(g.weather.weather.toUpperCase())}</span>` : ""}
+            ${hostCtrlHtml}
           </div>
           <div class="sb-key-hint"><kbd>TAB</kbd> or <kbd>ESC</kbd> to close</div>
         </div>
