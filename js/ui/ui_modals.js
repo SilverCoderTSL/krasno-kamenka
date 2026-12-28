@@ -2277,7 +2277,7 @@ Object.assign(KK.UIManager.prototype, {
                   </div>
                 </div>
                 <div style="display:flex;gap:4px;">
-                  <button type="button" class="btn primary small" style="flex:1;font-size:10px;padding:4px 3px;" onclick="window.__GAME__.ui.closeAllModals(); if(!window.__GAME__.onFoot){window.__GAME__.ui.toast('Step out of your vehicle [F] to emote!',true);} else { window.__GAME__.selectRadialEmote('${em.id}'); }">▶ PLAY</button>
+                  <button type="button" class="btn primary small" style="flex:1;font-size:10px;padding:4px 3px;" onclick="window.__GAME__.ui.closeModal(); if(!window.__GAME__.onFoot){window.__GAME__.ui.toast('Step out of your vehicle [F] to emote!',true);} else { window.__GAME__.selectRadialEmote('${em.id}'); }">▶ PLAY</button>
                   <button type="button" class="btn small" style="font-size:10px;padding:4px 5px;" onclick="window.__GAME__.setQuickEmoteSlot(${editSlot},'${em.id}'); window.__GAME__.ui.toast('🎡 Assigned ${em.name} to Wheel Slot #${editSlot + 1}!'); window.__GAME__.ui.renderInventory();">+ #${editSlot + 1}</button>
                 </div>
               </div>`;

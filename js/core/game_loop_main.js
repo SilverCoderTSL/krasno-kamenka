@@ -850,6 +850,8 @@ Object.assign(KK.Game.prototype, {
           isSitting: !!(this.playerFoot.seated || this.playerFoot.lazyTube),
           isSleeping: !!this.playerFoot.sleeping,
           isCooking: (this.playerFoot.cookingTimer || 0) > 0,
+          emote: (this.onFootEmoteTimer > 0 ? this.onFootEmote : null),
+          emoteTimer: this.onFootEmoteTimer || 0,
           hasArmor: (this.playerArmor || 0) > 0,
           armorTier: this.playerArmorTier || null,
           flashlightOn: !!this.flashlightOn
