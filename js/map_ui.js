@@ -458,7 +458,7 @@ KK.MapController = class MapController {
         list.push({ type: "zone", priority: 94, x: KK.BUTTONS_MESA.x, z: KK.BUTTONS_MESA.z, name: "Buttons' Mesa (Safe)", sub: "Sandwyrm-Safe Rock Plateau • BTR-80 KPVT Rearm & Oliver!", color: "#f4a261", icon: "🏜", r: KK.BUTTONS_MESA.radius });
       }
       if (KK.HOUSING_DISTRICT) {
-        list.push({ type: "zone", priority: 97, x: KK.HOUSING_DISTRICT.x, z: KK.HOUSING_DISTRICT.z, name: "Kamenka Pines (10 House Plots)", sub: "Claim a Plot • 5 Walk-In Houses • Cook, Sleep, Pool & Parties!", color: "#38bdf8", icon: "🏡", r: KK.HOUSING_DISTRICT.radius });
+        list.push({ type: "housing", priority: 120, x: KK.HOUSING_DISTRICT.x, z: KK.HOUSING_DISTRICT.z, name: "Kamenka Pines (10 House Plots)", sub: "Claim a Plot • 5 Walk-In Houses • Cook, Sleep, Pool & Parties!", color: "#38bdf8", icon: "🏡", r: KK.HOUSING_DISTRICT.radius });
       }
       for (const tz of (KK.SMOOTH_TARMAC_ZONES || [])) {
         list.push({
@@ -678,8 +678,8 @@ KK.MapController = class MapController {
       const pz = it.pinZ !== undefined ? it.pinZ : it.z;
       const safeName = it.name.split("'").join("");
       const isMechaType = (it.type === "mecha_patrol" || it.type === "mecha_dormant" || it.type === "krasno_patrol" || it.type === "krasno_sentry");
-      const focusZ = it.type === "megabridge" ? 3.2 : (it.type === "airstrip" ? 8.5 : (isMechaType ? 6.5 : (it.type === "gp_garage" ? 12 : (it.type === "town" ? 8 : 11))));
-      const prefix = (it.type === "megabridge" || it.type === "tarmac" || it.type === "gp_garage" || isMechaType || it.icon === "🏙") ? (it.icon + " ") : "";
+      const focusZ = it.type === "megabridge" ? 3.2 : (it.type === "airstrip" ? 8.5 : (isMechaType ? 6.5 : (it.type === "gp_garage" || it.type === "housing" ? 14 : (it.type === "town" ? 8 : 11))));
+      const prefix = (it.type === "megabridge" || it.type === "tarmac" || it.type === "gp_garage" || it.type === "housing" || isMechaType || it.icon === "🏙") ? (it.icon + " ") : "";
       const rowClick = isMechaType
         ? `window.__GAME__.ui.mapCtrl.focusLiveMecha('${it.mechaId}')`
         : `window.__GAME__.ui.mapCtrl.focusOn(${it.x}, ${it.z}, ${focusZ})`;
@@ -907,9 +907,25 @@ KK.MapController = class MapController {
       }
       if (KK.HOUSING_DISTRICT) {
         const hd = KK.HOUSING_DISTRICT, [hx, hy] = this._toPx(hd.x, hd.z, W, H);
-        const rPx = Math.max(6, (hd.radius / spanX) * W);
+        const rPx = Math.max(8, (hd.radius / spanX) * W);
         ctx.fillStyle = "rgba(56, 189, 248, 0.22)"; ctx.beginPath(); ctx.arc(hx, hy, rPx, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2; ctx.stroke();
+        ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2.2; ctx.stroke();
+        // When zoomed in, draw Solnechnaya Street & all 10 claimable house plots!
+        if (this.zoom >= 5 && this.game && this.game.housingDistrict && this.game.housingDistrict.plots) {
+          const [sx0, sy0] = this._toPx(hd.x - 125, hd.z, W, H);
+          const [sx1, sy1] = this._toPx(hd.x + 125, hd.z, W, H);
+          ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = Math.max(2, (11 / spanX) * W);
+          ctx.beginPath(); ctx.moveTo(sx0, sy0); ctx.lineTo(sx1, sy1); ctx.stroke();
+          const pW = Math.max(4, (36 / spanX) * W), pH = Math.max(3, (30 / spanX) * W);
+          for (const pl of this.game.housingDistrict.plots) {
+            const [plx, ply] = this._toPx(pl.gx, pl.gz, W, H);
+            ctx.fillStyle = pl.variantId ? (pl.ownerIsLocal ? "rgba(45, 224, 139, 0.72)" : "rgba(255, 209, 102, 0.72)") : "rgba(56, 189, 248, 0.35)";
+            ctx.strokeStyle = pl.variantId ? "#ffffff" : "#38bdf8";
+            ctx.lineWidth = 1.2;
+            ctx.fillRect(plx - pW * 0.5, ply - pH * 0.5, pW, pH);
+            ctx.strokeRect(plx - pW * 0.5, ply - pH * 0.5, pW, pH);
+          }
+        }
       }
       for (const tz of (KK.SMOOTH_TARMAC_ZONES || [])) {
         if (tz.waypoints && tz.waypoints.length >= 3) {
@@ -1274,6 +1290,23 @@ KK.MapController = class MapController {
         ctx.textAlign = "center";
         ctx.fillText("G", px, py + 3.5);
         ctx.textAlign = "left";
+      } else if (item.type === "housing") {
+        // Bright sky-blue House Silhouette Badge (always visible on map!)
+        const szH = isHov ? 9.5 : 7.5;
+        ctx.fillStyle = "#38bdf8";
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.9;
+        ctx.beginPath();
+        ctx.moveTo(px, py - szH * 1.15);
+        ctx.lineTo(px + szH * 1.05, py - szH * 0.1);
+        ctx.lineTo(px + szH * 0.72, py - szH * 0.1);
+        ctx.lineTo(px + szH * 0.72, py + szH * 0.85);
+        ctx.lineTo(px - szH * 0.72, py + szH * 0.85);
+        ctx.lineTo(px - szH * 0.72, py - szH * 0.1);
+        ctx.lineTo(px - szH * 1.05, py - szH * 0.1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
       } else if (item.type === "bridge") {
         const sz = isHov ? 6.5 : 4.5;
         ctx.fillRect(px - sz, py - sz, sz * 2, sz * 2);
@@ -1285,7 +1318,7 @@ KK.MapController = class MapController {
         ctx.beginPath(); ctx.arc(px, py, 10, 0, Math.PI * 2); ctx.stroke();
       }
 
-      const showLabel = isHov || item.type === "town" || item.type === "friend" || item.type === "airstrip"
+      const showLabel = isHov || item.type === "town" || item.type === "friend" || item.type === "airstrip" || item.type === "housing"
         || ((item.type === "mecha_patrol" || item.type === "krasno_patrol") && this.zoom >= 1.05)
         || ((item.type === "mecha_dormant" || item.type === "krasno_sentry") && this.zoom >= 1.45)
         || (item.type === "gp_garage" && this.zoom >= 1.8)
@@ -1295,14 +1328,15 @@ KK.MapController = class MapController {
         || ((item.type === "bridge" || item.type === "ford") && this.zoom >= 4.2);
 
       if (showLabel) {
-        ctx.font = (item.type === "town" || item.type === "friend" || isHov) ? "bold 11px monospace" : "bold 10px monospace";
-        const tw = ctx.measureText(item.name).width;
-        const lx = px + 8, ly = py - 6;
-        if (isHov || canPlaceLabel(lx, ly, tw + 6, 14)) {
-          ctx.fillStyle = "rgba(8, 13, 20, 0.78)";
+        ctx.font = (item.type === "town" || item.type === "friend" || item.type === "housing" || isHov) ? "bold 11px monospace" : "bold 10px monospace";
+        const labelTxt = item.type === "housing" ? "🏡 KAMENKA PINES (HOMES)" : item.name;
+        const tw = ctx.measureText(labelTxt).width;
+        const lx = px + 10, ly = py - 6;
+        if (isHov || item.type === "housing" || canPlaceLabel(lx, ly, tw + 6, 14)) {
+          ctx.fillStyle = "rgba(8, 13, 20, 0.85)";
           ctx.fillRect(lx - 2, ly - 1, tw + 6, 14);
           ctx.fillStyle = item.type === "town" ? "#eef6ff" : item.color;
-          ctx.fillText(item.name, lx + 1, ly + 10);
+          ctx.fillText(labelTxt, lx + 1, ly + 10);
         }
       }
     }
