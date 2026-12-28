@@ -22,7 +22,12 @@ KK.CHARACTER_FACES = [
   { id: "k_hype",      gender: "any",    name: "Hype Grin",      icon: "🤩" },
   { id: "k_cyborg",    gender: "any",    name: "Cyber Eye",      icon: "🤖" },
   { id: "k_sleepy",    gender: "any",    name: "Chill Sleepy",   icon: "😴" },
-  { id: "k_shades",    gender: "any",    name: "Cool Shades",    icon: "🕶️" }
+  { id: "k_shades",    gender: "any",    name: "Cool Shades",    icon: "🕶️" },
+  { id: "k_starry",    gender: "any",    name: "Starry-Eyed",    icon: "🌟" },
+  { id: "k_blush",     gender: "any",    name: "Shy Blush",     icon: "😳" },
+  { id: "k_smug_cat",  gender: "any",    name: "Mischief Grin",  icon: "😼" },
+  { id: "k_rage",      gender: "any",    name: "Turbo Rage",     icon: "🤬" },
+  { id: "k_pixel_cool",gender: "any",    name: "Retro Gamer",    icon: "👾" }
 ];
 
 KK.AVATAR_CATALOG = {
@@ -94,34 +99,54 @@ KK.AVATAR_CATALOG = {
 
 KK.SHIRT_PATTERNS = {
   male: [
-    { id: "m_top_camo",   name: "Woodland Camo",  cat: "Military" },
-    { id: "m_top_tac",    name: "Tactical Rig",   cat: "Military" },
-    { id: "m_top_racer",  name: "Racing Stripes", cat: "Civilian" },
-    { id: "m_top_star",   name: "Frontier Crest", cat: "Civilian" },
-    { id: "m_top_plaid",  name: "Flannel Plaid",  cat: "Civilian" }
+    { id: "m_top_camo",     name: "Woodland Camo",   cat: "Military" },
+    { id: "m_top_tac",      name: "Tactical Rig",    cat: "Military" },
+    { id: "m_top_racer",    name: "Racing Stripes",  cat: "Civilian" },
+    { id: "m_top_star",     name: "Frontier Crest",  cat: "Civilian" },
+    { id: "m_top_plaid",    name: "Flannel Plaid",   cat: "Civilian" },
+    { id: "top_cyber_grid", name: "Cyber Neon Grid", cat: "Street" },
+    { id: "top_hawaii",     name: "Resort Aloha",    cat: "Resort" },
+    { id: "top_tuxedo",     name: "VIP Tuxedo",      cat: "Luxury" },
+    { id: "top_jersey",     name: "Oblast #88 Jersey",cat: "Sport" },
+    { id: "top_flame",      name: "Drift Flames",    cat: "Street" }
   ],
   female: [
-    { id: "f_top_digicam", name: "Digital Camo",  cat: "Military" },
-    { id: "f_top_pilot",   name: "Aviator Jacket",cat: "Military" },
-    { id: "f_top_floral",  name: "Tropika Floral",cat: "Civilian" },
-    { id: "f_top_wave",    name: "Street Wave",   cat: "Civilian" },
-    { id: "f_top_stripe",  name: "Sailor Stripes",cat: "Civilian" }
+    { id: "f_top_digicam",  name: "Digital Camo",    cat: "Military" },
+    { id: "f_top_pilot",    name: "Aviator Jacket",  cat: "Military" },
+    { id: "f_top_floral",   name: "Tropika Floral",  cat: "Civilian" },
+    { id: "f_top_wave",     name: "Street Wave",     cat: "Civilian" },
+    { id: "f_top_stripe",   name: "Sailor Stripes",  cat: "Civilian" },
+    { id: "top_cyber_grid", name: "Cyber Neon Grid", cat: "Street" },
+    { id: "top_hawaii",     name: "Resort Aloha",    cat: "Resort" },
+    { id: "top_tuxedo",     name: "VIP Tuxedo",      cat: "Luxury" },
+    { id: "top_jersey",     name: "Oblast #88 Jersey",cat: "Sport" },
+    { id: "top_flame",      name: "Drift Flames",    cat: "Street" }
   ]
 };
 KK.PANTS_PATTERNS = {
   male: [
-    { id: "m_bot_camo",   name: "Combat Camo",    cat: "Military" },
-    { id: "m_bot_cargo",  name: "Tactical Cargo", cat: "Military" },
-    { id: "m_bot_denim",  name: "Stitched Denim", cat: "Civilian" },
-    { id: "m_bot_track",  name: "Track Stripes",  cat: "Civilian" },
-    { id: "m_bot_work",   name: "Mechanic Utility",cat: "Civilian" }
+    { id: "m_bot_camo",     name: "Combat Camo",     cat: "Military" },
+    { id: "m_bot_cargo",    name: "Tactical Cargo",  cat: "Military" },
+    { id: "m_bot_denim",    name: "Stitched Denim",  cat: "Civilian" },
+    { id: "m_bot_track",    name: "Track Stripes",   cat: "Civilian" },
+    { id: "m_bot_work",     name: "Mechanic Utility",cat: "Civilian" },
+    { id: "bot_cyber",      name: "Cyber Neon Trim", cat: "Street" },
+    { id: "bot_shorts",     name: "Beach Boardshorts",cat: "Resort" },
+    { id: "bot_checker",    name: "Skater Checker",  cat: "Street" },
+    { id: "bot_gold_trim",  name: "VIP Gold Seam",   cat: "Luxury" },
+    { id: "bot_flame",      name: "Street Flame Jeans",cat: "Street" }
   ],
   female: [
-    { id: "f_bot_digicam", name: "Urban Digital", cat: "Military" },
-    { id: "f_bot_tactical",name: "Ranger Kneepad",cat: "Military" },
-    { id: "f_bot_denim",   name: "Classic Jeans", cat: "Civilian" },
-    { id: "f_bot_athl",    name: "Sport Stripe",  cat: "Civilian" },
-    { id: "f_bot_safari",  name: "Safari Belted", cat: "Civilian" }
+    { id: "f_bot_digicam",  name: "Urban Digital",   cat: "Military" },
+    { id: "f_bot_tactical", name: "Ranger Kneepad",  cat: "Military" },
+    { id: "f_bot_denim",    name: "Classic Jeans",   cat: "Civilian" },
+    { id: "f_bot_athl",     name: "Sport Stripe",    cat: "Civilian" },
+    { id: "f_bot_safari",   name: "Safari Belted",   cat: "Civilian" },
+    { id: "bot_cyber",      name: "Cyber Neon Trim", cat: "Street" },
+    { id: "bot_shorts",     name: "Beach Boardshorts",cat: "Resort" },
+    { id: "bot_checker",    name: "Skater Checker",  cat: "Street" },
+    { id: "bot_gold_trim",  name: "VIP Gold Seam",   cat: "Luxury" },
+    { id: "bot_flame",      name: "Street Flame Jeans",cat: "Street" }
   ]
 };
 KK.DEFAULT_CHARACTER = {

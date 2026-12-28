@@ -594,6 +594,8 @@ Object.assign(KK.UIManager.prototype, {
               ${mkSel("Eyewear / Mask (6)", "eyewear", cat.eyewear)}
               ${mkSel("Back Gear (8)", "backItem", cat.backItems)}
               ${mkSel("Neck / Shoulder Pet", "neckItem", cat.neckItems)}
+              ${mkSel("Top Pattern (10)", "shirtPattern", (KK.SHIRT_PATTERNS && KK.SHIRT_PATTERNS[prof.gender === "female" ? "female" : "male"]) || [])}
+              ${mkSel("Bottom Pattern (10)", "pantsPattern", (KK.PANTS_PATTERNS && KK.PANTS_PATTERNS[prof.gender === "female" ? "female" : "male"]) || [])}
             </div>
             <div style="font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:0.6px;margin-bottom:6px;">COLOR PALETTE (LIVE UPDATE)</div>
             <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">

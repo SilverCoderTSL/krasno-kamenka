@@ -134,10 +134,13 @@ KK.AvatarBuilder = {
     }));
     const matHair  = trackOwned(new THREE.MeshStandardMaterial({ color: prof.hairColor || "#2b211a", roughness: 0.84 }));
     const matBoot  = SMat.boot;
-    // v19.6 LIT MeshStandardMaterial on face so faces react naturally to day/night lighting & NEVER glow at night!
+    // v32.48 Seamless transparent face decal on rounded head (ZERO brown square seams!)
     const matFace  = trackOwned(new THREE.MeshStandardMaterial({
-      map: KK.VehicleBuilder.createCharacterFaceTexture(prof.faceId || (isFem ? "f_confident" : "m_smirk"), prof.skinColor || "#e3b38a"),
-      roughness: 0.74,
+      map: KK.VehicleBuilder.createCharacterFaceTexture(prof.faceId || (isFem ? "f_confident" : "m_smirk"), prof.skinColor || "#e3b38a", true),
+      transparent: true,
+      alphaTest: 0.05,
+      depthWrite: false,
+      roughness: 0.65,
       metalness: 0.02
     }));
     const thermalMats = [matSkin, matShirt, matPants, matFace, matHair, matBoot, SMat.belt];

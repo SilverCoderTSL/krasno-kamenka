@@ -4,9 +4,9 @@
 window.KK = window.KK || {};
 
 Object.assign(KK.VehicleBuilder, {
-  // v18.5 10 HAND-CRAFTED 2D ART FACIAL EXPRESSIONS (5 MALE, 5 FEMALE) FOR CHARACTER HEADS!
-  createCharacterFaceTexture(faceId = "m_smirk", skinHex = "#e3b38a") {
-    const key = faceId + "|" + skinHex;
+  // v32.48 SEAMLESS TRANSPARENT-READY 2D ART FACIAL EXPRESSIONS (ZERO BROWN SQUARE EDGES!)
+  createCharacterFaceTexture(faceId = "m_smirk", skinHex = "#e3b38a", transparentBg = false) {
+    const key = faceId + "|" + skinHex + "|" + (transparentBg ? "tr" : "bg");
     this._faceTexCache = this._faceTexCache || {};
     if (this._faceTexCache[key]) return this._faceTexCache[key];
 
@@ -15,29 +15,24 @@ Object.assign(KK.VehicleBuilder, {
     const ctx = cv.getContext("2d");
     const isFem = String(faceId || "").startsWith("f_");
 
-    // Soft shaded skin base + subtle cheek blush / jaw contour
-    ctx.fillStyle = skinHex || "#e3b38a";
-    ctx.fillRect(0, 0, 256, 256);
-    const grad = ctx.createRadialGradient(128, 122, 24, 128, 128, 145);
-    grad.addColorStop(0, "rgba(255,255,255,0.12)");
-    grad.addColorStop(1, "rgba(40,20,10,0.16)");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 256, 256);
+    // Clean flat skin base ONLY for 2D UI thumbnails; 100% transparent decal for 3D rounded heads (ZERO brown seams!)
+    if (!transparentBg) {
+      ctx.fillStyle = skinHex || "#e3b38a";
+      ctx.fillRect(0, 0, 256, 256);
+    } else {
+      ctx.clearRect(0, 0, 256, 256);
+    }
 
     if (isFem) {
       ctx.fillStyle = "rgba(235, 110, 118, 0.24)";
       ctx.beginPath(); ctx.ellipse(70, 152, 24, 13, 0, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.ellipse(186, 152, 24, 13, 0, 0, Math.PI * 2); ctx.fill();
-    } else if (faceId === "m_grit" || faceId === "m_tired" || faceId === "m_stoic") {
-      // Subtle rugged jaw stubble shading for male frontier characters
-      ctx.fillStyle = "rgba(42, 32, 24, 0.18)";
-      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(42, 168, 172, 74, 24) : ctx.rect(42, 168, 172, 74); ctx.fill();
     }
 
-    // Subtle nose bridge & tip
-    ctx.strokeStyle = "rgba(75, 45, 28, 0.42)";
+    // Subtle clean nose accent
+    ctx.strokeStyle = "rgba(75, 45, 28, 0.38)";
     ctx.lineWidth = 4; ctx.lineCap = "round";
-    ctx.beginPath(); ctx.moveTo(128, 118); ctx.lineTo(124, 148); ctx.lineTo(134, 150); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(128, 120); ctx.lineTo(124, 146); ctx.lineTo(134, 148); ctx.stroke();
 
     const drawEye = (x, y, style) => {
       if (style === "wink") {
@@ -54,7 +49,6 @@ Object.assign(KK.VehicleBuilder, {
         ctx.beginPath(); ctx.moveTo(x - 22, y - 3); ctx.lineTo(x + 22, y - 3); ctx.stroke();
         return;
       }
-      // Expressive 2D anime/stylized eye with iris + glossy specular dot!
       ctx.fillStyle = "#ffffff";
       ctx.beginPath(); ctx.ellipse(x, y, isFem ? 21 : 19, isFem ? 16 : 13, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = isFem ? "#2b4d6e" : "#2b241e";
@@ -66,7 +60,6 @@ Object.assign(KK.VehicleBuilder, {
       ctx.strokeStyle = "#14100e"; ctx.lineWidth = isFem ? 6 : 5;
       ctx.beginPath(); ctx.ellipse(x, y, isFem ? 21 : 19, isFem ? 16 : 13, 0, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
       if (isFem) {
-        // Stylized feminine winged lashes
         const dir = x < 128 ? -1 : 1;
         ctx.beginPath(); ctx.moveTo(x + dir * 19, y - 5); ctx.lineTo(x + dir * 28, y - 12); ctx.stroke();
       }
@@ -74,7 +67,6 @@ Object.assign(KK.VehicleBuilder, {
 
     // Draw Eyes & Sunglasses
     if (faceId === "f_cool" || faceId === "k_shades") {
-      // Sleek dark aviator sunglasses with cyan reflection!
       ctx.fillStyle = "#11161d";
       ctx.strokeStyle = "#d4af37"; ctx.lineWidth = 5;
       for (const sx of [52, 140]) {
@@ -90,11 +82,7 @@ Object.assign(KK.VehicleBuilder, {
     } else if (faceId === "m_tired" || faceId === "k_sleepy") {
       drawEye(82, 118, "half");
       drawEye(174, 118, "half");
-      ctx.strokeStyle = "rgba(70, 50, 65, 0.35)"; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.arc(82, 128, 17, 0.2, Math.PI - 0.2); ctx.stroke();
-      ctx.beginPath(); ctx.arc(174, 128, 17, 0.2, Math.PI - 0.2); ctx.stroke();
     } else if (faceId === "k_sparkle" || faceId === "k_hype") {
-      // Giant glossy anime/Roblox sparkle eyes!
       for (const ex of [82, 174]) {
         ctx.fillStyle = "#111827";
         ctx.beginPath(); ctx.ellipse(ex, 116, 19, 22, 0, 0, Math.PI * 2); ctx.fill();
@@ -107,8 +95,62 @@ Object.assign(KK.VehicleBuilder, {
       ctx.fillStyle = "rgba(255, 115, 145, 0.34)";
       ctx.beginPath(); ctx.ellipse(60, 150, 22, 11, 0, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.ellipse(196, 150, 22, 11, 0, 0, Math.PI * 2); ctx.fill();
+    } else if (faceId === "k_starry") {
+      // Bright Golden 4-Point Starry Eyes!
+      for (const ex of [82, 174]) {
+        ctx.fillStyle = "#111827";
+        ctx.beginPath(); ctx.arc(ex, 116, 21, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#facc15";
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const r = i % 2 === 0 ? 18 : 6;
+          const a = (i * Math.PI) / 4;
+          if (i === 0) ctx.moveTo(ex + Math.cos(a) * r, 116 + Math.sin(a) * r);
+          else ctx.lineTo(ex + Math.cos(a) * r, 116 + Math.sin(a) * r);
+        }
+        ctx.closePath(); ctx.fill();
+      }
+    } else if (faceId === "k_blush") {
+      // Wide Shy Cute Eyes + Heavy Rosy Blush Stripes!
+      for (const ex of [82, 174]) {
+        ctx.fillStyle = "#111827";
+        ctx.beginPath(); ctx.ellipse(ex, 118, 17, 21, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(ex - 5, 110, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(ex + 5, 125, 3, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = "rgba(244, 63, 94, 0.36)";
+      ctx.beginPath(); ctx.ellipse(58, 150, 26, 13, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(198, 150, 26, 13, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "rgba(244, 63, 94, 0.7)"; ctx.lineWidth = 3;
+      for (const bx of [48, 58, 68, 188, 198, 208]) {
+        ctx.beginPath(); ctx.moveTo(bx - 3, 156); ctx.lineTo(bx + 3, 144); ctx.stroke();
+      }
+    } else if (faceId === "k_smug_cat") {
+      // Sly Half-Lidded Mischief Eyes!
+      drawEye(82, 118, "half");
+      drawEye(174, 118, "half");
+    } else if (faceId === "k_rage") {
+      // Intense Glowing Anime Rage Eyes!
+      for (const ex of [82, 174]) {
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.ellipse(ex, 118, 22, 15, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath(); ctx.arc(ex, 118, 9, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#111827";
+        ctx.beginPath(); ctx.arc(ex, 118, 4, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (faceId === "k_pixel_cool") {
+      // Crisp Retro Blocky Gamer Eyes!
+      for (const ex of [64, 156]) {
+        ctx.fillStyle = "#111827";
+        ctx.fillRect(ex, 100, 34, 34);
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillRect(ex + 6, 106, 12, 12);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(ex + 6, 106, 6, 6);
+      }
     } else if (faceId === "k_cat") {
-      // Cute happy Roblox Cat :3 eyes + blush + whiskers!
       for (const ex of [82, 174]) {
         ctx.fillStyle = "#111827";
         ctx.beginPath(); ctx.ellipse(ex, 118, 15, 19, 0, 0, Math.PI * 2); ctx.fill();
@@ -119,7 +161,6 @@ Object.assign(KK.VehicleBuilder, {
       ctx.beginPath(); ctx.ellipse(58, 152, 22, 12, 0, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.ellipse(198, 152, 22, 12, 0, 0, Math.PI * 2); ctx.fill();
     } else if (faceId === "k_cyborg") {
-      // Left normal eye + Right glowing cyan cybernetic bionic eye!
       drawEye(82, 116, "open");
       ctx.fillStyle = "#1e293b";
       ctx.beginPath(); ctx.arc(174, 116, 24, 0, Math.PI * 2); ctx.fill();
@@ -136,13 +177,16 @@ Object.assign(KK.VehicleBuilder, {
 
     // Eyebrows per expression
     ctx.strokeStyle = "#1f1712"; ctx.lineWidth = isFem ? 6 : 9; ctx.lineCap = "round";
-    if (faceId === "m_grit" || faceId === "f_fierce" || faceId === "k_cyborg") {
-      ctx.beginPath(); ctx.moveTo(56, 84); ctx.lineTo(106, 98); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(200, 84); ctx.lineTo(150, 98); ctx.stroke();
-    } else if (faceId === "m_smirk" || faceId === "f_confident" || faceId === "k_shades") {
+    if (faceId === "m_grit" || faceId === "f_fierce" || faceId === "k_cyborg" || faceId === "k_rage") {
+      ctx.beginPath(); ctx.moveTo(54, 80); ctx.lineTo(108, 100); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(202, 80); ctx.lineTo(148, 100); ctx.stroke();
+    } else if (faceId === "m_smirk" || faceId === "f_confident" || faceId === "k_shades" || faceId === "k_smug_cat") {
       ctx.beginPath(); ctx.moveTo(58, 92); ctx.lineTo(106, 88); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(150, 90); ctx.lineTo(198, 78); ctx.stroke();
-    } else if (faceId === "m_cheer" || faceId === "f_smile" || faceId === "f_wink" || faceId === "k_sparkle" || faceId === "k_hype" || faceId === "k_cat") {
+    } else if (faceId === "k_blush") {
+      ctx.beginPath(); ctx.moveTo(58, 92); ctx.lineTo(104, 82); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(198, 92); ctx.lineTo(152, 82); ctx.stroke();
+    } else if (faceId === "m_cheer" || faceId === "f_smile" || faceId === "f_wink" || faceId === "k_sparkle" || faceId === "k_hype" || faceId === "k_cat" || faceId === "k_starry") {
       ctx.beginPath(); ctx.arc(82, 98, 24, Math.PI * 1.18, Math.PI * 1.82); ctx.stroke();
       ctx.beginPath(); ctx.arc(174, 98, 24, Math.PI * 1.18, Math.PI * 1.82); ctx.stroke();
     } else {
@@ -152,20 +196,26 @@ Object.assign(KK.VehicleBuilder, {
 
     // Mouths per expression
     ctx.strokeStyle = isFem ? "#a63a4c" : "#3a1e18"; ctx.lineWidth = 6; ctx.lineCap = "round";
-    if (faceId === "m_cheer" || faceId === "k_hype") {
+    if (faceId === "m_cheer" || faceId === "k_hype" || faceId === "k_starry") {
       ctx.fillStyle = "#ffffff";
       ctx.beginPath(); ctx.arc(128, 174, 34, 0.08, Math.PI - 0.08); ctx.closePath(); ctx.fill(); ctx.stroke();
-    } else if (faceId === "k_cat") {
-      // Classic :3 cat mouth!
+    } else if (faceId === "k_rage") {
+      ctx.fillStyle = "#991b1b";
+      ctx.beginPath(); ctx.ellipse(128, 186, 30, 20, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(104, 170, 48, 8);
+    } else if (faceId === "k_cat" || faceId === "k_smug_cat") {
       ctx.strokeStyle = "#2b1614"; ctx.lineWidth = 6;
       ctx.beginPath(); ctx.arc(112, 176, 16, 0.15, Math.PI - 0.1); ctx.stroke();
       ctx.beginPath(); ctx.arc(144, 176, 16, 0.1, Math.PI - 0.15); ctx.stroke();
+    } else if (faceId === "k_blush") {
+      ctx.beginPath(); ctx.moveTo(114, 184); ctx.quadraticCurveTo(121, 178, 128, 184); ctx.quadraticCurveTo(135, 190, 142, 184); ctx.stroke();
     } else if (faceId === "k_sparkle") {
       ctx.fillStyle = "#f43f5e";
       ctx.beginPath(); ctx.arc(128, 174, 20, 0.05, Math.PI - 0.05); ctx.closePath(); ctx.fill(); ctx.stroke();
     } else if (faceId === "k_sleepy") {
       ctx.beginPath(); ctx.ellipse(128, 184, 10, 12, 0, 0, Math.PI * 2); ctx.stroke();
-    } else if (faceId === "f_smile" || faceId === "f_wink") {
+    } else if (faceId === "f_smile" || faceId === "f_wink" || faceId === "k_pixel_cool") {
       ctx.beginPath(); ctx.arc(128, 172, 26, 0.18, Math.PI - 0.18); ctx.stroke();
     } else if (faceId === "m_smirk" || faceId === "f_confident" || faceId === "f_cool" || faceId === "k_shades" || faceId === "k_cyborg") {
       ctx.beginPath(); ctx.moveTo(102, 186); ctx.quadraticCurveTo(132, 192, 158, 176); ctx.stroke();
@@ -845,6 +895,84 @@ Object.assign(KK.VehicleBuilder, {
       ctx.fillStyle = tint(0.75, 0.95); ctx.fillRect(0, 182, 256, 8);
       ctx.strokeStyle = "#d97706"; ctx.lineWidth = 5;
       ctx.strokeRect(28, 56, 62, 54); ctx.strokeRect(166, 56, 62, 54);
+    } else if (pid === "top_cyber_grid") {
+      ctx.fillStyle = "#0b1120"; ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = "#22d3ee"; ctx.lineWidth = 3;
+      for (let g = 0; g <= 256; g += 24) {
+        ctx.beginPath(); ctx.moveTo(g, 0); ctx.lineTo(g, 256); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, g); ctx.lineTo(256, g); ctx.stroke();
+      }
+      ctx.fillStyle = "#ec4899"; ctx.fillRect(0, 118, 256, 10);
+      ctx.fillStyle = "#38bdf8"; ctx.fillRect(0, 134, 256, 6);
+    } else if (pid === "top_hawaii") {
+      // Tropical Resort Aloha shirt!
+      ctx.fillStyle = "#14b8a6";
+      for (const [fx, fy] of [[40, 48], [184, 60], [110, 148], [210, 196], [52, 206]]) {
+        ctx.beginPath(); ctx.ellipse(fx, fy, 32, 11, 0.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(fx, fy, 32, 11, -0.5, 0, Math.PI * 2); ctx.fill();
+      }
+      for (const [bx, by, col] of [[62, 74, "#fb7185"], [186, 102, "#facc15"], [126, 184, "#f472b6"], [214, 46, "#fb923c"]]) {
+        ctx.fillStyle = col;
+        for (let k = 0; k < 5; k++) {
+          const a = (k / 5) * Math.PI * 2;
+          ctx.beginPath(); ctx.arc(bx + Math.cos(a) * 12, by + Math.sin(a) * 12, 9, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(bx, by, 5, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (pid === "top_tuxedo") {
+      // Crisp VIP Tuxedo with white V-shirt, lapels, gold buttons & pocket square!
+      ctx.fillStyle = "#111827"; ctx.fillRect(0, 0, 256, 256);
+      ctx.fillStyle = "#f8fafc";
+      ctx.beginPath(); ctx.moveTo(82, 0); ctx.lineTo(174, 0); ctx.lineTo(128, 150); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#ef4444"; ctx.fillRect(108, 18, 40, 18); // bowtie
+      ctx.fillStyle = "#facc15";
+      for (let by = 166; by <= 222; by += 26) { ctx.beginPath(); ctx.arc(128, by, 6, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = "#ef4444"; ctx.fillRect(172, 74, 34, 12); // red pocket square
+    } else if (pid === "top_jersey") {
+      // Athletic Oblast #88 Jersey!
+      ctx.fillStyle = "#f8fafc"; ctx.fillRect(0, 18, 256, 14); ctx.fillRect(0, 224, 256, 14);
+      ctx.fillStyle = "#f8fafc"; ctx.strokeStyle = shade(0.25, 1); ctx.lineWidth = 6;
+      ctx.font = "900 92px monospace"; ctx.textAlign = "center";
+      ctx.strokeText("88", 128, 158); ctx.fillText("88", 128, 158);
+    } else if (pid === "top_flame") {
+      // Hot-rod Drift Flames rising from hem!
+      ctx.fillStyle = "#ef4444";
+      ctx.beginPath(); ctx.moveTo(0, 256);
+      for (let x = 0; x <= 256; x += 32) { ctx.lineTo(x + 16, 118 + (x % 64 === 0 ? 0 : 28)); ctx.lineTo(x + 32, 200); }
+      ctx.lineTo(256, 256); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath(); ctx.moveTo(0, 256);
+      for (let x = 0; x <= 256; x += 32) { ctx.lineTo(x + 16, 165 + (x % 64 === 0 ? 0 : 22)); ctx.lineTo(x + 32, 226); }
+      ctx.lineTo(256, 256); ctx.closePath(); ctx.fill();
+    } else if (pid === "bot_cyber") {
+      ctx.fillStyle = "#0f172a"; ctx.fillRect(0, 0, 256, 256);
+      ctx.fillStyle = "#22d3ee"; ctx.fillRect(118, 0, 8, 256); ctx.fillRect(130, 0, 8, 256);
+      ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 5;
+      ctx.strokeRect(22, 110, 74, 54); ctx.strokeRect(160, 110, 74, 54);
+    } else if (pid === "bot_shorts") {
+      // Beach Boardshorts with bright resort stripes!
+      ctx.fillStyle = "#f8fafc"; ctx.fillRect(0, 14, 256, 16);
+      ctx.fillStyle = "#facc15"; ctx.fillRect(0, 126, 256, 14);
+      ctx.fillStyle = "#38bdf8"; ctx.fillRect(0, 144, 256, 18);
+      ctx.fillStyle = shade(0.55, 0.9); ctx.fillRect(0, 166, 256, 90);
+    } else if (pid === "bot_checker") {
+      for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+        ctx.fillStyle = (r + c) % 2 === 0 ? "#111827" : "#f8fafc";
+        ctx.fillRect(c * 32, r * 32, 32, 32);
+      }
+    } else if (pid === "bot_gold_trim") {
+      ctx.fillStyle = "#facc15"; ctx.fillRect(116, 0, 24, 256);
+      ctx.fillStyle = "#d97706"; ctx.fillRect(0, 0, 256, 20);
+      ctx.fillRect(0, 232, 256, 24);
+    } else if (pid === "bot_flame") {
+      ctx.fillStyle = "#f97316";
+      ctx.beginPath(); ctx.moveTo(0, 256);
+      for (let x = 0; x <= 256; x += 32) { ctx.lineTo(x + 16, 148); ctx.lineTo(x + 32, 212); }
+      ctx.lineTo(256, 256); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#fde047";
+      ctx.beginPath(); ctx.moveTo(0, 256);
+      for (let x = 0; x <= 256; x += 32) { ctx.lineTo(x + 16, 188); ctx.lineTo(x + 32, 234); }
+      ctx.lineTo(256, 256); ctx.closePath(); ctx.fill();
     }
 
     const tex = new THREE.CanvasTexture(cv);
