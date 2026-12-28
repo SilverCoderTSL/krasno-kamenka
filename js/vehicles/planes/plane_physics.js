@@ -776,7 +776,11 @@ Object.assign(KK.PlaneManager.prototype, {
       const overWaterFx = overOcean || overRiverFx;
       const waterSurfY = (overRiver || overRiverFx) ? Math.max(seaL, rc.waterY) : seaL;
       // Always clamp surface height to water level over ocean/rivers so non-amphibious planes cannot fly underwater!
-      const nextSurfY = overWater ? Math.max(nextGroundY, waterSurfY + (sp.amphibious ? 0.15 : 0.0)) : nextGroundY;
+      let nextSurfY = overWater ? Math.max(nextGroundY, waterSurfY + (sp.amphibious ? 0.15 : 0.0)) : nextGroundY;
+      if (game && game.housingDistrict && game.housingDistrict.getHelipadSurfaceY) {
+        const hpY = game.housingDistrict.getHelipadSurfaceY(p.gx, p.gz, p.gy);
+        if (hpY !== null && hpY > nextSurfY) nextSurfY = hpY;
+      }
       // v21.0.4 Exact 3-point taildragger height offset (-0.34m at rest -> +0.09m as tail lifts on takeoff roll!)
       let tdHOff = 0;
       if (sp.isTaildragger && p.gearDown) {

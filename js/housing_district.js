@@ -23,10 +23,16 @@ KK.HousingDistrict = class HousingDistrict {
     this.sharedRoomLight = new THREE.PointLight(0xffe4b5, 0, 22, 1.35);
     this.sharedRoomLight.visible = true;
     this.rootGroup.add(this.sharedRoomLight);
-    // Warm golden outdoor street/plaza night light (tracks player across Ostrov Solnechny at night — 0 shader recompiles!)
-    this.islandNightLight = new THREE.PointLight(0xffd28a, 0, 88, 1.25);
-    this.islandNightLight.visible = true;
-    this.rootGroup.add(this.islandNightLight);
+    // 3 pooled warm golden streetlamp PointLights that snap to the 3 NEAREST real streetlamps (ZERO fake player-following halo!)
+    this.streetPointLights = [];
+    for (let li = 0; li < 3; li++) {
+      const pl = new THREE.PointLight(0xffd28a, 0, 42, 1.4);
+      pl.visible = true;
+      this.rootGroup.add(pl);
+      this.streetPointLights.push(pl);
+    }
+    this.islandNightLight = this.streetPointLights[0];
+    this.streetLampPos = [];
     this.activePlotRadioStation = 0;
 
     this.plots = [];
@@ -34,6 +40,7 @@ KK.HousingDistrict = class HousingDistrict {
     this._buildStreetGrid();
     this._initPlots();
     if (this._initResortIsland) this._initResortIsland();
+    this._buildNightGlowLayer();
   }
 
   _makeCanvasTex(drawFn, w = 128, h = 128, repX = 2, repY = 2) {
@@ -394,6 +401,92 @@ KK.HousingDistrict = class HousingDistrict {
     }
     this.rootGroup.add(grp);
     this.streetGroup = grp;
+  }
+
+  _buildNightGlowLayer() {
+    // 1 tiny 64x64 radial golden gradient texture shared by ALL fixed streetlamp ground pools!
+    const cv = document.createElement("canvas");
+    cv.width = 64; cv.height = 64;
+    const ctx = cv.getContext("2d");
+    const grd = ctx.createRadialGradient(32, 32, 2, 32, 32, 31);
+    grd.addColorStop(0.0, "rgba(255, 224, 145, 0.95)");
+    grd.addColorStop(0.42, "rgba(255, 184, 88, 0.42)");
+    grd.addColorStop(1.0, "rgba(255, 160, 60, 0.0)");
+    ctx.fillStyle = grd;
+    ctx.fillRect(0, 0, 64, 64);
+    const poolTex = new THREE.CanvasTexture(cv);
+
+    this.nightPoolMat = new THREE.MeshBasicMaterial({
+      map: poolTex, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+    });
+    this.nightConeMat = new THREE.MeshBasicMaterial({
+      color: 0xffd280, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+    });
+
+    const lamps = [];
+    const addLamp = (x, y, z, r = 9.5, cone = true) => lamps.push({ x, y, z, r, cone });
+
+    // 1. Main Boulevard Streetlamps (both sides!)
+    for (let x = -108; x <= 108; x += 36) {
+      addLamp(x, 5.25, -7.6, 10.5, true);
+      addLamp(x, 5.25,  7.6, 10.5, true);
+    }
+    // 2. All 3 Grand Roundabout Lantern Obelisks
+    for (const ex of [-132, 0, 132]) addLamp(ex, 4.9, 0, 15.5, true);
+    // 3. Residential 10-House Front Driveways & Yards (warm cozy glow in front of every house!)
+    for (let x = -104; x <= 104; x += 52) {
+      addLamp(x, 4.4, -30, 12.5, false);
+      addLamp(x, 4.4,  30, 12.5, false);
+    }
+    // 4. Blossom Lane Scenic Approach & Solnechny Arch Bridge
+    for (let x = -270; x >= -720; x -= 75) {
+      addLamp(x, 4.0, -7.8, 9.0, true);
+      addLamp(x, 4.0,  7.8, 9.0, true);
+    }
+    for (const bx of [-212, -182, -154]) addLamp(bx, 5.4, 0, 11.5, true);
+    // 5. South Waterfront Hubs (Mini-Mart, Café, Charity Monument, Town Garage, Beach Stage, Water Park & Pier!)
+    addLamp(-114, 4.6, 76, 14.0, true);  // 24/7 Mini-Mart
+    addLamp(-76,  4.6, 76, 14.0, true);  // Kamenka Café
+    addLamp(-18,  5.5, 88, 16.0, true);  // Charity Foundation Monument
+    addLamp(36,   4.8, 76, 14.0, true);  // Town Garage
+    addLamp(76,   6.0, 90, 18.0, false); // Beach Party Stage
+    addLamp(166,  5.8, -8, 16.0, false); // Water Park Plaza
+    addLamp(184,  5.0, 28, 16.0, false); // Lazy River Loop
+    addLamp(246,  3.5,  0, 12.0, true);  // Lagoon Pier
+    addLamp(289,  4.2,  0, 14.0, false); // Floating Tiki Sandbar Island
+
+    this.streetLampPos = lamps;
+    const poolsGrp = new THREE.Group();
+    const conesGrp = new THREE.Group();
+    const discGeo = new THREE.CircleGeometry(1, 14);
+    discGeo.rotateX(-Math.PI * 0.5);
+    const coneGeo = new THREE.ConeGeometry(3.4, 5.0, 10, 1, true);
+    coneGeo.translate(0, -2.5, 0);
+
+    for (let i = 0; i < lamps.length; i++) {
+      const lp = lamps[i];
+      const pool = new THREE.Mesh(discGeo, this.nightPoolMat);
+      pool.scale.set(lp.r, 1, lp.r);
+      pool.position.set(lp.x, 0.25, lp.z);
+      poolsGrp.add(pool);
+      if (lp.cone) {
+        const cn = new THREE.Mesh(coneGeo, this.nightConeMat);
+        cn.position.set(lp.x, lp.y, lp.z);
+        conesGrp.add(cn);
+      }
+    }
+    if (KK.mergeStaticGroup) {
+      KK.mergeStaticGroup(poolsGrp, null, { castShadow: false, receiveShadow: false });
+      KK.mergeStaticGroup(conesGrp, null, { castShadow: false, receiveShadow: false });
+    }
+    poolsGrp.visible = false;
+    conesGrp.visible = false;
+    this.rootGroup.add(poolsGrp, conesGrp);
+    this.nightPoolsGrp = poolsGrp;
+    this.nightConesGrp = conesGrp;
   }
 
   _initPlots() {
@@ -1588,15 +1681,48 @@ KK.HousingDistrict = class HousingDistrict {
         }
         if (vDef.hasHelipad) {
           const hy = isPalace ? (yRoof + 2.95) : (yRoof + 0.42);
-          this._addBox(extGrp, 10.5, 0.14, 9.5, this.mats.heliPad, 0, hy, 0);
-          this._addBox(extGrp, 0.55, 0.16, 4.2, this.mats.heliMark, -1.6, hy + 0.02, 0);
-          this._addBox(extGrp, 0.55, 0.16, 4.2, this.mats.heliMark, 1.6, hy + 0.02, 0);
-          this._addBox(extGrp, 3.4, 0.16, 0.55, this.mats.heliMark, 0, hy + 0.02, 0);
-          for (const cx of [-5.0, 5.0]) {
-            for (const cz of [-4.4, 4.4]) {
-              this._addBox(extGrp, 0.35, 0.18, 0.35, isPalace ? this.mats.goldTrim : this.mats.ledCyan, cx, hy + 0.08, cz);
+          const padW = 13.0, padD = 11.4;
+          this._addBox(extGrp, padW, 0.16, padD, this.mats.heliPad, 0, hy, 0);
+          this._addBox(extGrp, 0.60, 0.18, 4.6, this.mats.heliMark, -1.8, hy + 0.02, 0);
+          this._addBox(extGrp, 0.60, 0.18, 4.6, this.mats.heliMark, 1.8, hy + 0.02, 0);
+          this._addBox(extGrp, 3.8, 0.18, 0.60, this.mats.heliMark, 0, hy + 0.02, 0);
+          // 4 glowing helipad corner beacons
+          for (const cx of [-6.0, 6.0]) {
+            for (const cz of [-5.2, 5.2]) {
+              this._addBox(extGrp, 0.38, 0.22, 0.38, isPalace ? this.mats.goldTrim : this.mats.ledCyan, cx, hy + 0.10, cz);
             }
           }
+          // Low glass safety edge curbs on North/West/East (keeps helicopter skids clear while protecting players!)
+          this._addBox(extGrp, padW, 0.45, 0.10, this.mats.glass, 0, hy + 0.30, -padD * 0.5);
+          this._addBox(extGrp, 0.10, 0.45, padD, this.mats.glass, -padW * 0.5, hy + 0.30, 0);
+          this._addBox(extGrp, 0.10, 0.45, padD, this.mats.glass,  padW * 0.5, hy + 0.30, 0);
+          // Walkable + Landable rooftop helipad floorZone & helicopter landing metadata!
+          plot.floorZones.push({ kind: "flat", minX: -padW * 0.52, maxX: padW * 0.52, minZ: -padD * 0.52, maxZ: padD * 0.52, y: hy + 0.09 });
+          plot.helipad = { hy: this.baseH + hy + 0.09, hw: padW * 0.56, hd: padD * 0.56 };
+
+          // Sleek Glowing Cyan Rooftop Glass Lift Pad on 2nd Floor Hallway <-> Rooftop Helipad Edge!
+          const lift2X = -2.2, lift2Z = 2.6;
+          this._addBox(extGrp, 1.3, 0.08, 1.3, this.mats.ledCyan, lift2X, y2 + 0.04, lift2Z);
+          const liftTopX = -5.4, liftTopZ = 4.4;
+          this._addBox(extGrp, 1.3, 0.08, 1.3, this.mats.ledCyan, liftTopX, hy + 0.11, liftTopZ);
+          const wUp = this._plotLocalToWorld(plot, lift2X, y2 + 0.8, lift2Z);
+          const wUpDest = this._plotLocalToWorld(plot, liftTopX, hy + 0.16, liftTopZ);
+          const wDn = this._plotLocalToWorld(plot, liftTopX, hy + 0.8, liftTopZ);
+          const wDnDest = this._plotLocalToWorld(plot, lift2X, y2 + 0.12, lift2Z);
+          plot.interactables.push({
+            type: "helipad_lift", plot, dir: "up",
+            destX: wUpDest.x, destY: wUpDest.y, destZ: wUpDest.z,
+            x: wUp.x, y: wUp.y, z: wUp.z, radius: 2.5,
+            getLabel: () => `🚁 [F] Take Rooftop Glass Lift UP to Helipad`
+          });
+          plot.interactables.push({
+            type: "helipad_lift", plot, dir: "down",
+            destX: wDnDest.x, destY: wDnDest.y, destZ: wDnDest.z,
+            x: wDn.x, y: wDn.y, z: wDn.z, radius: 2.8,
+            getLabel: () => `⬇️ [F] Take Glass Lift DOWN to 2nd Floor`
+          });
+        } else {
+          plot.helipad = null;
         }
       }
 
@@ -1874,6 +2000,21 @@ KK.HousingDistrict = class HousingDistrict {
     return false;
   }
 
+  // Returns world-space rooftop helipad elevation if a helicopter/VTOL is hovering over any house helipad!
+  getHelipadSurfaceY(gx, gz, curY = 999) {
+    if (Math.abs(gx - this.cfg.x) > 165 || Math.abs(gz - this.cfg.z) > 95) return null;
+    for (let i = 0; i < this.plots.length; i++) {
+      const plot = this.plots[i];
+      if (!plot.helipad) continue;
+      if (Math.abs(gx - plot.gx) > 14 || Math.abs(gz - plot.gz) > 14) continue;
+      const loc = this._worldToPlotLocal(plot, gx, gz);
+      if (Math.abs(loc.x) <= plot.helipad.hw && Math.abs(loc.z) <= plot.helipad.hd) {
+        if (curY >= plot.helipad.hy - 2.6) return plot.helipad.hy;
+      }
+    }
+    return null;
+  }
+
   // ==========================================================================
   // NEARBY [F] INTERACTION DISCOVERY & EXECUTION
   // ==========================================================================
@@ -2082,6 +2223,19 @@ KK.HousingDistrict = class HousingDistrict {
       if (game.ui && game.ui.openModal) {
         game.ui.openModal("account");
         game.ui.toast("👔 Wardrobe opened — customize your character outfit & colors!");
+      }
+      return true;
+    }
+
+    if (item.type === "helipad_lift") {
+      if (game.playerFoot) {
+        game.playerFoot.seated = null;
+        game.playerFoot.x = item.destX;
+        game.playerFoot.y = item.destY;
+        game.playerFoot.z = item.destZ;
+        if (game.ui) game.ui.toast(item.dir === "up"
+          ? "🚁 Arrived on the Rooftop Helipad! Helicopters can land right on the H pad."
+          : "⬇️ Back on the 2nd Floor Hallway.");
       }
       return true;
     }
@@ -2361,27 +2515,56 @@ KK.HousingDistrict = class HousingDistrict {
       }
     }
 
-    // Warm Golden Night Streetlamp & Festive Plaza Illumination across Ostrov Solnechny (never pitch-black at night!)
+    // Lively Cozy Night Lighting across Ostrov Solnechny:
+    // Fixed streetlamp ground pools + soft volumetric cones + warm lit windows + 3 PointLights snapped to NEAREST real lamps (ZERO fake player-following halo!)
     const tod = (game && game.weather && typeof game.weather.timeOfDay === "number") ? game.weather.timeOfDay : 12;
-    const isNightGlow = (tod < 6.5 || tod > 17.6);
-    const inTownBounds = lxP > -800 && lxP < 320 && Math.abs(lzP) < 220;
+    let nightAmt = 0;
+    if (tod >= 17.2) nightAmt = Math.min(1, (tod - 17.2) / 1.1);
+    else if (tod <= 6.8) nightAmt = Math.min(1, (6.8 - tod) / 1.1);
+    const inTownBounds = lxP > -800 && lxP < 340 && Math.abs(lzP) < 230;
+    const showNight = (nightAmt > 0.01 && inTownBounds);
 
-    if (this.islandNightLight) {
-      if (isNightGlow && inTownBounds) {
-        this.islandNightLight.position.set(lxP, 9.5, lzP);
-        this.islandNightLight.intensity = 2.9;
+    if (this.nightPoolsGrp) this.nightPoolsGrp.visible = showNight;
+    if (this.nightConesGrp) this.nightConesGrp.visible = showNight;
+    if (this.nightPoolMat) this.nightPoolMat.opacity = 0.62 * nightAmt;
+    if (this.nightConeMat) this.nightConeMat.opacity = 0.14 * nightAmt;
+    if (this.mats && this.mats.glass && this.mats.glass.emissive) {
+      this.mats.glass.emissive.setRGB(0.38 * nightAmt, 0.25 * nightAmt, 0.09 * nightAmt);
+    }
+
+    // Snap 3 pooled PointLights to the 3 NEAREST real streetlamps around the player!
+    if (this.streetPointLights && this.streetPointLights.length) {
+      if (showNight && this.streetLampPos && this.streetLampPos.length) {
+        let i0 = -1, i1 = -1, i2 = -1;
+        let d0 = 1e9, d1 = 1e9, d2 = 1e9;
+        for (let i = 0; i < this.streetLampPos.length; i++) {
+          const lp = this.streetLampPos[i];
+          const dx = lp.x - lxP, dz = lp.z - lzP;
+          const d2v = dx * dx + dz * dz;
+          if (d2v < d0) { d2 = d1; i2 = i1; d1 = d0; i1 = i0; d0 = d2v; i0 = i; }
+          else if (d2v < d1) { d2 = d1; i2 = i1; d1 = d2v; i1 = i; }
+          else if (d2v < d2) { d2 = d2v; i2 = i; }
+        }
+        const picks = [i0, i1, i2];
+        for (let k = 0; k < this.streetPointLights.length; k++) {
+          const pl = this.streetPointLights[k];
+          const idx = picks[k];
+          if (idx >= 0) {
+            const lp = this.streetLampPos[idx];
+            pl.position.set(lp.x, lp.y, lp.z);
+            pl.intensity = (k === 0 ? 2.6 : 1.9) * nightAmt;
+          } else {
+            pl.intensity = 0;
+          }
+        }
       } else {
-        this.islandNightLight.intensity = 0;
+        for (let k = 0; k < this.streetPointLights.length; k++) this.streetPointLights[k].intensity = 0;
       }
     }
 
     if (litFound) {
       this.sharedRoomLight.position.set(litX, litY, litZ);
-      this.sharedRoomLight.intensity = isNightGlow ? 2.2 : 1.45;
-    } else if (isNightGlow && inTownBounds) {
-      // Secondary warm festive fill light slightly ahead of player along the boulevard/boardwalk
-      this.sharedRoomLight.position.set(lxP + 16, 7.2, lzP);
-      this.sharedRoomLight.intensity = 1.85;
+      this.sharedRoomLight.intensity = showNight ? 2.3 : 1.45;
     } else {
       this.sharedRoomLight.intensity = 0;
     }
