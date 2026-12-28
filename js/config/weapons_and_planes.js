@@ -86,7 +86,8 @@ KK.AVATAR_CATALOG = {
     { id: "angel_wings", name: "Angel Wings" },
     { id: "cyber_wings", name: "Neon Cyber Wings" },
     { id: "jetpack",     name: "Retro Jetpack" },
-    { id: "shark_fin",   name: "Aqua Shark Fin" }
+    { id: "shark_fin",   name: "Aqua Shark Fin" },
+    { id: "dev_seraph",  name: "Silver Sovereign Aura", icon: "👑", devOnly: true }
   ],
   neckItems: [
     { id: "none",        name: "None" },

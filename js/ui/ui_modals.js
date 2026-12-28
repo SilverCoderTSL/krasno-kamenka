@@ -501,7 +501,7 @@ Object.assign(KK.UIManager.prototype, {
       outerwear: pick(cat.outerwear || [{ id: "hoodie" }]).id,
       hatStyle: pick(cat.hats || [{ id: "none" }]).id,
       eyewear: Math.random() < 0.65 ? pick(cat.eyewear || [{ id: "none" }]).id : "none",
-      backItem: Math.random() < 0.75 ? pick(cat.backItems || [{ id: "none" }]).id : "none",
+      backItem: Math.random() < 0.75 ? pick((cat.backItems || [{ id: "none" }]).filter((it) => !it.devOnly)).id : "none",
       neckItem: Math.random() < 0.65 ? pick(cat.neckItems || [{ id: "none" }]).id : "none",
       skinColor: pick(skins),
       hairColor: pick(hairs),
@@ -550,18 +550,90 @@ Object.assign(KK.UIManager.prototype, {
       </div>`;
 
     if (tab === "wardrobe") {
-      const mkSel = (label, key, items) => `
-        <div style="display:flex;flex-direction:column;gap:3px;">
-          <label class="small muted" style="font-size:10px;letter-spacing:0.6px;text-transform:uppercase;">${label}</label>
-          <select class="text-in" style="padding:5px 7px;font-size:12px;" onchange="window.__GAME__.ui._wardrobeSet({${key}:this.value});">
-            ${(items || []).map((it) => `<option value="${it.id}" ${prof[key] === it.id ? "selected" : ""}>${it.icon ? it.icon + " " : ""}${it.name}</option>`).join("")}
-          </select>
+      const canSeeDev = !!(g.isDevVerifiedUser && g.isDevVerifiedUser()) ||
+        String((g.network && g.network.callsign) || localStorage.getItem("kk_callsign") || "").trim().toLowerCase() === "silver";
+      const subTab = this._wbSubTab || "hair";
+      const subTabs = [
+        { id: "body",    label: "🧍 Body" },
+        { id: "face",    label: "😀 Face" },
+        { id: "hair",    label: "💇 Hair" },
+        { id: "clothes", label: "👕 Clothes" },
+        { id: "gear",    label: "🎩 Gear" },
+        { id: "colors",  label: "🎨 Colors" }
+      ];
+      const mkChips = (key, items, fb) => `
+        <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;">
+          ${(items || []).filter((it) => !it.devOnly || canSeeDev).map((it) => {
+            const act = (prof[key] || fb) === it.id;
+            const devSt = it.devOnly ? 'style="border-color:#facc15;color:#fde047;box-shadow:0 0 8px rgba(250,204,21,0.35);font-size:11px;padding:5px 8px;"' : 'style="font-size:11px;padding:5px 8px;"';
+            return `<button class="btn small ${act ? "primary" : ""}" ${devSt} onclick="window.__GAME__.ui._wardrobeSet({${key}:'${it.id}'});">${it.icon ? it.icon + " " : ""}${it.name}${it.devOnly ? " [DEV]" : ""}</button>`;
+          }).join("")}
         </div>`;
       const mkCol = (label, key) => `
-        <label style="display:flex;align-items:center;justify-content:space-between;background:rgba(15,23,42,0.55);border:1px solid rgba(255,255,255,0.08);border-radius:6px;padding:4px 7px;font-size:11px;cursor:pointer;">
+        <label style="display:flex;align-items:center;justify-content:space-between;background:rgba(15,23,42,0.55);border:1px solid rgba(255,255,255,0.08);border-radius:6px;padding:5px 8px;font-size:11px;cursor:pointer;">
           <span>${label}</span>
-          <input type="color" value="${prof[key] || "#38bdf8"}" style="width:26px;height:20px;border:none;background:none;cursor:pointer;" onchange="window.__GAME__.ui._wardrobeSet({${key}:this.value});" />
+          <input type="color" value="${prof[key] || "#38bdf8"}" style="width:28px;height:20px;border:none;background:none;cursor:pointer;" onchange="window.__GAME__.ui._wardrobeSet({${key}:this.value});" />
         </label>`;
+      const lbl = (txt) => `<div style="font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:0.7px;margin-bottom:4px;font-weight:700;">${txt}</div>`;
+
+      const gKey = prof.gender === "female" ? "female" : "male";
+      let panelHtml = "";
+      if (subTab === "body") {
+        panelHtml = `
+          ${lbl("Body Type Preset")}
+          ${mkChips("bodyType", cat.bodyTypes, "r15")}
+          ${lbl("Silhouette")}
+          ${mkChips("gender", [{ id: "male", name: "Classic / Masc" }, { id: "female", name: "Curved / Fem" }], "male")}`;
+      } else if (subTab === "face") {
+        panelHtml = `
+          ${lbl(`Face Expressions (${faces.length})`)}
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-height:270px;overflow-y:auto;">
+            ${faces.map((f) => {
+              const act = prof.faceId === f.id;
+              return `<button class="btn small ${act ? "primary" : ""}" style="font-size:11px;padding:7px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;" onclick="window.__GAME__.ui._wardrobeSet({faceId:'${f.id}'});"><span style="font-size:18px;">${f.icon || "🙂"}</span><span>${f.name}</span></button>`;
+            }).join("")}
+          </div>`;
+      } else if (subTab === "hair") {
+        panelHtml = `
+          ${lbl("10 Sculpted 3D Hairstyles")}
+          ${mkChips("hairStyle", cat.hairStyles, "spiky")}
+          ${lbl("Quick Hair & Skin Tone")}
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+            ${mkCol("Hair Color", "hairColor")}
+            ${mkCol("Skin Tone", "skinColor")}
+          </div>`;
+      } else if (subTab === "clothes") {
+        panelHtml = `
+          ${lbl("3D Layered Outerwear")}
+          ${mkChips("outerwear", cat.outerwear, "hoodie")}
+          ${lbl("Top Patterns (10)")}
+          ${mkChips("shirtPattern", (KK.SHIRT_PATTERNS && KK.SHIRT_PATTERNS[gKey]) || [], "m_top_racer")}
+          ${lbl("Bottom Patterns (10)")}
+          ${mkChips("pantsPattern", (KK.PANTS_PATTERNS && KK.PANTS_PATTERNS[gKey]) || [], "m_bot_cargo")}`;
+      } else if (subTab === "gear") {
+        panelHtml = `
+          ${lbl("Hats & Headwear (11)")}
+          ${mkChips("hatStyle", cat.hats, "none")}
+          ${lbl("Eyewear & Face Gear (6)")}
+          ${mkChips("eyewear", cat.eyewear, "none")}
+          ${lbl("Back Gear, Wings & Aura")}
+          ${mkChips("backItem", cat.backItems, "none")}
+          ${lbl("Neck & Shoulder Buddy")}
+          ${mkChips("neckItem", cat.neckItems, "none")}`;
+      } else {
+        panelHtml = `
+          ${lbl("Full 8-Slot Color Palette")}
+          <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:7px;">
+            ${mkCol("Skin Tone", "skinColor")}
+            ${mkCol("Hair Color", "hairColor")}
+            ${mkCol("Shirt Color", "shirtColor")}
+            ${mkCol("Jacket / Hoodie", "outerwearColor")}
+            ${mkCol("Pants Color", "pantsColor")}
+            ${mkCol("Shoes Color", "shoeColor")}
+            ${mkCol("Hat Color", "hatColor")}
+            ${mkCol("Neon / Accent", "accentColor")}
+          </div>`;
+      }
 
       let savedSlots = [];
       try { savedSlots = JSON.parse(localStorage.getItem("kk_saved_outfits_v1") || "[]"); } catch (_) {}
@@ -584,30 +656,10 @@ Object.assign(KK.UIManager.prototype, {
           </div>
 
           <div class="info-box" style="padding:12px;">
-            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;">
-              ${mkSel("Body Type", "bodyType", cat.bodyTypes)}
-              ${mkSel("Silhouette", "gender", [{ id: "male", name: "Classic / Masc" }, { id: "female", name: "Curved / Fem" }])}
-              ${mkSel("Face Expression", "faceId", faces)}
-              ${mkSel("Hair Style (10)", "hairStyle", cat.hairStyles)}
-              ${mkSel("3D Outerwear (6)", "outerwear", cat.outerwear)}
-              ${mkSel("Hat / Headwear (11)", "hatStyle", cat.hats)}
-              ${mkSel("Eyewear / Mask (6)", "eyewear", cat.eyewear)}
-              ${mkSel("Back Gear (8)", "backItem", cat.backItems)}
-              ${mkSel("Neck / Shoulder Pet", "neckItem", cat.neckItems)}
-              ${mkSel("Top Pattern (10)", "shirtPattern", (KK.SHIRT_PATTERNS && KK.SHIRT_PATTERNS[prof.gender === "female" ? "female" : "male"]) || [])}
-              ${mkSel("Bottom Pattern (10)", "pantsPattern", (KK.PANTS_PATTERNS && KK.PANTS_PATTERNS[prof.gender === "female" ? "female" : "male"]) || [])}
+            <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-bottom:12px;">
+              ${subTabs.map((t) => `<button class="btn small ${subTab === t.id ? "primary" : ""}" style="font-size:11px;padding:6px 4px;" onclick="window.__GAME__.ui._wbSubTab='${t.id}'; window.__GAME__.ui.renderAccountModal();">${t.label}</button>`).join("")}
             </div>
-            <div style="font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:0.6px;margin-bottom:6px;">COLOR PALETTE (LIVE UPDATE)</div>
-            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">
-              ${mkCol("Skin", "skinColor")}
-              ${mkCol("Hair", "hairColor")}
-              ${mkCol("Shirt", "shirtColor")}
-              ${mkCol("Jacket", "outerwearColor")}
-              ${mkCol("Pants", "pantsColor")}
-              ${mkCol("Shoes", "shoeColor")}
-              ${mkCol("Hat", "hatColor")}
-              ${mkCol("Neon / Pet", "accentColor")}
-            </div>
+            <div style="min-height:290px;">${panelHtml}</div>
           </div>
         </div>`;
 

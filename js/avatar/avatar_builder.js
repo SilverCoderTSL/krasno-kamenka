@@ -531,88 +531,192 @@ KK.AvatarBuilder = {
     const buckle = new THREE.Mesh(SGeo.buckle, SMat.buckle);
     buckle.position.set(0, 0.03, (isFem ? 0.12 : 0.14)); torsoPiv.add(buckle);
 
-    // ── 6 LAYERED 3D OUTERWEAR STYLES (Hoodie, Varsity Jacket, Puffer Vest, Long Coat, Beach Tank) ──
+    // ── 6 ZERO-CLIP LAYERED 3D OUTERWEAR STYLES (Tapered to Match Male & Female Torsos Cleanly!) ──
     const outerStyle = prof.outerwear || (isNpc ? "none" : "hoodie");
     const matOuter = trackOwned(new THREE.MeshStandardMaterial({ color: prof.outerwearColor || "#1e293b", roughness: 0.78 }));
     addThermalMat(matOuter);
-    const oW = isFem ? 0.39 : 0.47, oD = isFem ? 0.25 : 0.29;
+    // Exact outer clearance envelopes beyond torsoM (0.615w x 0.394d) & chestF (0.49w x 0.344d) — ZERO poke-through!
+    const oW = isFem ? 0.50 : 0.62;
+    const oD = isFem ? 0.34 : 0.40;
+    const frontZ = oD * 0.50 + 0.015;
     if (outerStyle === "hoodie") {
-      // Sculpted 3D Hoodie shell + 3D resting hood behind neck + drawstrings + front kangaroo pocket!
-      addPartBox(torsoPiv, oW * 0.98, 0.56, oD * 0.98, matOuter, 0, 0.35, 0);
-      addPartBox(torsoPiv, oW * 0.68, 0.18, 0.05, matOuter, 0, 0.19, oD * 0.50); // kangaroo pocket
-      addPartBox(torsoPiv, 0.30, 0.17, 0.18, matOuter, 0, 0.61, -0.14, -0.25); // 3D resting hood on back!
-      addPartBox(torsoPiv, 0.018, 0.18, 0.018, SMat.whiteSole, -0.055, 0.50, oD * 0.51);
-      addPartBox(torsoPiv, 0.018, 0.18, 0.018, SMat.whiteSole,  0.055, 0.50, oD * 0.51);
+      // Tapered 3D Hoodie shell hugging torso silhouette with +0.025m clean clearance!
+      const hShell = new THREE.Mesh(
+        trackOwned(new THREE.CylinderGeometry(isFem ? 0.242 : 0.312, isFem ? 0.205 : 0.236, 0.61, 8)),
+        matOuter
+      );
+      hShell.scale.set(isFem ? 1.14 : 1.08, 1, isFem ? 0.82 : 0.72);
+      hShell.position.set(0, 0.35, 0); hShell.castShadow = true; torsoPiv.add(hShell);
+      // Hem rib + front kangaroo pocket cleanly outside shell + 3D resting hood behind collar + drawstrings!
+      const hemRib = new THREE.Mesh(trackOwned(new THREE.CylinderGeometry(isFem ? 0.215 : 0.242, isFem ? 0.215 : 0.242, 0.065, 8)), matOuter);
+      hemRib.scale.set(isFem ? 1.14 : 1.08, 1, isFem ? 0.82 : 0.72);
+      hemRib.position.set(0, 0.065, 0); torsoPiv.add(hemRib);
+      addPartBox(torsoPiv, oW * 0.56, 0.17, 0.045, matOuter, 0, 0.19, frontZ - 0.01);
+      addPartBox(torsoPiv, 0.32, 0.16, 0.18, matOuter, 0, 0.62, -oD * 0.42 - 0.04, -0.22); // folded hood behind neck
+      addPartBox(torsoPiv, 0.018, 0.18, 0.018, SMat.whiteSole, -0.06, 0.49, frontZ + 0.01);
+      addPartBox(torsoPiv, 0.018, 0.18, 0.018, SMat.whiteSole,  0.06, 0.49, frontZ + 0.01);
     } else if (outerStyle === "varsity") {
-      // Open Varsity / Bomber Jacket panels showing shirt underneath + collar rib!
+      // Open Varsity / Bomber Jacket cleanly wrapping torso sides & back while showing shirt in front center!
       for (const s of [-1, 1]) {
-        addPartBox(torsoPiv, oW * 0.36, 0.56, oD * 1.02, matOuter, s * (oW * 0.32), 0.35, 0);
-        addPartBox(torsoPiv, 0.032, 0.54, 0.025, SMat.whiteSole, s * (oW * 0.15), 0.35, oD * 0.52);
+        addPartBox(torsoPiv, oW * 0.34, 0.59, oD * 0.96, matOuter, s * (oW * 0.34), 0.35, 0);
+        addPartBox(torsoPiv, 0.032, 0.57, 0.025, SMat.whiteSole, s * (oW * 0.17), 0.35, frontZ);
       }
-      addPartBox(torsoPiv, oW * 0.98, 0.56, 0.08, matOuter, 0, 0.35, -oD * 0.48);
-      addPartBox(torsoPiv, oW * 1.02, 0.06, oD * 1.04, matAccent, 0, 0.08, 0);
+      addPartBox(torsoPiv, oW * 0.96, 0.59, 0.07, matOuter, 0, 0.35, -oD * 0.48);
+      addPartBox(torsoPiv, oW * 1.02, 0.065, oD * 1.00, matAccent, 0, 0.075, 0);
     } else if (outerStyle === "puffer") {
-      // Quilted Street Puffer Vest with horizontal baffles!
+      // 4 Stacked Quilted Rounded Puffer Baffles hugging torso with zero poke-through!
       for (let b = 0; b < 4; b++) {
-        addPartBox(torsoPiv, oW * 1.04, 0.115, oD * 1.08, matOuter, 0, 0.16 + b * 0.125, 0);
+        const rB = (isFem ? 0.225 : 0.268) + b * 0.015;
+        const baf = new THREE.Mesh(trackOwned(new THREE.CylinderGeometry(rB, rB * 0.97, 0.125, 10)), matOuter);
+        baf.scale.set(isFem ? 1.15 : 1.08, 1, isFem ? 0.84 : 0.74);
+        baf.position.set(0, 0.15 + b * 0.132, 0); baf.castShadow = true; torsoPiv.add(baf);
       }
-      addPartBox(torsoPiv, 0.28, 0.08, 0.24, matOuter, 0, 0.65, -0.02);
+      const pCol = new THREE.Mesh(trackOwned(new THREE.CylinderGeometry(0.16, 0.18, 0.09, 10)), matOuter);
+      pCol.position.set(0, 0.66, -0.01); torsoPiv.add(pCol);
     } else if (outerStyle === "trench") {
-      // Open Long Trench Coat panels + flared hem + wide lapels!
+      // Open Long Trench Coat panels cleanly outside torso + flared lower coat tails!
       for (const s of [-1, 1]) {
-        addPartBox(torsoPiv, oW * 0.38, 0.88, oD * 1.02, matOuter, s * (oW * 0.32), 0.20, 0);
+        addPartBox(torsoPiv, oW * 0.35, 0.90, oD * 0.96, matOuter, s * (oW * 0.35), 0.19, 0);
       }
-      addPartBox(torsoPiv, oW * 1.02, 0.88, 0.08, matOuter, 0, 0.20, -oD * 0.48);
-      addPartBox(torsoPiv, 0.34, 0.10, 0.24, matOuter, 0, 0.65, -0.02);
+      addPartBox(torsoPiv, oW * 0.98, 0.90, 0.07, matOuter, 0, 0.19, -oD * 0.48);
+      addPartBox(torsoPiv, 0.36, 0.10, 0.26, matOuter, 0, 0.65, -0.02);
     } else if (outerStyle === "swim") {
-      // Sporty Aqua-Kamenka Beach Tank accent stripe!
-      addPartBox(torsoPiv, oW * 0.96, 0.08, oD * 0.98, matAccent, 0, 0.44, 0);
+      const band = new THREE.Mesh(trackOwned(new THREE.CylinderGeometry(isFem ? 0.22 : 0.275, isFem ? 0.21 : 0.26, 0.09, 8)), matAccent);
+      band.scale.set(isFem ? 1.15 : 1.08, 1, isFem ? 0.82 : 0.72);
+      band.position.set(0, 0.42, 0); torsoPiv.add(band);
     }
 
-    // ── 8 3D BACK ACCESSORIES (Wings, Dual Katanas, Guitar, Backpack, Jetpack, Shark Fin!) ──
+    // ── 9 3D BACK ACCESSORIES (Detailed 12-Feather Angel Wings, Dev Sovereign Aura, Katanas, Guitar, Jetpack!) ──
     let wingL = null, wingR = null;
+    let devRingOuter = null, devRingInner = null, devOrbitGrp = null;
     const backItem = prof.backItem || "none";
-    const backZ = -(isFem ? 0.16 : 0.19);
+    const backZ = -(isFem ? 0.205 : 0.238);
     if (backItem === "backpack") {
-      addPartBox(torsoPiv, 0.34, 0.40, 0.16, matOuter, 0, 0.36, backZ - 0.06);
-      addPartBox(torsoPiv, 0.26, 0.18, 0.07, matAccent, 0, 0.26, backZ - 0.16);
-      addPartBox(torsoPiv, 0.12, 0.03, 0.04, SMat.polGold, 0, 0.57, backZ - 0.06);
+      addPartBox(torsoPiv, 0.36, 0.42, 0.17, matOuter, 0, 0.35, backZ - 0.07);
+      addPartBox(torsoPiv, 0.28, 0.18, 0.07, matAccent, 0, 0.24, backZ - 0.17);
+      addPartBox(torsoPiv, 0.12, 0.03, 0.04, SMat.polGold, 0, 0.57, backZ - 0.07);
     } else if (backItem === "katana") {
       for (const s of [-1, 1]) {
-        const scabbard = addPartBox(torsoPiv, 0.038, 0.92, 0.038, SMat.polTrim, s * 0.04, 0.38, backZ - 0.04, 0, 0, s * 0.48);
-        addPartBox(torsoPiv, 0.044, 0.22, 0.044, matAccent, s * 0.26, 0.78, backZ - 0.04, 0, 0, s * 0.48);
-        addPartBox(torsoPiv, 0.10, 0.022, 0.10, SMat.polGold, s * 0.18, 0.65, backZ - 0.04, 0, 0, s * 0.48);
-        void scabbard;
+        addPartBox(torsoPiv, 0.040, 0.94, 0.040, SMat.polTrim, s * 0.04, 0.38, backZ - 0.04, 0, 0, s * 0.48);
+        addPartBox(torsoPiv, 0.046, 0.22, 0.046, matAccent, s * 0.26, 0.79, backZ - 0.04, 0, 0, s * 0.48);
+        addPartBox(torsoPiv, 0.105, 0.024, 0.105, SMat.polGold, s * 0.18, 0.66, backZ - 0.04, 0, 0, s * 0.48);
       }
     } else if (backItem === "guitar") {
       const gGrp = new THREE.Group();
-      gGrp.position.set(0, 0.36, backZ - 0.06);
+      gGrp.position.set(0, 0.36, backZ - 0.07);
       gGrp.rotation.z = 0.52;
       addPartBox(gGrp, 0.30, 0.36, 0.08, matAccent, 0, -0.14, 0);
       addPartBox(gGrp, 0.065, 0.56, 0.045, SMat.crate, 0, 0.28, 0.01);
       addPartBox(gGrp, 0.10, 0.12, 0.05, SMat.polTrim, 0, 0.58, 0.01);
       addPartBox(gGrp, 0.12, 0.03, 0.09, SMat.whiteSole, 0, -0.18, -0.01);
       torsoPiv.add(gGrp);
-    } else if (backItem === "angel_wings" || backItem === "cyber_wings") {
-      const wMat = backItem === "angel_wings" ? SMat.whiteSole : matAccentGlow;
-      const makeWing = (s) => {
+    } else if (backItem === "angel_wings") {
+      // SCULPTED MULTI-FEATHERED ANGEL WINGS (7 Primary Flight Feathers + 5 Ivory-Gold Inner Coverts per Wing!)
+      const matFeather = trackOwned(new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x222630, roughness: 0.42 }));
+      const matCovert  = trackOwned(new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0x241d0a, roughness: 0.48 }));
+      const makeAngelWing = (s) => {
         const wPiv = new THREE.Group();
-        wPiv.position.set(s * 0.10, 0.48, backZ - 0.03);
-        addPartBox(wPiv, 0.44, 0.18, 0.035, wMat, s * 0.24, 0.08, -0.04, 0, -s * 0.35, s * 0.28);
-        addPartBox(wPiv, 0.38, 0.14, 0.030, wMat, s * 0.20, -0.08, -0.04, 0, -s * 0.35, s * 0.08);
-        addPartBox(wPiv, 0.26, 0.11, 0.025, wMat, s * 0.14, -0.22, -0.03, 0, -s * 0.35, -s * 0.12);
+        wPiv.position.set(s * 0.09, 0.50, backZ - 0.02);
+        // Sculpted golden wing-shoulder joint & sweeping upper arch
+        addPartBox(wPiv, 0.08, 0.08, 0.06, SMat.polGold, s * 0.04, 0.02, 0);
+        addPartBox(wPiv, 0.36, 0.075, 0.042, matFeather, s * 0.20, 0.15, -0.04, 0, -s * 0.28, s * 0.42);
+        addPartBox(wPiv, 0.34, 0.065, 0.036, matFeather, s * 0.44, 0.22, -0.11, 0, -s * 0.38, s * 0.06);
+        // 7 individual overlapping tapered primary flight feathers fanning gracefully outward & downward!
+        for (let f = 0; f < 7; f++) {
+          const u = f / 6;
+          const fLen = 0.54 - u * 0.22;
+          const fx = s * (0.56 - u * 0.32);
+          const fy = 0.16 - u * 0.44;
+          const fz = -0.13 + u * 0.07;
+          const rz = s * (0.28 - u * 0.92);
+          const feather = new THREE.Mesh(SGeo.hairTuft, matFeather);
+          feather.scale.set(fLen * 3.2, 0.48, 0.22);
+          feather.position.set(fx, fy, fz);
+          feather.rotation.set(0, -s * (0.34 - u * 0.14), rz);
+          feather.castShadow = true;
+          wPiv.add(feather);
+        }
+        // 5 warm ivory-gold secondary inner covert feathers for rich layered depth!
+        for (let c = 0; c < 5; c++) {
+          const u = c / 4;
+          const cov = new THREE.Mesh(SGeo.hairTuft, matCovert);
+          cov.scale.set((0.32 - u * 0.10) * 3.0, 0.42, 0.24);
+          cov.position.set(s * (0.36 - u * 0.22), 0.10 - u * 0.28, -0.07 + u * 0.04);
+          cov.rotation.set(0, -s * 0.26, s * (0.22 - u * 0.72));
+          wPiv.add(cov);
+        }
         torsoPiv.add(wPiv);
         return wPiv;
       };
-      wingL = makeWing(1);
-      wingR = makeWing(-1);
+      wingL = makeAngelWing(1);
+      wingR = makeAngelWing(-1);
+    } else if (backItem === "cyber_wings") {
+      const makeCyberWing = (s) => {
+        const wPiv = new THREE.Group();
+        wPiv.position.set(s * 0.10, 0.48, backZ - 0.03);
+        for (let b = 0; b < 4; b++) {
+          addPartBox(wPiv, 0.50 - b * 0.08, 0.065, 0.025, matAccentGlow, s * (0.28 - b * 0.03), 0.14 - b * 0.12, -0.05, 0, -s * 0.34, s * (0.34 - b * 0.22));
+        }
+        torsoPiv.add(wPiv);
+        return wPiv;
+      };
+      wingL = makeCyberWing(1);
+      wingR = makeCyberWing(-1);
+    } else if (backItem === "dev_seraph") {
+      // 👑 DEV-EXCLUSIVE: "SILVER SOVEREIGN AURA" — Counter-Rotating Celestial Gold/Cyan Rings + 6 Radiant Blades + 3 Orbiting Crystals!
+      const matDevGold = trackOwned(new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+      const matDevCyan = trackOwned(new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
+      const auraAnchor = new THREE.Group();
+      auraAnchor.position.set(0, 0.46, backZ - 0.10);
+      torsoPiv.add(auraAnchor);
+
+      // Counter-rotating celestial rings
+      devRingOuter = new THREE.Mesh(trackOwned(new THREE.TorusGeometry(0.56, 0.022, 8, 28)), matDevGold);
+      devRingInner = new THREE.Mesh(trackOwned(new THREE.TorusGeometry(0.42, 0.018, 8, 24)), matDevCyan);
+      // Add 4 diamond star pips around outer ring
+      for (let d = 0; d < 4; d++) {
+        const a = (d / 4) * Math.PI * 2;
+        const pip = new THREE.Mesh(trackOwned(new THREE.OctahedronGeometry(0.055, 0)), matDevCyan);
+        pip.position.set(Math.cos(a) * 0.56, Math.sin(a) * 0.56, 0);
+        devRingOuter.add(pip);
+      }
+      auraAnchor.add(devRingOuter, devRingInner);
+
+      // 6 Sweeping Gold-Tipped Radiant Celestial Wing Blades
+      const makeDevWing = (s) => {
+        const wPiv = new THREE.Group();
+        wPiv.position.set(s * 0.12, 0.04, 0.02);
+        for (let b = 0; b < 3; b++) {
+          const blade = new THREE.Mesh(SGeo.hairTuft, b % 2 === 0 ? matDevGold : matDevCyan);
+          blade.scale.set((0.52 - b * 0.08) * 3.0, 0.36, 0.18);
+          blade.position.set(s * (0.34 - b * 0.05), 0.14 - b * 0.18, -0.04);
+          blade.rotation.set(0, -s * 0.25, s * (0.36 - b * 0.34));
+          wPiv.add(blade);
+        }
+        auraAnchor.add(wPiv);
+        return wPiv;
+      };
+      wingL = makeDevWing(1);
+      wingR = makeDevWing(-1);
+
+      // 3 Orbiting Floating Crystal Shards revolving gently around the Dev!
+      devOrbitGrp = new THREE.Group();
+      devOrbitGrp.position.set(0, 0.52, 0);
+      for (let oi = 0; oi < 3; oi++) {
+        const a = (oi / 3) * Math.PI * 2;
+        const crys = new THREE.Mesh(trackOwned(new THREE.OctahedronGeometry(0.058, 0)), oi === 0 ? matDevGold : matDevCyan);
+        crys.scale.set(0.7, 1.45, 0.7);
+        crys.position.set(Math.cos(a) * 0.56, 0.12 * Math.sin(a * 2), Math.sin(a) * 0.56);
+        devOrbitGrp.add(crys);
+      }
+      torsoPiv.add(devOrbitGrp);
     } else if (backItem === "jetpack") {
-      addPartBox(torsoPiv, 0.30, 0.34, 0.12, SMat.polTrim, 0, 0.38, backZ - 0.04);
+      addPartBox(torsoPiv, 0.32, 0.34, 0.13, SMat.polTrim, 0, 0.38, backZ - 0.05);
       for (const s of [-1, 1]) {
         const tank = new THREE.Mesh(trackOwned(new THREE.CylinderGeometry(0.068, 0.072, 0.44, 10)), SMat.wrench);
-        tank.position.set(s * 0.12, 0.38, backZ - 0.10); torsoPiv.add(tank);
+        tank.position.set(s * 0.12, 0.38, backZ - 0.12); torsoPiv.add(tank);
         const noz = new THREE.Mesh(trackOwned(new THREE.ConeGeometry(0.065, 0.12, 8)), matAccentGlow);
-        noz.position.set(s * 0.12, 0.12, backZ - 0.10); torsoPiv.add(noz);
+        noz.position.set(s * 0.12, 0.12, backZ - 0.12); torsoPiv.add(noz);
       }
     } else if (backItem === "shark_fin") {
       const fin = new THREE.Mesh(trackOwned(new THREE.ConeGeometry(0.14, 0.46, 4)), matAccent);
@@ -622,29 +726,28 @@ KK.AvatarBuilder = {
       torsoPiv.add(fin);
     }
 
-    // ── 5 NECK & SHOULDER BUDDY FLAIR (Gold Chain, Cozy Scarf, Bowtie, Mini Shiba Shoulder Pet!) ──
+    // ── 5 NECK & SHOULDER BUDDY FLAIR (Cleanly Seated Outside Outerwear!) ──
     let shibaTail = null;
     const neckItem = prof.neckItem || "none";
     if (neckItem === "chain") {
-      const ch = new THREE.Mesh(trackOwned(new THREE.TorusGeometry(0.13, 0.018, 6, 14)), SMat.polGold);
-      ch.rotation.x = Math.PI * 0.42; ch.position.set(0, 0.58, 0.06); torsoPiv.add(ch);
-      addPartBox(torsoPiv, 0.065, 0.065, 0.022, SMat.polGold, 0, 0.45, oD * 0.52);
+      const ch = new THREE.Mesh(trackOwned(new THREE.TorusGeometry(0.145, 0.018, 6, 14)), SMat.polGold);
+      ch.rotation.x = Math.PI * 0.40; ch.position.set(0, 0.59, 0.09); torsoPiv.add(ch);
+      addPartBox(torsoPiv, 0.072, 0.072, 0.024, SMat.polGold, 0, 0.45, frontZ + 0.02);
     } else if (neckItem === "scarf") {
-      const sc = new THREE.Mesh(trackOwned(new THREE.TorusGeometry(0.135, 0.042, 8, 14)), matAccent);
-      sc.rotation.x = Math.PI * 0.5; sc.position.set(0, 0.64, 0); torsoPiv.add(sc);
-      addPartBox(torsoPiv, 0.09, 0.28, 0.035, matAccent, 0.07, 0.48, oD * 0.50, 0, 0, 0.08);
+      const sc = new THREE.Mesh(trackOwned(new THREE.TorusGeometry(0.155, 0.048, 8, 14)), matAccent);
+      sc.rotation.x = Math.PI * 0.5; sc.position.set(0, 0.66, 0); torsoPiv.add(sc);
+      addPartBox(torsoPiv, 0.095, 0.28, 0.036, matAccent, 0.08, 0.48, frontZ + 0.02, 0, 0, 0.08);
     } else if (neckItem === "bowtie") {
-      addPartBox(torsoPiv, 0.14, 0.06, 0.03, matAccent, 0, 0.61, oD * 0.50);
-      addPartBox(torsoPiv, 0.04, 0.04, 0.04, SMat.polGold, 0, 0.61, oD * 0.52);
+      addPartBox(torsoPiv, 0.14, 0.06, 0.03, matAccent, 0, 0.62, frontZ + 0.01);
+      addPartBox(torsoPiv, 0.04, 0.04, 0.04, SMat.polGold, 0, 0.62, frontZ + 0.025);
     } else if (neckItem === "shiba_buddy") {
-      // Adorable Mini 3D Shiba Inu sitting right on your left shoulder!
       const sGrp = new THREE.Group();
-      sGrp.position.set(shoulderX + 0.01, 0.66, 0.01);
+      sGrp.position.set(shoulderX + 0.02, 0.67, 0.01);
       const sFur = trackOwned(new THREE.MeshStandardMaterial({ color: 0xd98a3c, roughness: 0.85 }));
-      addPartBox(sGrp, 0.11, 0.10, 0.16, sFur, 0, 0.05, -0.02); // body
-      addPartBox(sGrp, 0.11, 0.11, 0.11, sFur, 0, 0.14, 0.05);  // head
-      addPartBox(sGrp, 0.07, 0.05, 0.06, SMat.whiteSole, 0, 0.12, 0.10); // snout
-      addPartBox(sGrp, 0.024, 0.020, 0.02, SMat.polTrim, 0, 0.135, 0.13); // nose
+      addPartBox(sGrp, 0.11, 0.10, 0.16, sFur, 0, 0.05, -0.02);
+      addPartBox(sGrp, 0.11, 0.11, 0.11, sFur, 0, 0.14, 0.05);
+      addPartBox(sGrp, 0.07, 0.05, 0.06, SMat.whiteSole, 0, 0.12, 0.10);
+      addPartBox(sGrp, 0.024, 0.020, 0.02, SMat.polTrim, 0, 0.135, 0.13);
       for (const ex of [-0.035, 0.035]) {
         const ear = new THREE.Mesh(trackOwned(new THREE.ConeGeometry(0.024, 0.055, 4)), sFur);
         ear.position.set(ex, 0.21, 0.04); sGrp.add(ear);
@@ -1007,6 +1110,12 @@ KK.AvatarBuilder = {
           wingR.rotation.y = -fl;
         }
         if (shibaTail) shibaTail.rotation.z = Math.sin(now * 9.5) * 0.42;
+        if (devRingOuter) devRingOuter.rotation.z = now * 0.75;
+        if (devRingInner) devRingInner.rotation.z = -now * 1.15;
+        if (devOrbitGrp) {
+          devOrbitGrp.rotation.y = now * 1.35;
+          devOrbitGrp.position.y = 0.52 + Math.sin(now * 2.4) * 0.04;
+        }
         const ex = extra || {};
         const parachuting = !!ex.parachuting;
         const chuteOpen   = !!ex.chuteOpen;
