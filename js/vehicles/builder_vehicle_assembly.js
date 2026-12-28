@@ -2852,7 +2852,7 @@ Object.assign(KK.VehicleBuilder, {
           const apsOn = (state.apsFlashTimer || 0) > 0;
           p140ApsFlash.visible = apsOn;
           if (apsOn && p140ApsFlash.userData && p140ApsFlash.userData.updateApsFx) {
-            p140ApsFlash.userData.updateApsFx(Math.min(1, (state.apsFlashTimer || 0) / 0.65));
+            p140ApsFlash.userData.updateApsFx(Math.min(1, (state.apsFlashTimer || 0) / 0.55), state.apsActiveIdx);
           }
         }
         if (p140XrayAnim && state.xrayActive) {

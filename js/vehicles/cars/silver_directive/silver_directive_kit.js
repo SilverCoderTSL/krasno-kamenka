@@ -201,64 +201,88 @@
       ? corners
       : [[-1.45, 0.95, 1.35], [1.45, 0.95, 1.35], [-1.45, 0.95, -1.75], [1.45, 0.95, -1.75]];
 
-    const matCore = new THREE.MeshBasicMaterial({ color: 0xfff3d1, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
-    const matBlast = new THREE.MeshBasicMaterial({ color: 0xff9f1c, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-    const matRing = new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.68, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-    const matRay = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+    const matCore = new THREE.MeshBasicMaterial({ color: 0xe0f7ff, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, depthWrite: false });
+    const matBlast = new THREE.MeshBasicMaterial({ color: 0xff8c1a, transparent: true, opacity: 0.84, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const matRingOuter = new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const matRingInner = new THREE.MeshBasicMaterial({ color: 0x80f0ff, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const matRay = new THREE.MeshBasicMaterial({ color: 0xfff8e7, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false });
 
     const emitters = [];
     for (let i = 0; i < pts.length; i++) {
       const [cx, cy, cz] = pts[i];
       const em = new THREE.Group();
       em.position.set(cx, cy, cz);
-      const outDir = new THREE.Vector3(cx, 0.25, cz).normalize();
+      const outDir = new THREE.Vector3(cx, 0.22, cz).normalize();
       em.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), outDir);
+      em.visible = false;
 
-      // Directional EFP blast cone + incandescent flash core
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.95, 3.8, 12, 1, true), matBlast);
+      // Focused directional EFP plasma blast cone
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.88, 4.4, 14, 1, true), matBlast);
       cone.rotation.x = -Math.PI * 0.5;
-      cone.position.z = 2.0;
+      cone.position.z = 2.2;
       em.add(cone);
 
-      const core = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), matCore);
+      // High-intensity blue-white radar-cued ignition flash core
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.46, 10, 10), matCore);
       core.position.z = 0.65;
       em.add(core);
 
-      // Expanding tungsten-shrapnel concussion shock ring
-      const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.92, 18), matRing);
-      ring.position.z = 2.6;
-      em.add(ring);
+      // Dual counter-propagating concussion shockwave rings (outer blast + inner pressure wave)
+      const ringOuter = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.98, 22), matRingOuter);
+      ringOuter.position.z = 2.4;
+      em.add(ringOuter);
 
-      // 5 crisp tungsten counter-munition streak rays fanning outward
-      for (let r = 0; r < 5; r++) {
-        const ang = (r / 5) * Math.PI * 2 + i * 0.5;
-        const ray = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.035, 3.6, 5), matRay);
+      const ringInner = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.56, 18), matRingInner);
+      ringInner.position.z = 1.6;
+      em.add(ringInner);
+
+      // 8 crisp tungsten fragmentation streaks fanning in a tight 28-deg directional kill cone
+      const rayGrp = new THREE.Group();
+      for (let r = 0; r < 8; r++) {
+        const ang = (r / 8) * Math.PI * 2 + i * 0.35;
+        const spread = 0.24;
+        const ray = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.032, 4.2, 5), matRay);
         ray.rotation.x = Math.PI * 0.5;
-        ray.rotation.z = Math.cos(ang) * 0.22;
-        ray.position.set(Math.cos(ang) * 0.55, Math.sin(ang) * 0.55, 2.4);
-        em.add(ray);
+        ray.rotation.z = Math.cos(ang) * spread;
+        ray.rotation.y = Math.sin(ang) * spread;
+        ray.position.set(Math.cos(ang) * 0.48, Math.sin(ang) * 0.48, 2.5);
+        rayGrp.add(ray);
       }
+      em.add(rayGrp);
 
       grp.add(em);
-      emitters.push({ em, cone, core, ring });
+      emitters.push({ em, cone, core, ringOuter, ringInner, rayGrp, pos: [cx, cy, cz], outDir });
     }
 
-    grp.userData.updateApsFx = (fracRemaining) => {
+    grp.userData.apsEmitters = emitters;
+    grp.userData.updateApsFx = (fracRemaining, activeIdx) => {
       const f = Math.max(0, Math.min(1, fracRemaining || 0));
       const prog = 1.0 - f; // 0 = ignition, 1 = dissipated
-      matCore.opacity = Math.max(0, f * 1.15);
-      matBlast.opacity = Math.max(0, f * 0.85);
-      matRing.opacity = Math.max(0, f * 0.72);
-      matRay.opacity = Math.max(0, f * 0.90);
-      const coneScaleZ = 0.45 + prog * 1.55;
-      const coneScaleXY = 0.40 + prog * 1.25;
-      const ringScale = 0.55 + prog * 2.45;
+      const selIdx = (typeof activeIdx === "number" && activeIdx >= 0 && activeIdx < emitters.length) ? activeIdx : 0;
+
+      matCore.opacity = Math.max(0, Math.min(1, f * 1.35));
+      matBlast.opacity = Math.max(0, f * 0.90);
+      matRingOuter.opacity = Math.max(0, f * 0.80);
+      matRingInner.opacity = Math.max(0, f * 0.85);
+      matRay.opacity = Math.max(0, f * 0.95);
+
+      const coneScaleZ = 0.40 + prog * 1.75;
+      const coneScaleXY = 0.35 + prog * 1.35;
+      const outerScale = 0.50 + prog * 2.85;
+      const innerScale = 0.40 + prog * 1.95;
+
       for (let i = 0; i < emitters.length; i++) {
         const e = emitters[i];
+        const isHit = (i === selIdx);
+        e.em.visible = isHit;
+        if (!isHit) continue;
         e.cone.scale.set(coneScaleXY, coneScaleZ, coneScaleXY);
-        e.core.scale.setScalar(0.5 + f * 0.9);
-        e.ring.scale.setScalar(ringScale);
-        e.ring.position.z = 1.4 + prog * 4.2;
+        e.core.scale.setScalar(0.45 + f * 1.05);
+        e.ringOuter.scale.setScalar(outerScale);
+        e.ringOuter.position.z = 1.4 + prog * 4.8;
+        e.ringInner.scale.setScalar(innerScale);
+        e.ringInner.position.z = 0.9 + prog * 3.2;
+        e.rayGrp.scale.set(0.65 + prog * 0.95, 0.65 + prog * 0.95, 0.55 + prog * 1.45);
       }
     };
 

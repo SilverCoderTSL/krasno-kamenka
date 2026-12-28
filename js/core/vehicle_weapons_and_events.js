@@ -390,7 +390,7 @@ Object.assign(KK.Game.prototype, {
     if (vs.vehicleId !== "t72" && vs.vehicleId !== "harimau" && !isTm) return;
     if (isTm && vs.t72ApAmmo === undefined) {
       vs.t72ApAmmo = 28; vs.t72HeAmmo = 22; vs.t72CoaxAmmo = 450;
-      vs.t72SmokeCharges = this.vehicle.spec.hasSmoke ? 6 : 0;
+      vs.t72SmokeCharges = 6;
     }
     if (this.turretPopActive || vs.burnedOut || (this.tankCrew && (this.tankCrew.gunner <= 0 || this.tankCrew.incapacitated))) {
       if (this.audio && this.audio.playThermalClick) this.audio.playThermalClick();

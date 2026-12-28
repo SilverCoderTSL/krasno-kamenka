@@ -180,18 +180,72 @@ Object.assign(KK.Game.prototype, {
     if (this.gasStations && runSlowPoi) this.gasStations.update(poiDt, this.vehicle, this.particles, focusGx, focusGz);
     if (this.apsFlashTimer > 0) this.apsFlashTimer = Math.max(0, this.apsFlashTimer - dt);
 
-    if ((this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) && this.cryptids && this.cryptids.projectiles) {
-      for (let i = this.cryptids.projectiles.length - 1; i >= 0; i--) {
-        const pr = this.cryptids.projectiles[i];
-        if (Math.hypot(pr.gx - this.vehicle.pos.x, pr.gz - this.vehicle.pos.z) < 26) {
-          this.apsFlashTimer = 0.45;
-          if (this.audio.playApsIntercept) this.audio.playApsIntercept();
-          this.particles.emitCrashBurst(pr.gx, pr.gy, pr.gz, 1.3, "rock", this.weather.weather);
+    if (!this.onFoot && this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst && this._fireDirectionalApsIntercept) {
+      const vxA = this.vehicle.pos.x, vyA = this.vehicle.pos.y, vzA = this.vehicle.pos.z;
+      let bestThreat = null, bestDist = Infinity;
+
+      // 1. Incoming cryptid projectiles (34m engagement envelope)
+      if (this.cryptids && Array.isArray(this.cryptids.projectiles)) {
+        for (let i = 0; i < this.cryptids.projectiles.length; i++) {
+          const pr = this.cryptids.projectiles[i];
+          const d = Math.hypot(pr.gx - vxA, pr.gz - vzA);
+          if (d < 34 && d < bestDist) {
+            bestDist = d;
+            bestThreat = { kind: "cryptid", idx: i, obj: pr, x: pr.gx, y: pr.gy, z: pr.gz, label: "PROJECTILE" };
+          }
+        }
+      }
+      // 2. Incoming Bastion-140 coastal/flak shells (44m engagement envelope)
+      if (this.aiFortress && Array.isArray(this.aiFortress.activeShells)) {
+        for (let i = 0; i < this.aiFortress.activeShells.length; i++) {
+          const sh = this.aiFortress.activeShells[i];
+          const d = Math.hypot(sh.gx - vxA, sh.gz - vzA);
+          if (d < 44 && d < bestDist) {
+            bestDist = d;
+            bestThreat = { kind: "fortress", idx: i, obj: sh, x: sh.gx, y: sh.gy, z: sh.gz, label: "COASTAL SHELL" };
+          }
+        }
+      }
+      // 3. Incoming guided missiles approaching our tank (46m engagement envelope)
+      if (this.planes && Array.isArray(this.planes.activeMissiles)) {
+        for (let i = 0; i < this.planes.activeMissiles.length; i++) {
+          const ms = this.planes.activeMissiles[i];
+          if (!ms || ms.fromLocalTank) continue;
+          const mx = ms.gx !== undefined ? ms.gx : (ms.x || 0);
+          const my = ms.gy !== undefined ? ms.gy : (ms.y || vyA + 2);
+          const mz = ms.gz !== undefined ? ms.gz : (ms.z || 0);
+          const d = Math.hypot(mx - vxA, mz - vzA);
+          if (d < 46 && d < bestDist) {
+            bestDist = d;
+            bestThreat = { kind: "missile", idx: i, obj: ms, x: mx, y: my, z: mz, label: "MISSILE" };
+          }
+        }
+      }
+
+      if (bestThreat && this._fireDirectionalApsIntercept(bestThreat.x, bestThreat.y, bestThreat.z, bestThreat.label, { auto: true })) {
+        if (bestThreat.kind === "cryptid") {
+          const pr = bestThreat.obj;
           if (pr.mesh) {
             this.scene.remove(pr.mesh);
             if (this._disposeObject3D) this._disposeObject3D(pr.mesh);
           }
-          this.cryptids.projectiles.splice(i, 1);
+          this.cryptids.projectiles.splice(bestThreat.idx, 1);
+        } else if (bestThreat.kind === "fortress") {
+          const sh = bestThreat.obj;
+          if (sh.mesh) {
+            sh.mesh.visible = false;
+            const pool = this.aiFortress._shellPool && this.aiFortress._shellPool[sh.kind];
+            if (pool && pool.length < 48) pool.push(sh.mesh);
+            else this.scene.remove(sh.mesh);
+          }
+          this.aiFortress.activeShells.splice(bestThreat.idx, 1);
+        } else if (bestThreat.kind === "missile") {
+          const ms = bestThreat.obj;
+          if (ms.mesh) {
+            this.scene.remove(ms.mesh);
+            if (this._disposeObject3D) this._disposeObject3D(ms.mesh);
+          }
+          this.planes.activeMissiles.splice(bestThreat.idx, 1);
         }
       }
     }

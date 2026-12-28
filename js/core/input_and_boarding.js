@@ -588,10 +588,11 @@ Object.assign(KK.Game.prototype, {
         }
         // v18.3 Garage is strictly [F] only — [G] is exclusively military/flare!
         const vidG = this.vehicle.vState.vehicleId;
-        const isTmSm = !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isTonkMuseum && this.vehicle.spec.hasSmoke);
+        const spG = this.vehicle && this.vehicle.spec;
         const _aaCapG = KK.getVehicleCapabilities ? KK.getVehicleCapabilities(vidG) : null;
-        if (!this.onFoot && (vidG === "t72" || vidG === "harimau" || isTmSm)) this.launchT72Smoke();
-        else if (!this.onFoot && this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) this.triggerDonnerschildAps();
+        const isNonApsTank = !!(spG && spG.isTracked && !spG.isSchreckensfurst && !(_aaCapG && _aaCapG.hasAaRadar) && vidG !== "bm21");
+        if (!this.onFoot && (vidG === "t72" || vidG === "harimau" || isNonApsTank)) this.launchT72Smoke();
+        else if (!this.onFoot && spG && spG.isSchreckensfurst) this.triggerDonnerschildAps();
         else if (!this.onFoot && _aaCapG && _aaCapG.hasAaRadar) {
           this.shilkaRadarOn = !this.shilkaRadarOn;
           this.audio.playThermalClick();

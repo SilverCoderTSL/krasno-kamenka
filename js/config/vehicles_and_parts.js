@@ -2299,11 +2299,11 @@ KK.ensurePartsInitialized = function(vState) {
   if (typeof vState.t72HeAmmo !== "number") vState.t72HeAmmo = (vState.vehicleId === "t72") ? 18 : (_isTmInit ? 25 : 0);
   if (typeof vState.t72ApAmmo !== "number") vState.t72ApAmmo = (vState.vehicleId === "t72") ? 14 : (_isTmInit ? 35 : 0);
   if (typeof vState.t72CoaxAmmo !== "number") vState.t72CoaxAmmo = (vState.vehicleId === "t72") ? 300 : (_isTmInit ? 600 : 0);
-  if (typeof vState.t72SmokeCharges !== "number") vState.t72SmokeCharges = (vState.vehicleId === "t72") ? 4 : ((_isTmInit && _spInit.hasSmoke) ? 6 : 0);
+  if (typeof vState.t72SmokeCharges !== "number") vState.t72SmokeCharges = (vState.vehicleId === "t72") ? 4 : (_isTmInit ? 6 : 0);
   if (!vState.t72ShellType) vState.t72ShellType = _isTmInit ? "ap" : "he";
   if (_isTmInit && vState.t72HeAmmo === 0 && vState.t72ApAmmo === 0 && vState.t72CoaxAmmo === 0 && !vState._tmAmmoInited) {
     vState.t72ApAmmo = 35; vState.t72HeAmmo = 25; vState.t72CoaxAmmo = 600;
-    vState.t72SmokeCharges = _spInit.hasSmoke ? 6 : 0;
+    vState.t72SmokeCharges = 6;
     vState.t72ShellType = "ap";
     vState._tmAmmoInited = true;
   }
@@ -2394,7 +2394,7 @@ KK.createDefaultVehicleState = function(vehicleId) {
   if (spec.id === "harimau") {
     st.t72HeAmmo = 22; st.t72ApAmmo = 16; st.t72CoaxAmmo = 400; st.t72SmokeCharges = 6; st.t72ShellType = "he";
   } else if (spec.isTonkMuseum) {
-    st.t72ApAmmo = 35; st.t72HeAmmo = 25; st.t72CoaxAmmo = 600; st.t72SmokeCharges = spec.hasSmoke ? 6 : 0; st.t72ShellType = "ap"; st._tmAmmoInited = true;
+    st.t72ApAmmo = 35; st.t72HeAmmo = 25; st.t72CoaxAmmo = 600; st.t72SmokeCharges = 6; st.t72ShellType = "ap"; st._tmAmmoInited = true;
   } else if (spec.id === "komodo_turret") {
     st.btrAmmo = 180;
   } else if (spec.id === "komodo_std") {

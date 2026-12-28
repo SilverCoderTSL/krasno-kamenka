@@ -1133,7 +1133,9 @@ Object.assign(KK.UIManager.prototype, {
         const rRem = game.t72ReloadTimer || 0, rTot = game.t72ReloadTotal || (isEisenHud ? 4.4 : 4.8);
         const rPct = rRem > 0 ? Math.max(0, Math.min(100, (1 - rRem / rTot) * 100)) : 100;
         const thLbl = ["DAY", "TRI-FLIR", "RED NVD"][thMode];
-        const apsLeft = game._apsCharges !== undefined ? game._apsCharges : 6;
+        const apsMax = game._getApsMaxCharges ? game._getApsMaxCharges(vid) : 16;
+        const apsLeft = game._getApsCharges ? game._getApsCharges(vs) : (vs.apsCharges !== undefined ? vs.apsCharges : apsMax);
+        const apsCol = (game.apsFlashTimer > 0) ? "#ffffff" : (apsLeft > Math.ceil(apsMax * 0.25) ? "#00f5ff" : (apsLeft > 0 ? "#ffb703" : "#ef4444"));
         htmlM = `
           <div class="mil-row-top">
             <span class="mil-title" style="color:#ff5c77;">${vid === "pzkpfw_tiger_m" ? "88mm KwK 36/M ETC" : (vid === "pzkpfw_kingtiger_m" ? "88mm KwK 43/M L/71" : (isMausHud ? "128mm KwK 44/M ETC" : (isEisenHud ? "TWIN Rh-140/56 ETC" : "Rh-140/56 ETC")))}</span>
@@ -1141,7 +1143,7 @@ Object.assign(KK.UIManager.prototype, {
             ${lockPill}
           </div>
           <div class="mil-chips">${shells.map(([n, id, nm, cnt]) => `<span class="mil-chip clickable ${curSh === id ? "active" : ""}" onclick="window.__GAME__ && window.__GAME__.selectTankShellSlot(${n})">${nm} <b>${cnt}</b></span>`).join("")}</div>
-          <div class="mil-sub">[R] Switch • ${(isMausHud || vid === "pzkpfw_tiger_m" || vid === "pzkpfw_kingtiger_m") ? "30mm RWS" : (isEisenHud ? "30mm CIWS" : "40mm")}: <b>${vs.p140AutoAmmo || 0}</b> • APS [G]: <b style="color:${apsLeft > 0 ? "#00f5ff" : "#ef4444"};">${apsLeft}/6</b> • <b>${thLbl}</b></div>`;
+          <div class="mil-sub">[R] Switch • ${(isMausHud || vid === "pzkpfw_tiger_m" || vid === "pzkpfw_kingtiger_m") ? "30mm RWS" : (isEisenHud ? "30mm CIWS" : "40mm")}: <b>${vs.p140AutoAmmo || 0}</b> • AUTO-APS [G]: <b style="color:${apsCol};">${apsLeft}/${apsMax}</b> • <b>${thLbl}</b></div>`;
       } else if (vid === "t72") {
         const curSh = vs.t72ShellType || "ap";
         const shells = [[1, "ap", "APFSDS", vs.t72ApAmmo || 0], [2, "he", "HE-FRAG", vs.t72HeAmmo || 0]];
@@ -1157,7 +1159,7 @@ Object.assign(KK.UIManager.prototype, {
             ${lockPill}
           </div>
           <div class="mil-chips">${shells.map(([n, id, nm, cnt]) => `<span class="mil-chip clickable ${curSh === id ? "active" : ""}" onclick="window.__GAME__ && window.__GAME__.selectTankShellSlot(${n})">${nm} <b>${cnt}</b></span>`).join("")}</div>
-          <div class="mil-sub">[R] Shell • 14.5mm: <b>${vs.t72CoaxAmmo || 0}</b> • Smoke: <b>${vs.t72SmokeCharges || 0}</b> • ${thLbl}${vs.upgrades.t72Snorkel ? ` • Snorkel [6]: <b>${snOn ? "UP" : "STOWED"}</b>` : ""}</div>`;
+          <div class="mil-sub">[R] Shell • 14.5mm: <b>${vs.t72CoaxAmmo || 0}</b> • Smoke [G]: <b>${vs.t72SmokeCharges || 0}</b> • ${thLbl}${vs.upgrades.t72Snorkel ? ` • Snorkel [6]: <b>${snOn ? "UP" : "STOWED"}</b>` : ""}</div>`;
       } else if (vid === "harimau") {
         const curSh = vs.t72ShellType || "ap";
         const shells = [[1, "ap", "APFSDS", vs.t72ApAmmo || 0], [2, "he", "HE-FRAG", vs.t72HeAmmo || 0]];
@@ -1171,7 +1173,7 @@ Object.assign(KK.UIManager.prototype, {
             ${lockPill}
           </div>
           <div class="mil-chips">${shells.map(([n, id, nm, cnt]) => `<span class="mil-chip clickable ${curSh === id ? "active" : ""}" onclick="window.__GAME__ && window.__GAME__.selectTankShellSlot(${n})">${nm} <b>${cnt}</b></span>`).join("")}</div>
-          <div class="mil-sub">[R] Shell • Coax MG: <b>${vs.t72CoaxAmmo || 0}</b> • Smoke: <b>${vs.t72SmokeCharges || 0}</b> • ${thLbl}</div>`;
+          <div class="mil-sub">[R] Shell • Coax MG: <b>${vs.t72CoaxAmmo || 0}</b> • Smoke [G]: <b>${vs.t72SmokeCharges || 0}</b> • ${thLbl}</div>`;
       } else if (vid === "shilka" || (game.vehicle && game.vehicle.spec && game.vehicle.spec.isAaVehicle)) {
         const cAA = KK.getVehicleCaps ? KK.getVehicleCaps(vid) : null;
         const thLbl = ["DAY", "FLIR", "NVG"][thMode];
@@ -1204,7 +1206,8 @@ Object.assign(KK.UIManager.prototype, {
           <div class="mil-sub">${hints.join(" • ")}</div>`;
       } else if (game.vehicle && game.vehicle.spec && game.vehicle.spec.isTonkMuseum) {
         const tmSp = game.vehicle.spec;
-        if (vs.t72ApAmmo === undefined) { vs.t72ApAmmo = 28; vs.t72HeAmmo = 22; vs.t72CoaxAmmo = 450; vs.t72SmokeCharges = tmSp.hasSmoke ? 6 : 0; }
+        if (vs.t72ApAmmo === undefined) { vs.t72ApAmmo = 28; vs.t72HeAmmo = 22; vs.t72CoaxAmmo = 450; vs.t72SmokeCharges = 6; }
+        if (vs.t72SmokeCharges === undefined) vs.t72SmokeCharges = 6;
         const curSh = vs.t72ShellType || "ap";
         const shells = [
           [1, "ap", tmSp.ammoLabelAP || "AP", vs.t72ApAmmo || 0],
@@ -1220,7 +1223,7 @@ Object.assign(KK.UIManager.prototype, {
             ${lockPill}
           </div>
           <div class="mil-chips">${shells.map(([n, id, nm, cnt]) => `<span class="mil-chip clickable ${curSh === id ? "active" : ""}" onclick="window.__GAME__ && window.__GAME__.selectTankShellSlot(${n})">${nm} <b>${cnt}</b></span>`).join("")}</div>
-          <div class="mil-sub">[R] Shell • Coax ${tmSp.coaxCaliberMm || 7.62}mm: <b>${vs.t72CoaxAmmo || 0}</b>${tmSp.hasSmoke ? ` • Smoke [G]: <b>${vs.t72SmokeCharges || 0}</b>` : ""} • <b>${optLbl}</b></div>`;
+          <div class="mil-sub">[R] Shell • Coax ${tmSp.coaxCaliberMm || 7.62}mm: <b>${vs.t72CoaxAmmo || 0}</b> • Smoke [G]: <b>${vs.t72SmokeCharges || 0}</b> • <b>${optLbl}</b></div>`;
       } else if (vid === "bm21") {
         const fm = vs.bm21FireMode === "salvo" ? "10-ROCKET SALVO" : "SINGLE SHOT";
         htmlM = `

@@ -66,6 +66,7 @@ function createSandbox() {
     normalize() { const l = this.length() || 1; this.x /= l; this.y /= l; this.z /= l; return this; }
     negate() { this.x = -this.x; this.y = -this.y; this.z = -this.z; return this; }
     dot(v) { return this.x * v.x + this.y * v.y + this.z * v.z; }
+    add(v) { this.x += v.x; this.y += v.y; this.z += v.z; return this; }
     addScaledVector(v, s) { this.x += v.x * s; this.y += v.y * s; this.z += v.z * s; return this; }
     applyQuaternion() { return this; } // identity quat for unit tests
     reflect(n) { const d = 2 * this.dot(n); this.x -= d * n.x; this.y -= d * n.y; this.z -= d * n.z; return this; }
@@ -414,6 +415,34 @@ test("StartMenu._computeVehicleTelemetry matches physics.js (no fake NA boost, r
   const t72 = fakeMenu._computeVehicleTelemetry("t72", smSb.KK.createDefaultVehicleState("t72"));
   assert(t72.frontArmorMm >= 400, `t72 frontArmorMm expected >=400, got ${t72.frontArmorMm}`);
   assert(t72.maxSpeedKmh >= 40 && t72.maxSpeedKmh <= 85, `t72 top speed unexpected: ${t72.maxSpeedKmh}`);
+});
+
+test("Automatic directional APS intercepts incoming HE/rockets on closest corner with expanded rounds & non-APS tanks fire smoke", () => {
+  const g140 = makeMockGame({ id: "pzkpfw_140a4", isTracked: true, isSchreckensfurst: true, bodyWidth: 3.8, bodyHeight: 2.3, bodyLen: 7.4 });
+  g140.btrTurretYaw = 0;
+  assert.strictEqual(g140._getApsMaxCharges("pzkpfw_140a4"), 16);
+  assert.strictEqual(g140._getApsMaxCharges("pzkpfw_140_2"), 20);
+  assert.strictEqual(g140._getApsMaxCharges("p1000_ratte"), 32);
+
+  // Incoming rocket from Front-Right (+12, +3, +12) should auto-intercept WITHOUT pressing [G], using emitter 1 (FR)
+  g140._applyIncomingOrdnanceDamage(1, 1.2, 2, "rocket122", 122, false, 12, 3, 12, "peer_x", {
+    selfDirect: true, part: "hull", lx: 1, ly: 1.2, lz: 2, nx: 0, ny: 0, nz: 1
+  });
+  assert.strictEqual(g140.apsActiveIdx, 1, `Expected FR emitter (1) for (+12,+12) threat, got ${g140.apsActiveIdx}`);
+  assert.strictEqual(g140.vehicle.vState.apsCharges, 15, `Expected 15/16 APS charges after intercept, got ${g140.vehicle.vState.apsCharges}`);
+  assert.strictEqual(g140.vehicle.vState.health.body, 100, "Expected auto-APS intercept to prevent hull damage");
+
+  // Threat from Rear-Left (-15, +2, -15) should select emitter 2 (RL)
+  const qRL = g140._selectClosestApsQuadrant(-15, 2, -15);
+  assert.strictEqual(qRL.idx, 2, `Expected RL emitter (2) for (-15,-15) threat, got ${qRL.idx}`);
+
+  // Non-APS museum tank (no hasSmoke flag) can deploy smoke grenades via launchT72Smoke()
+  const gTank = makeMockGame({ id: "sherman_m4", isTracked: true, isTonkMuseum: true });
+  gTank.audio.playSmokePop = () => {};
+  gTank._spawnSmokeScreenAt = () => { gTank._smokeSpawned = true; };
+  gTank.launchT72Smoke();
+  assert.strictEqual(gTank._smokeSpawned, true, "Expected non-APS tracked tank to spawn smoke screen");
+  assert.strictEqual(gTank.vehicle.vState.t72SmokeCharges, 5, "Expected 5/6 smoke charges remaining");
 });
 
 if (process.exitCode) {

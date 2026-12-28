@@ -115,19 +115,25 @@ Object.assign(KK.Game.prototype, {
       } else if (spK && spK.isTonkMuseum) {
         const tmSt = this.ownedVehicles[k];
         tmSt.t72ApAmmo = 35; tmSt.t72HeAmmo = 25; tmSt.t72CoaxAmmo = 600;
-        tmSt.t72SmokeCharges = spK.hasSmoke ? 6 : 0;
+        tmSt.t72SmokeCharges = 6;
         tmSt._tmAmmoInited = true;
+      } else if (spK && spK.isSchreckensfurst) {
+        this.ownedVehicles[k].apsCharges = this._getApsMaxCharges(k);
       }
     }
     this.ammoRackLIntact = true; this.ammoRackRIntact = true;
-    if (this.ownedVehicles.pzkpfw_140a4) { const p = this.ownedVehicles.pzkpfw_140a4; p.p140ApAmmo = 14; p.p140HeshAmmo = 10; p.p140ThermAmmo = 8; p.p140RlgAmmo = 8; p.p140AutoAmmo = 240; }
-    if (this.ownedVehicles.pzkpfw_140_2) { const e = this.ownedVehicles.pzkpfw_140_2; e.p140ApAmmo = 28; e.p140HeshAmmo = 20; e.p140ThermAmmo = 16; e.p140RlgAmmo = 16; e.p140SiegeRockets = 18; e.p140AutoAmmo = 600; }
-    if (this.ownedVehicles.pzkpfw_maus_m) { const m = this.ownedVehicles.pzkpfw_maus_m; m.p140ApAmmo = 28; m.p140HeshAmmo = 20; m.p140ThermAmmo = 16; m.p140RlgAmmo = 16; m.p140AutoAmmo = 450; }
-    if (this.ownedVehicles.pzkpfw_tiger_m) { const t = this.ownedVehicles.pzkpfw_tiger_m; t.p140ApAmmo = 20; t.p140HeshAmmo = 14; t.p140ThermAmmo = 10; t.p140RlgAmmo = 10; t.p140AutoAmmo = 350; }
-    if (this.ownedVehicles.pzkpfw_kingtiger_m) { const kt = this.ownedVehicles.pzkpfw_kingtiger_m; kt.p140ApAmmo = 24; kt.p140HeshAmmo = 16; kt.p140ThermAmmo = 12; kt.p140RlgAmmo = 12; kt.p140AutoAmmo = 400; }
-    if (this.ownedVehicles.p1000_ratte) { const rt = this.ownedVehicles.p1000_ratte; rt.p140ApAmmo = 64; rt.p140HeshAmmo = 48; rt.p140ThermAmmo = 32; rt.p140RlgAmmo = 32; rt.p140SiegeRockets = 40; rt.p140AutoAmmo = 1200; }
+    if (this.ownedVehicles.pzkpfw_140a4) { const p = this.ownedVehicles.pzkpfw_140a4; p.p140ApAmmo = 14; p.p140HeshAmmo = 10; p.p140ThermAmmo = 8; p.p140RlgAmmo = 8; p.p140AutoAmmo = 240; p.apsCharges = this._getApsMaxCharges("pzkpfw_140a4"); }
+    if (this.ownedVehicles.pzkpfw_140_2) { const e = this.ownedVehicles.pzkpfw_140_2; e.p140ApAmmo = 28; e.p140HeshAmmo = 20; e.p140ThermAmmo = 16; e.p140RlgAmmo = 16; e.p140SiegeRockets = 18; e.p140AutoAmmo = 600; e.apsCharges = this._getApsMaxCharges("pzkpfw_140_2"); }
+    if (this.ownedVehicles.pzkpfw_maus_m) { const m = this.ownedVehicles.pzkpfw_maus_m; m.p140ApAmmo = 28; m.p140HeshAmmo = 20; m.p140ThermAmmo = 16; m.p140RlgAmmo = 16; m.p140AutoAmmo = 450; m.apsCharges = this._getApsMaxCharges("pzkpfw_maus_m"); }
+    if (this.ownedVehicles.pzkpfw_tiger_m) { const t = this.ownedVehicles.pzkpfw_tiger_m; t.p140ApAmmo = 20; t.p140HeshAmmo = 14; t.p140ThermAmmo = 10; t.p140RlgAmmo = 10; t.p140AutoAmmo = 350; t.apsCharges = this._getApsMaxCharges("pzkpfw_tiger_m"); }
+    if (this.ownedVehicles.pzkpfw_kingtiger_m) { const kt = this.ownedVehicles.pzkpfw_kingtiger_m; kt.p140ApAmmo = 24; kt.p140HeshAmmo = 16; kt.p140ThermAmmo = 12; kt.p140RlgAmmo = 12; kt.p140AutoAmmo = 400; kt.apsCharges = this._getApsMaxCharges("pzkpfw_kingtiger_m"); }
+    if (this.ownedVehicles.p1000_ratte) { const rt = this.ownedVehicles.p1000_ratte; rt.p140ApAmmo = 64; rt.p140HeshAmmo = 48; rt.p140ThermAmmo = 32; rt.p140RlgAmmo = 32; rt.p140SiegeRockets = 40; rt.p140AutoAmmo = 1200; rt.apsCharges = this._getApsMaxCharges("p1000_ratte"); }
     const curVs = this.vehicle.vState;
     const curSp = this.vehicle && this.vehicle.spec;
+    if (curSp && curSp.isSchreckensfurst) {
+      curVs.apsCharges = this._getApsMaxCharges(curVs.vehicleId);
+      this._apsCharges = curVs.apsCharges;
+    }
     const curCap = KK.getVehicleCaps ? KK.getVehicleCaps(curVs.vehicleId) : null;
     let toastMsg = "Armored Ordnance Resupplied (-$1,800)!";
     if (curVs.vehicleId === "shilka" || (curCap && curCap.isAaVehicle)) {
@@ -142,8 +148,8 @@ Object.assign(KK.Game.prototype, {
       toastMsg = `${(curCap && curCap.aaLabel) || "AA"} FULL RESUPPLY: ${bits.join(" + ")}${cost === 0 ? " (FREE)" : " (-$1,800)"}!`;
     } else if (curSp && curSp.isTonkMuseum) {
       curVs.t72ApAmmo = 35; curVs.t72HeAmmo = 25; curVs.t72CoaxAmmo = 600;
-      curVs.t72SmokeCharges = curSp.hasSmoke ? 6 : 0;
-      toastMsg = `${curSp.gunName} RESUPPLIED: 35x ${curSp.ammoLabelAP}, 25x ${curSp.ammoLabelHE}, 600x Coax (-$1,800)!`;
+      curVs.t72SmokeCharges = 6;
+      toastMsg = `${curSp.gunName} RESUPPLIED: 35x ${curSp.ammoLabelAP}, 25x ${curSp.ammoLabelHE}, 600x Coax & 6x Smoke (-$1,800)!`;
     } else if (curVs.vehicleId === "komodo_turret") {
       curVs.btrAmmo = 180;
       toastMsg = "RESUPPLIED KOMODO CPWS 30mm: 180 rds (-$1,800)!";
@@ -323,25 +329,27 @@ Object.assign(KK.Game.prototype, {
   },
 
   launchT72Smoke() {
-    const isTmSm = !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isTonkMuseum && this.vehicle.spec.hasSmoke);
-    if (this.onFoot || (this.vehicle.vState.vehicleId !== "t72" && this.vehicle.vState.vehicleId !== "harimau" && !isTmSm)) return;
+    const sp = this.vehicle && this.vehicle.spec;
+    const vid = this.vehicle && this.vehicle.vState ? this.vehicle.vState.vehicleId : "";
+    const isNonApsTank = !!(sp && sp.isTracked && !sp.isSchreckensfurst && vid !== "bm21");
+    if (this.onFoot || (vid !== "t72" && vid !== "harimau" && !isNonApsTank)) return;
     const vs = this.vehicle.vState;
-    if (isTmSm && vs.t72SmokeCharges === undefined) vs.t72SmokeCharges = 6;
+    if (vs.t72SmokeCharges === undefined) vs.t72SmokeCharges = (vid === "t72") ? 4 : 6;
     if ((vs.t72SmokeCharges || 0) <= 0) {
-      this.ui.toast("Out of 81mm Tucha Smoke Grenades! Resupply at a Town Garage!", true); return;
+      this.ui.toast("Out of 81mm Smoke Grenades! Resupply at a Town Garage!", true); return;
     }
     vs.t72SmokeCharges--;
     const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(this.vehicle.quat);
-    const yaw = Math.atan2(fwd.x, fwd.z) + this.btrTurretYaw;
+    const yaw = Math.atan2(fwd.x, fwd.z) + (this.btrTurretYaw || 0);
     this._spawnSmokeScreenAt(this.vehicle.pos.x, this.vehicle.pos.y, this.vehicle.pos.z, yaw);
-    this.audio.playSmokePop();
+    if (this.audio && this.audio.playSmokePop) this.audio.playSmokePop();
     // Smoke screen masks you from Klaxon Stalker, Yeti & T-Rex!
     if (this.cryptids) {
       for (const k of ["sirenhead", "yeti", "trex"]) this.cryptids.applyRemoteCounter(k, 2.5);
       if (this.skinwalker) this.skinwalker.repel(this.audio);
     }
-    this.network.send({ type: "smoke_pop", x: +this.vehicle.pos.x.toFixed(1), y: +this.vehicle.pos.y.toFixed(1), z: +this.vehicle.pos.z.toFixed(1), yaw: +yaw.toFixed(2) });
-    this.ui.toast(`81mm TUCHA SMOKE DEPLOYED! (${vs.t72SmokeCharges} salvos left)`);
+    if (this.network) this.network.send({ type: "smoke_pop", x: +this.vehicle.pos.x.toFixed(1), y: +this.vehicle.pos.y.toFixed(1), z: +this.vehicle.pos.z.toFixed(1), yaw: +yaw.toFixed(2) });
+    if (this.ui) this.ui.toast(`81mm SMOKE GRENADES DEPLOYED! (${vs.t72SmokeCharges} salvos left)`);
   },
 
   // PRIMARY: 125mm 2A46M SMOOTHBORE CANNON + 6.5s MECHANICAL CAROUSEL AUTOLOADER!
@@ -1430,28 +1438,18 @@ Object.assign(KK.Game.prototype, {
     const origY = (oy !== undefined && oy !== null && isFinite(oy)) ? oy : hy;
     const origZ = (oz !== undefined && oz !== null && isFinite(oz)) ? oz : hz;
 
-    // 1. DONNERSCHILD APS ACTIVE INTERCEPT (PzKpfw 140A4 mid-air airburst intercept of HE/HESH/Thermobaric/122mm/RLG!)
-    if (is140 && !fromSelf && this.apsFlashTimer > 0 && (isHe || isTherm || isRocket)) {
+    // 1. AUTOMATIC DONNERSCHILD HARD-KILL APS INTERCEPT (mid-air directional EFP intercept of HE/HESH/Thermobaric/Rocket/ATGM!)
+    if (is140 && !fromSelf && (isHe || isTherm || isRocket)) {
       const toSrc = new THREE.Vector3(origX - vx, origY - vy, origZ - vz);
       if (toSrc.lengthSq() < 0.25) toSrc.set(hx - vx, Math.max(1.5, hy - vy), hz - vz);
       if (toSrc.lengthSq() < 0.01) toSrc.set(0, 1, 1);
       toSrc.normalize();
-      const ix = vx + toSrc.x * 6.5, iy = vy + 1.4 + Math.max(0.2, toSrc.y * 4.5), iz = vz + toSrc.z * 6.5;
-      if (this.particles) {
-        this.particles.emitCrashBurst(ix, iy, iz, 1.5, "rock", this.weather.weather);
-        for (let k = 0; k < 14; k++) {
-          this.particles.emitRGB(
-            ix + (Math.random() - 0.5) * 1.4, iy + (Math.random() - 0.5) * 1.2, iz + (Math.random() - 0.5) * 1.4,
-            (Math.random() - 0.5) * 14, 1.5 + Math.random() * 6, (Math.random() - 0.5) * 14,
-            0.38, 0.96, 1.0, 0.42 + Math.random() * 0.22, -4.0, 1.8
-          );
-        }
+      const ix = vx + toSrc.x * 7.2, iy = vy + 1.6 + Math.max(0.2, toSrc.y * 4.5), iz = vz + toSrc.z * 7.2;
+      const apsOk = (this._fireDirectionalApsIntercept && this._fireDirectionalApsIntercept(ix, iy, iz, `${Math.round(caliberMm)}mm ${shell.toUpperCase()}`, { auto: true }));
+      if (apsOk) {
+        this._sendArmorHitAck(shooterPeerId, { outcome: "aps", zone: "APS", shell, cal: Math.round(caliberMm) });
+        return;
       }
-      if (this.audio && this.audio.playApsIntercept) this.audio.playApsIntercept();
-      this.cameraShake = Math.max(this.cameraShake, 0.28);
-      if (this.ui) this.ui.toast(`🛡️ DONNERSCHILD APS INTERCEPTED ${Math.round(caliberMm)}mm ${shell.toUpperCase()} IN MID-AIR!`);
-      this._sendArmorHitAck(shooterPeerId, { outcome: "aps", zone: "APS", shell, cal: Math.round(caliberMm) });
-      return;
     }
 
     // 2. TRANSFORM INCOMING SHOT VECTOR INTO LOCAL VEHICLE FRAME (Exact OBB Face Normals + Directional Zones!)
@@ -2115,76 +2113,197 @@ Object.assign(KK.Game.prototype, {
     return tr;
   },
 
-  triggerDonnerschildAps() {
+  _getApsMaxCharges(vid) {
+    if (vid === "p1000_ratte") return 32;
+    if (vid === "pzkpfw_140_2" || vid === "pzkpfw_maus_m") return 20;
+    return 16;
+  },
+
+  _getApsCharges(vsOverride = null) {
+    const vs = vsOverride || (this.vehicle && this.vehicle.vState);
+    const vid = vs ? vs.vehicleId : "";
+    const maxC = this._getApsMaxCharges(vid);
+    if (vs) {
+      if (typeof vs.apsCharges !== "number") vs.apsCharges = maxC;
+      this._apsCharges = vs.apsCharges;
+      return vs.apsCharges;
+    }
+    if (typeof this._apsCharges !== "number") this._apsCharges = maxC;
+    return this._apsCharges;
+  },
+
+  _selectClosestApsQuadrant(threatX, threatY, threatZ) {
+    const vx = this.vehicle ? this.vehicle.pos.x : 0;
+    const vy = this.vehicle ? this.vehicle.pos.y : 0;
+    const vz = this.vehicle ? this.vehicle.pos.z : 0;
+    const invQ = this._tmpInvQuat ? this._tmpInvQuat.copy(this.vehicle.quat).invert() : this.vehicle.quat.clone().invert();
+    const toThreatLocal = new THREE.Vector3(threatX - vx, threatY - (vy + 2.2), threatZ - vz);
+    if (toThreatLocal.lengthSq() < 0.01) toThreatLocal.set(0, 0.2, 1);
+    toThreatLocal.applyQuaternion(invQ);
+    // Rotate into turret-local frame (undo turret yaw around +Y)
+    const ty = -(this.btrTurretYaw || 0);
+    const cY = Math.cos(ty), sY = Math.sin(ty);
+    const tx = toThreatLocal.x * cY + toThreatLocal.z * sY;
+    const tz = -toThreatLocal.x * sY + toThreatLocal.z * cY;
+    const tDir = new THREE.Vector3(tx, Math.max(-0.2, toThreatLocal.y), tz).normalize();
+
+    // Standard 4 turret corner emitters matching buildHardKillApsRig: 0=FL, 1=FR, 2=RL, 3=RR
+    const corners = [
+      { idx: 0, label: "FL", x: -1.45, y: 2.35, z:  1.35 },
+      { idx: 1, label: "FR", x:  1.45, y: 2.35, z:  1.35 },
+      { idx: 2, label: "RL", x: -1.45, y: 2.35, z: -1.75 },
+      { idx: 3, label: "RR", x:  1.45, y: 2.35, z: -1.75 }
+    ];
+    let best = corners[0], bestDot = -Infinity;
+    for (let i = 0; i < corners.length; i++) {
+      const c = corners[i];
+      const out = new THREE.Vector3(c.x, 0.22, c.z).normalize();
+      const d = out.dot(tDir);
+      if (d > bestDot) { bestDot = d; best = c; }
+    }
+    // Transform selected corner muzzle back into world coordinates
+    const turYaw = this.btrTurretYaw || 0;
+    const cT = Math.cos(turYaw), sT = Math.sin(turYaw);
+    const mxL = best.x * cT + best.z * sT;
+    const mzL = -best.x * sT + best.z * cT;
+    const muzzle = new THREE.Vector3(mxL, best.y, mzL).applyQuaternion(this.vehicle.quat).add(this.vehicle.pos);
+    const dirW = new THREE.Vector3(threatX - muzzle.x, threatY - muzzle.y, threatZ - muzzle.z);
+    if (dirW.lengthSq() < 0.04) {
+      const outL = new THREE.Vector3(best.x * cT + best.z * sT, 0.25, -best.x * sT + best.z * cT).normalize();
+      dirW.copy(outL).applyQuaternion(this.vehicle.quat).normalize();
+    } else {
+      dirW.normalize();
+    }
+    return { idx: best.idx, label: best.label, muzzle, dirW };
+  },
+
+  _fireDirectionalApsIntercept(threatX, threatY, threatZ, threatLabel = "THREAT", opts = {}) {
+    if (!this.vehicle || !this.vehicle.vState) return false;
     const now = performance.now() * 0.001;
-    if (this._apsCharges === undefined) this._apsCharges = 6;
-    if (this._apsCharges <= 0) {
-      if (this.ui) this.ui.toast("⚡ DONNERSCHILD APS DEPLETED (0/6) — Rearm at Garage!", true);
-      return;
+    const vs = this.vehicle.vState;
+    const maxC = this._getApsMaxCharges(vs.vehicleId);
+    const curC = this._getApsCharges(vs);
+    if (curC <= 0) {
+      if (!opts.auto && this.ui) this.ui.toast(`⚡ DONNERSCHILD APS DEPLETED (0/${maxC}) — Rearm at Garage!`, true);
+      return false;
     }
-    if (this._apsCooldownUntil && now < this._apsCooldownUntil) return;
-    this._apsCharges--;
-    this._apsCooldownUntil = now + 3.2;
-    this.apsFlashTimer = 0.65;
+    if (this._apsCooldownUntil && now < this._apsCooldownUntil) return false;
+
+    vs.apsCharges = curC - 1;
+    this._apsCharges = vs.apsCharges;
+    this._apsCooldownUntil = now + (opts.auto ? 0.65 : 1.15);
+
+    const quad = this._selectClosestApsQuadrant(threatX, threatY, threatZ);
+    this.apsActiveIdx = quad.idx;
+    this.apsFlashTimer = 0.55;
     if (this.audio && this.audio.playApsIntercept) this.audio.playApsIntercept();
-    this.cameraShake = Math.max(this.cameraShake || 0, 0.32);
+    this.cameraShake = Math.max(this.cameraShake || 0, 0.28);
 
-    // Physical Hard-Kill Counter-Munition EFP Airbursts around all 4 quadrants (Trophy / Arena-M style!)
-    if (this.vehicle && this.particles) {
-      const vx = this.vehicle.pos.x, vy = this.vehicle.pos.y + 2.3, vz = this.vehicle.pos.z;
-      for (let q = 0; q < 4; q++) {
-        const ang = (q * Math.PI * 0.5) + Math.PI * 0.25 + (this.btrTurretYaw || 0);
-        const dx = Math.sin(ang), dz = Math.cos(ang);
-        const bx = vx + dx * 6.8, by = vy + 1.0, bz = vz + dz * 6.8;
-        if (this._spawnTracerBeam) {
-          this._spawnTracerBeam(vx + dx * 1.6, vy + 0.3, vz + dz * 1.6, bx, by, bz, 0xffd166, 0.075);
-        }
-        // Bright tungsten-shrapnel sparks + crisp cordite airburst smoke puff
-        for (let k = 0; k < 8; k++) {
-          this.particles.emitRGB(
-            bx + (Math.random() - 0.5) * 0.9, by + (Math.random() - 0.5) * 0.8, bz + (Math.random() - 0.5) * 0.9,
-            dx * (8 + Math.random() * 10) + (Math.random() - 0.5) * 9,
-            1.2 + Math.random() * 4.5,
-            dz * (8 + Math.random() * 10) + (Math.random() - 0.5) * 9,
-            1.0, 0.78 + Math.random() * 0.2, 0.28, 0.34 + Math.random() * 0.22, -7.5, 0.75
-          );
-        }
-        this.particles.emitRGB(bx, by, bz, dx * 2.2, 1.6, dz * 2.2, 0.76, 0.74, 0.70, 2.2, 0.4, 1.35);
-      }
+    // Directional Hard-Kill EFP Counter-Munition: single tracer + focused tungsten shrapnel fan + airburst!
+    const mx = quad.muzzle.x, my = quad.muzzle.y, mz = quad.muzzle.z;
+    const dist = Math.hypot(threatX - mx, threatY - my, threatZ - mz);
+    const clampDist = Math.max(5.5, Math.min(dist, 24.0));
+    const ix = mx + quad.dirW.x * clampDist;
+    const iy = my + quad.dirW.y * clampDist;
+    const iz = mz + quad.dirW.z * clampDist;
+
+    if (this._spawnTracerBeam) {
+      this._spawnTracerBeam(mx, my, mz, ix, iy, iz, 0x80f0ff, 0.09);
+      this._spawnTracerBeam(mx, my, mz, ix, iy, iz, 0xffd166, 0.055);
     }
+    if (this.particles) {
+      this.particles.emitCrashBurst(ix, iy, iz, 1.55, "rock", this.weather ? this.weather.weather : "clear");
+      // Focused tungsten shrapnel + cyan-gold plasma flash at the intercept point
+      for (let k = 0; k < 14; k++) {
+        const cyan = (k % 3 === 0);
+        this.particles.emitRGB(
+          ix + (Math.random() - 0.5) * 0.9, iy + (Math.random() - 0.5) * 0.8, iz + (Math.random() - 0.5) * 0.9,
+          quad.dirW.x * (9 + Math.random() * 11) + (Math.random() - 0.5) * 8,
+          1.4 + Math.random() * 5.2,
+          quad.dirW.z * (9 + Math.random() * 11) + (Math.random() - 0.5) * 8,
+          cyan ? 0.45 : 1.0, cyan ? 0.96 : (0.76 + Math.random() * 0.22), cyan ? 1.0 : 0.26,
+          0.34 + Math.random() * 0.22, -6.5, 0.85
+        );
+      }
+      // Crisp cordite airburst smoke puff at launcher & intercept
+      this.particles.emitRGB(mx, my, mz, quad.dirW.x * 2.5, 1.2, quad.dirW.z * 2.5, 0.78, 0.78, 0.76, 1.4, 0.35, 0.95);
+      this.particles.emitRGB(ix, iy, iz, quad.dirW.x * 1.8, 1.8, quad.dirW.z * 1.8, 0.72, 0.72, 0.70, 2.4, 0.45, 1.45);
+    }
+    if (this.ui && !opts.silent) {
+      const modeTag = opts.auto ? "AUTO-APS" : "APS";
+      this.ui.toast(`🛡️ ${modeTag} [${quad.label}] INTERCEPTED ${threatLabel}! (${vs.apsCharges}/${maxC} rds)`);
+    }
+    return true;
+  },
 
-    let intercepted = 0;
-    if (this.cryptids && this.cryptids.projectiles) {
-      for (let i = this.cryptids.projectiles.length - 1; i >= 0; i--) {
+  triggerDonnerschildAps() {
+    if (!this.vehicle || !this.vehicle.vState) return;
+    const vx = this.vehicle.pos.x, vy = this.vehicle.pos.y, vz = this.vehicle.pos.z;
+    // Find nearest threat within 55m so manual [G] fires ONLY the closest corner launcher toward it!
+    let bestThreat = null, bestDist = Infinity;
+    if (this.cryptids && Array.isArray(this.cryptids.projectiles)) {
+      for (let i = 0; i < this.cryptids.projectiles.length; i++) {
         const pr = this.cryptids.projectiles[i];
-        if (Math.hypot(pr.gx - this.vehicle.pos.x, pr.gz - this.vehicle.pos.z) < 48) {
-          this.particles.emitCrashBurst(pr.gx, pr.gy, pr.gz, 1.6, "rock", this.weather.weather);
-          this.scene.remove(pr.mesh);
-          this.cryptids.projectiles.splice(i, 1);
-          intercepted++;
+        const d = Math.hypot(pr.gx - vx, pr.gz - vz);
+        if (d < 52 && d < bestDist) {
+          bestDist = d;
+          bestThreat = { kind: "cryptid", idx: i, obj: pr, x: pr.gx, y: pr.gy, z: pr.gz, label: "PROJECTILE" };
         }
       }
     }
-    // Also intercept incoming Bastion-140 coastal/flak shells within 50m!
     if (this.aiFortress && Array.isArray(this.aiFortress.activeShells)) {
-      for (let i = this.aiFortress.activeShells.length - 1; i >= 0; i--) {
+      for (let i = 0; i < this.aiFortress.activeShells.length; i++) {
         const sh = this.aiFortress.activeShells[i];
-        if (Math.hypot(sh.gx - this.vehicle.pos.x, sh.gz - this.vehicle.pos.z) < 52) {
-          if (this.particles) this.particles.emitCrashBurst(sh.gx, sh.gy, sh.gz, 2.1, "rock", this.weather.weather);
+        const d = Math.hypot(sh.gx - vx, sh.gz - vz);
+        if (d < 55 && d < bestDist) {
+          bestDist = d;
+          bestThreat = { kind: "fortress", idx: i, obj: sh, x: sh.gx, y: sh.gy, z: sh.gz, label: "COASTAL SHELL" };
+        }
+      }
+    }
+    if (this.planes && Array.isArray(this.planes.activeMissiles)) {
+      for (let i = 0; i < this.planes.activeMissiles.length; i++) {
+        const ms = this.planes.activeMissiles[i];
+        if (!ms || ms.fromLocalTank) continue;
+        const mx = ms.gx !== undefined ? ms.gx : (ms.x || 0);
+        const my = ms.gy !== undefined ? ms.gy : (ms.y || vy + 2);
+        const mz = ms.gz !== undefined ? ms.gz : (ms.z || 0);
+        const d = Math.hypot(mx - vx, mz - vz);
+        if (d < 58 && d < bestDist) {
+          bestDist = d;
+          bestThreat = { kind: "missile", idx: i, obj: ms, x: mx, y: my, z: mz, label: "MISSILE" };
+        }
+      }
+    }
+
+    if (bestThreat) {
+      if (this._fireDirectionalApsIntercept(bestThreat.x, bestThreat.y, bestThreat.z, bestThreat.label, { auto: false })) {
+        if (bestThreat.kind === "cryptid") {
+          if (bestThreat.obj.mesh) this.scene.remove(bestThreat.obj.mesh);
+          this.cryptids.projectiles.splice(bestThreat.idx, 1);
+        } else if (bestThreat.kind === "fortress") {
+          const sh = bestThreat.obj;
           if (sh.mesh) {
             sh.mesh.visible = false;
             const pool = this.aiFortress._shellPool && this.aiFortress._shellPool[sh.kind];
             if (pool && pool.length < 48) pool.push(sh.mesh);
             else this.scene.remove(sh.mesh);
           }
-          this.aiFortress.activeShells.splice(i, 1);
-          intercepted++;
+          this.aiFortress.activeShells.splice(bestThreat.idx, 1);
+        } else if (bestThreat.kind === "missile") {
+          if (bestThreat.obj.mesh) this.scene.remove(bestThreat.obj.mesh);
+          this.planes.activeMissiles.splice(bestThreat.idx, 1);
         }
+        if (this.skinwalker) this.skinwalker.repel(this.audio);
       }
+      return;
     }
-    if (this.skinwalker) this.skinwalker.repel(this.audio);
-    if (intercepted > 0 && this.ui) {
-      this.ui.toast(`🛡️ DONNERSCHILD HARD-KILL APS INTERCEPTED ${intercepted} INCOMING THREAT${intercepted > 1 ? "S" : ""}!`);
+
+    // No active projectile nearby: fire a single directional counter-measure pulse along turret aim direction
+    const turYaw = this.btrTurretYaw || 0;
+    const fwdL = new THREE.Vector3(Math.sin(turYaw) * 9.0 + 1.2, 2.8, Math.cos(turYaw) * 9.0).applyQuaternion(this.vehicle.quat).add(this.vehicle.pos);
+    if (this._fireDirectionalApsIntercept(fwdL.x, fwdL.y, fwdL.z, "FORWARD SECTOR", { auto: false })) {
+      if (this.skinwalker) this.skinwalker.repel(this.audio);
     }
   },
 

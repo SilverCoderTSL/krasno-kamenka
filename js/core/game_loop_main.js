@@ -1487,6 +1487,7 @@ Object.assign(KK.Game.prototype, {
     vis.taillightL = vsV.health.taillightL;
     vis.taillightR = vsV.health.taillightR;
     vis.apsFlashTimer = this.apsFlashTimer;
+    vis.apsActiveIdx = this.apsActiveIdx !== undefined ? this.apsActiveIdx : 0;
     vis.isSchreckensfurst = !!spV.isSchreckensfurst;
     vis.braking = veh.braking;
     vis.reversing = veh.reversing;
