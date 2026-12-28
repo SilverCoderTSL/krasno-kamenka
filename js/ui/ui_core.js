@@ -368,8 +368,8 @@ KK.UIManager = class UIManager {
     // On-Foot Actions
     bindQuick("qbtn-foot-inv", () => this.openModal("inventory"));
     bindQuick("qbtn-foot-emote", () => {
-      const wheel = document.getElementById("radial-emote-wheel");
-      if (wheel) wheel.classList.toggle("hidden");
+      if (this.game._radialWheelOpen) this.game.closeRadialEmoteWheel();
+      else this.game.openRadialEmoteWheel(window.innerWidth * 0.5, window.innerHeight * 0.5);
     });
     bindQuick("qbtn-foot-cam", cycleCam);
 

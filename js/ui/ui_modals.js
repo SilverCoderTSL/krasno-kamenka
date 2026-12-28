@@ -2220,16 +2220,74 @@ Object.assign(KK.UIManager.prototype, {
       <button type="button" class="btn small ${tab === id ? "primary" : "ghost"}"
         onclick="window.__GAME__.ui._invTab='${id}'; window.__GAME__.ui.renderInventory();">${lbl}</button>`;
 
-    el.innerHTML = `
+    const topNav = `
       <div class="info-box small" style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           ${tabBtn("all", `🎒 ALL (${items.length})`)}
           ${tabBtn("weapons", `🔫 WEAPONS (${Object.keys(owned).length})`)}
           ${tabBtn("food", `🍲 FOOD & MART`)}
           ${tabBtn("gear", `🔧 TOOLS & GEAR`)}
+          ${tabBtn("emotes", `💃 EMOTES (${(KK.EMOTES_CATALOG || []).length})`)}
         </div>
         ${nearTown ? `<button class="btn accent small" onclick="window.__GAME__.ui.openModal('gunshop');">🔫 GUN SHOP</button>` : ""}
-      </div>
+      </div>`;
+
+    if (tab === "emotes") {
+      const emotes = KK.EMOTES_CATALOG || [];
+      const quick = (g.getQuickEmotes ? g.getQuickEmotes() : (KK.DEFAULT_QUICK_EMOTES || []));
+      const editSlot = (typeof this._emoteEditSlot === "number") ? this._emoteEditSlot : 0;
+      const eCat = this._emoteCat || "All";
+      const cats = ["All", "Social", "Dance & Party", "Chill & RP", "Fun & Action"];
+      const shown = (eCat === "All") ? emotes : emotes.filter((e) => e.cat === eCat);
+
+      el.innerHTML = `
+        ${topNav}
+        <div class="info-box small" style="margin-bottom:8px;border-color:#38bdf8;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:4px;">
+            <b style="color:#38bdf8;">🎡 6-SLOT QUICK RADIAL WHEEL (Left-Click On Foot)</b>
+            <span class="muted">Click a slot below, then click <b>+ SLOT #${editSlot + 1}</b> on any emote!</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:5px;">
+            ${[0, 1, 2, 3, 4, 5].map((si) => {
+              const eid = quick[si] || "wave";
+              const ed = emotes.find((e) => e.id === eid) || { icon: "✨", short: eid };
+              const act = (si === editSlot);
+              return `<button type="button" class="btn small ${act ? "primary" : ""}" style="padding:6px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;"
+                onclick="window.__GAME__.ui._emoteEditSlot=${si}; window.__GAME__.ui.renderInventory();">
+                <span style="font-size:10px;opacity:0.75;">SLOT ${si + 1}</span>
+                <span style="font-size:17px;">${ed.icon}</span>
+                <span style="font-size:10px;font-weight:800;">${ed.short}</span>
+              </button>`;
+            }).join("")}
+          </div>
+        </div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;">
+          ${cats.map((c) => `<button type="button" class="btn small ${eCat === c ? "primary" : "ghost"}" style="font-size:11px;padding:4px 8px;" onclick="window.__GAME__.ui._emoteCat='${c}'; window.__GAME__.ui.renderInventory();">${c}</button>`).join("")}
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;max-height:285px;overflow-y:auto;padding-right:4px;">
+          ${shown.map((em) => {
+            const inSlot = quick.indexOf(em.id);
+            return `
+              <div style="background:rgba(15,23,42,0.72);border:1px solid ${inSlot >= 0 ? "#38bdf8" : "rgba(255,255,255,0.10)"};border-radius:8px;padding:8px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <span style="font-size:20px;">${em.icon}</span>
+                  <div style="min-width:0;">
+                    <div style="font-size:11px;font-weight:800;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${em.name}</div>
+                    <div style="font-size:9px;color:${inSlot >= 0 ? "#38bdf8" : "#94a3b8"};">${inSlot >= 0 ? `★ Wheel Slot #${inSlot + 1}` : em.cat}</div>
+                  </div>
+                </div>
+                <div style="display:flex;gap:4px;">
+                  <button type="button" class="btn primary small" style="flex:1;font-size:10px;padding:4px 3px;" onclick="window.__GAME__.ui.closeAllModals(); if(!window.__GAME__.onFoot){window.__GAME__.ui.toast('Step out of your vehicle [F] to emote!',true);} else { window.__GAME__.selectRadialEmote('${em.id}'); }">▶ PLAY</button>
+                  <button type="button" class="btn small" style="font-size:10px;padding:4px 5px;" onclick="window.__GAME__.setQuickEmoteSlot(${editSlot},'${em.id}'); window.__GAME__.ui.toast('🎡 Assigned ${em.name} to Wheel Slot #${editSlot + 1}!'); window.__GAME__.ui.renderInventory();">+ #${editSlot + 1}</button>
+                </div>
+              </div>`;
+          }).join("")}
+        </div>`;
+      return;
+    }
+
+    el.innerHTML = `
+      ${topNav}
       ${activeBuffTags.length > 0 ? `<div class="info-box small" style="margin-bottom:8px;border-color:#2de08b;color:#a7f3d0;"><b>✨ ACTIVE BOOSTS:</b> ${activeBuffTags.join(" &nbsp;•&nbsp; ")}</div>` : ""}
       <div style="display:grid;grid-template-columns:minmax(0,1.45fr) minmax(220px,1fr);gap:12px;align-items:start;">
         <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;padding:8px;background:rgba(8,13,24,0.72);border:2px solid #334155;border-radius:8px;">

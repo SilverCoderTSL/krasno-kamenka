@@ -294,13 +294,12 @@ KK.AvatarBuilder = {
     blinkLids.visible = false;
     headPiv.add(blinkLids);
 
-    // Helper for clean scaled boxes on any pivot
+    // Helper for clean scaled boxes on any pivot (no shadow-casting on micro-decorations -> 60 FPS!)
     const addPartBox = (parent, w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
       const m = new THREE.Mesh(SGeo.unitBox, mat);
       m.scale.set(w, h, d);
       m.position.set(x, y, z);
       if (rx || ry || rz) m.rotation.set(rx, ry, rz);
-      m.castShadow = true;
       parent.add(m);
       return m;
     };
@@ -328,7 +327,6 @@ KK.AvatarBuilder = {
         m.position.set(x, y, z);
         m.scale.set(sx, sy, sz);
         if (rx || ry || rz) m.rotation.set(rx, ry, rz);
-        m.castShadow = true;
         headPiv.add(m);
         return m;
       };
@@ -336,7 +334,6 @@ KK.AvatarBuilder = {
         const cap = new THREE.Mesh(SGeo.hairCap, matHair);
         cap.position.set(0, hatCoversCrown ? 0.258 : 0.275, -0.008);
         cap.scale.set(hatCoversCrown ? 0.95 : 1.02, hatCoversCrown ? scaleY * 0.72 : scaleY, hatCoversCrown ? 0.96 : 1.04);
-        cap.castShadow = true;
         headPiv.add(cap);
         // Smooth rounded back-of-head volume (zero boxy slab!)
         addTuft(0, 0.215, -0.115, 1.52, 1.25 * backDepth, 0.85, 0, 0, 0, true);
@@ -2342,6 +2339,133 @@ KK.AvatarBuilder = {
             elbowR.rotation.set(-0.85 + bob * 0.22, 0, 0);
             torsoPiv.rotation.z = -bob * 0.08;
             headPiv.rotation.z = bob * 0.10;
+          } else if (ex.emote === "clap") {
+            const c = Math.abs(Math.sin(tE * 0.95));
+            armL.rotation.set(-1.05, -0.45 + c * 0.32, -0.15);
+            elbowL.rotation.set(-0.75, 0, -0.35 + c * 0.25);
+            armR.rotation.set(-1.05,  0.45 - c * 0.32,  0.15);
+            elbowR.rotation.set(-0.75, 0,  0.35 - c * 0.25);
+            headPiv.rotation.x = Math.sin(tE * 0.95) * 0.08;
+          } else if (ex.emote === "thumbs_up") {
+            armR.rotation.set(-1.35, 0.18, 0.12);
+            elbowR.rotation.set(-0.45, 0, 0);
+            armL.rotation.set(0.08, 0, -0.15);
+            torsoPiv.rotation.y = -0.14;
+            headPiv.rotation.y = 0.14;
+          } else if (ex.emote === "bow") {
+            torsoPiv.rotation.x = 0.72;
+            headPiv.rotation.x = 0.22;
+            armR.rotation.set(-0.85, 0.55, 0.25);
+            elbowR.rotation.set(-0.65, 0, 0);
+            armL.rotation.set(0.32, 0, -0.35);
+          } else if (ex.emote === "shrug") {
+            armL.rotation.set(-0.55, -0.25, -0.68);
+            elbowL.rotation.set(-0.95, 0, 0.28);
+            armR.rotation.set(-0.55,  0.25,  0.68);
+            elbowR.rotation.set(-0.95, 0, -0.28);
+            headPiv.rotation.z = 0.22;
+          } else if (ex.emote === "dj_pump") {
+            const p = Math.sin(tE * 0.95);
+            pelvis.position.y = 0.72 + Math.abs(p) * 0.07;
+            legL.rotation.x = -0.18 + Math.abs(p) * 0.14; kneeL.rotation.x = 0.36 - Math.abs(p) * 0.28;
+            legR.rotation.x = -0.18 + Math.abs(p) * 0.14; kneeR.rotation.x = 0.36 - Math.abs(p) * 0.28;
+            armR.rotation.set(-2.45 + p * 0.45, 0.12, 0.18);
+            elbowR.rotation.set(-0.35 + p * 0.25, 0, 0);
+            armL.rotation.set(-1.25, -0.25, -0.45);
+            elbowL.rotation.set(-1.35, 0, 0); // hand on headphones!
+            headPiv.rotation.x = p * 0.18;
+          } else if (ex.emote === "disco") {
+            const d = Math.sin(tE * 0.58);
+            const up = d >= 0;
+            pelvis.position.y = 0.75 + Math.abs(d) * 0.05;
+            torsoPiv.rotation.z = d * 0.18;
+            armR.rotation.set(up ? -2.65 : -0.35, 0.25, up ? 0.48 : -0.42);
+            elbowR.rotation.set(up ? -0.12 : -0.30, 0, 0);
+            armL.rotation.set(-0.25, -0.20, -0.55);
+            elbowL.rotation.set(-0.95, 0, 0.35);
+            legL.rotation.x = d * 0.22; legR.rotation.x = -d * 0.22;
+          } else if (ex.emote === "robot") {
+            const step = Math.floor(now * 4.5) % 4;
+            torsoPiv.rotation.y = (step === 1 ? 0.28 : (step === 3 ? -0.28 : 0));
+            headPiv.rotation.y  = (step === 0 ? 0.35 : (step === 2 ? -0.35 : 0));
+            armL.rotation.set(step % 2 === 0 ? -1.45 : -0.45, 0, -0.25);
+            elbowL.rotation.set(step % 2 === 0 ? -1.25 : -0.15, 0, 0);
+            armR.rotation.set(step % 2 === 1 ? -1.45 : -0.45, 0,  0.25);
+            elbowR.rotation.set(step % 2 === 1 ? -1.25 : -0.15, 0, 0);
+          } else if (ex.emote === "floss") {
+            const fl = Math.sin(tE * 1.15);
+            pelvis.position.x = fl * 0.12;
+            torsoPiv.rotation.z = -fl * 0.16;
+            armL.rotation.set(fl > 0 ? -0.45 : 0.45, 0, -0.35 - fl * 0.55);
+            armR.rotation.set(fl > 0 ? 0.45 : -0.45, 0,  0.35 - fl * 0.55);
+          } else if (ex.emote === "moonwalk") {
+            const mw = Math.sin(tE * 0.65);
+            torsoPiv.rotation.x = 0.16;
+            legL.rotation.x = mw * 0.55; kneeL.rotation.x = Math.max(0, -mw) * 0.72;
+            legR.rotation.x = -mw * 0.55; kneeR.rotation.x = Math.max(0, mw) * 0.72;
+            armL.rotation.set(-0.45 - mw * 0.35, 0, -0.18); elbowL.rotation.set(-0.65, 0, 0);
+            armR.rotation.set(-0.45 + mw * 0.35, 0,  0.18); elbowR.rotation.set(-0.65, 0, 0);
+            headPiv.rotation.x = -0.12;
+          } else if (ex.emote === "sit_ground") {
+            pelvis.position.set(0, 0.20, 0);
+            torsoPiv.rotation.set(-0.08, 0, 0);
+            legL.rotation.set(-1.38, -0.45, -0.35); kneeL.rotation.x = 1.48;
+            legR.rotation.set(-1.38,  0.45,  0.35); kneeR.rotation.x = 1.48;
+            armL.rotation.set(-0.42, 0, -0.24); elbowL.rotation.set(-0.55, 0, 0);
+            armR.rotation.set(-0.42, 0,  0.24); elbowR.rotation.set(-0.55, 0, 0);
+          } else if (ex.emote === "sunbathe") {
+            pelvis.position.set(0, 0.18, 0);
+            pelvis.rotation.set(-1.25, 0, 0);
+            torsoPiv.rotation.set(0.18, 0, 0);
+            legL.rotation.set(-0.22, 0, -0.12); kneeL.rotation.x = 0.55;
+            legR.rotation.set(-0.08, 0,  0.12); kneeR.rotation.x = 0.15;
+            armL.rotation.set(-2.35, 0, -0.65); elbowL.rotation.set(-1.45, 0, 0);
+            armR.rotation.set(-2.35, 0,  0.65); elbowR.rotation.set(-1.45, 0, 0);
+          } else if (ex.emote === "air_guitar") {
+            const strum = Math.sin(tE * 1.45);
+            pelvis.position.y = 0.72 + Math.abs(Math.sin(tE * 0.5)) * 0.04;
+            torsoPiv.rotation.set(0.14, 0.25, -0.12);
+            headPiv.rotation.x = Math.sin(tE * 0.72) * 0.26;
+            armL.rotation.set(-1.05, -0.35, -0.25); elbowL.rotation.set(-0.55, 0, 0);
+            armR.rotation.set(-0.78 + strum * 0.28, 0.42, 0.18); elbowR.rotation.set(-0.95 + strum * 0.25, 0, 0);
+            legL.rotation.x = -0.22; kneeL.rotation.x = 0.44;
+            legR.rotation.x = -0.14; kneeR.rotation.x = 0.28;
+          } else if (ex.emote === "selfie") {
+            torsoPiv.rotation.set(0, -0.25, 0.08);
+            headPiv.rotation.set(-0.08, 0.28, -0.16);
+            armL.rotation.set(-1.68, -0.18, -0.25); elbowL.rotation.set(-0.22, 0, 0);
+            armR.rotation.set(-1.15, 0.22, 0.42); elbowR.rotation.set(-1.15, 0, 0);
+          } else if (ex.emote === "meditate") {
+            pelvis.position.set(0, 0.58 + Math.sin(now * 2.6) * 0.11, 0);
+            torsoPiv.rotation.set(0, 0, 0);
+            headPiv.rotation.set(0.08, 0, 0);
+            legL.rotation.set(-1.35, -0.55, -0.45); kneeL.rotation.x = 1.65;
+            legR.rotation.set(-1.35,  0.55,  0.45); kneeR.rotation.x = 1.65;
+            armL.rotation.set(-0.55, -0.25, -0.45); elbowL.rotation.set(-0.95, 0, 0.35);
+            armR.rotation.set(-0.55,  0.25,  0.45); elbowR.rotation.set(-0.95, 0, -0.35);
+          } else if (ex.emote === "cheers") {
+            const clink = Math.sin(tE * 0.55);
+            armR.rotation.set(-1.85 + clink * 0.18, 0.20, 0.15);
+            elbowR.rotation.set(-0.55, 0, 0);
+            armL.rotation.set(-0.18, 0, -0.18);
+            headPiv.rotation.x = clink * 0.12;
+          } else if (ex.emote === "victory") {
+            const hop = Math.abs(Math.sin(tE * 0.72));
+            pelvis.position.y = 0.78 + hop * 0.34;
+            armL.rotation.set(-2.85, 0, -0.35 - hop * 0.25);
+            armR.rotation.set(-2.85, 0,  0.35 + hop * 0.25);
+            legL.rotation.x = -hop * 0.45; kneeL.rotation.x = hop * 0.75;
+            legR.rotation.x = -hop * 0.45; kneeR.rotation.x = hop * 0.75;
+          } else if (ex.emote === "flex") {
+            const p = Math.sin(tE * 0.6) * 0.08;
+            torsoPiv.rotation.x = -0.10;
+            armL.rotation.set(-0.25, 0, -1.52 + p); elbowL.rotation.set(0, 0, 1.95);
+            armR.rotation.set(-0.25, 0,  1.52 - p); elbowR.rotation.set(0, 0, -1.95);
+          } else if (ex.emote === "facepalm") {
+            torsoPiv.rotation.x = 0.10;
+            headPiv.rotation.set(0.24, Math.sin(tE * 0.55) * 0.24, 0);
+            armR.rotation.set(-1.85, 0.35, -0.15);
+            elbowR.rotation.set(-1.35, 0, 0);
           }
         }
 

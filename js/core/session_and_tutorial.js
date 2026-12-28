@@ -1565,12 +1565,47 @@ Object.assign(KK.Game.prototype, {
     }
   },
 
+  getQuickEmotes() {
+    if (!Array.isArray(this._quickEmotes)) {
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem("kk_quick_emotes_v1") || "null"); } catch (_) {}
+      const def = (KK.DEFAULT_QUICK_EMOTES || ["wave", "salute", "squat", "dance", "kick", "67"]).slice(0, 6);
+      this._quickEmotes = (Array.isArray(saved) && saved.length === 6) ? saved : def;
+    }
+    return this._quickEmotes;
+  },
+
+  setQuickEmoteSlot(slotIdx, emoteId) {
+    const idx = Math.max(0, Math.min(5, slotIdx | 0));
+    const list = this.getQuickEmotes().slice(0, 6);
+    list[idx] = emoteId;
+    this._quickEmotes = list;
+    try { localStorage.setItem("kk_quick_emotes_v1", JSON.stringify(list)); } catch (_) {}
+    this._syncRadialWheelDom();
+  },
+
+  _syncRadialWheelDom() {
+    const el = document.getElementById("radial-emote-wheel");
+    if (!el) return;
+    const slots = this.getQuickEmotes();
+    const cat = KK.EMOTES_CATALOG || [];
+    for (let i = 0; i < 6; i++) {
+      const btn = el.querySelector(`.radial-s${i}`);
+      if (!btn) continue;
+      const eid = slots[i] || "wave";
+      const def = cat.find((e) => e.id === eid) || { id: eid, short: eid.toUpperCase(), icon: "✨" };
+      btn.innerHTML = `<small>${i + 1}</small><span>${def.icon}</span><b>${def.short}</b>`;
+      btn.onclick = () => this.selectRadialEmote(def.id);
+    }
+  },
+
   openRadialEmoteWheel(screenX, screenY) {
     const el = document.getElementById("radial-emote-wheel");
     if (!el) return;
     if (document.pointerLockElement && document.exitPointerLock) {
       try { document.exitPointerLock(); } catch (_) {}
     }
+    this._syncRadialWheelDom();
     this._radialWheelOpen = true;
     const cx = Math.max(135, Math.min(window.innerWidth - 135, screenX || window.innerWidth * 0.5));
     const cy = Math.max(135, Math.min(window.innerHeight - 135, screenY || window.innerHeight * 0.5));
@@ -1596,13 +1631,7 @@ Object.assign(KK.Game.prototype, {
     }
     if (!this.onFoot || action === "close") return;
     if (this.progression) this.progression.unlock("social_emote");
-    if (action === "wave") {
-      this.onFootEmote = "wave"; this.onFootEmoteTimer = 2.4;
-      this.ui.toast("👋 Waving!");
-    } else if (action === "salute") {
-      this.onFootEmote = "salute"; this.onFootEmoteTimer = 2.6;
-      this.ui.toast("🫡 Military Salute!");
-    } else if (action === "kick") {
+    if (action === "kick") {
       this.onFootEmote = "kick"; this.onFootEmoteTimer = 0.78;
       let kickedName = null;
       if (this.network && this.network.remotePlayers) {
@@ -1621,7 +1650,6 @@ Object.assign(KK.Game.prototype, {
           }
         }
       }
-      // Also allow kicking nearby town NPCs into ragdoll!
       if (!kickedName && this.townNpcs && this.townNpcs.npcs) {
         for (const n of this.townNpcs.npcs) {
           if (n.state === "ragdoll" || n.state === "down") continue;
@@ -1637,16 +1665,19 @@ Object.assign(KK.Game.prototype, {
         }
       }
       this.ui.toast(kickedName ? `🦵 Kicked ${kickedName} into ragdoll!` : "🦵 High Kick!");
-    } else if (action === "dance") {
-      this.onFootEmote = "dance"; this.onFootEmoteTimer = 6.0;
-      this.ui.toast("🕺 Moskau! Moskau! (Kazachok Squat-Kick!)");
-    } else if (action === "squat") {
-      this.onFootEmote = (this.onFootEmote === "squat" && this.onFootEmoteTimer > 0) ? null : "squat";
-      this.onFootEmoteTimer = this.onFootEmote ? 8.0 : 0;
-      this.ui.toast(this.onFootEmote ? "🇷🇺 Slav Squat (Heels on Ground!)" : "Stood up.");
-    } else if (action === "67") {
-      this.onFootEmote = "67"; this.onFootEmoteTimer = 4.2;
-      this.ui.toast("⚖️ 6-7!");
+      return;
+    }
+    const def = (KK.EMOTES_CATALOG || []).find((e) => e.id === action);
+    if (!def) return;
+    if (def.toggle) {
+      const same = (this.onFootEmote === def.id && this.onFootEmoteTimer > 0);
+      this.onFootEmote = same ? null : def.id;
+      this.onFootEmoteTimer = this.onFootEmote ? (def.dur || 14.0) : 0;
+      this.ui.toast(this.onFootEmote ? (def.toast || `${def.icon} ${def.name}`) : "Stood up.");
+    } else {
+      this.onFootEmote = def.id;
+      this.onFootEmoteTimer = def.dur || 3.2;
+      this.ui.toast(def.toast || `${def.icon} ${def.name}`);
     }
   }
 

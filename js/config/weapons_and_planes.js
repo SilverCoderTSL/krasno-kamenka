@@ -201,6 +201,38 @@ KK.DEFAULT_CHARACTER = {
   width: 1.0
 };
 
+KK.DEFAULT_QUICK_EMOTES = ["wave", "salute", "squat", "dance", "kick", "67"];
+KK.EMOTES_CATALOG = [
+  // Social (6)
+  { id: "wave",       name: "Friendly Wave",    short: "WAVE",    icon: "👋", cat: "Social",        dur: 2.6, toast: "👋 Waving!" },
+  { id: "salute",     name: "Military Salute",  short: "SALUTE",  icon: "🫡", cat: "Social",        dur: 2.8, toast: "🫡 Military Salute!" },
+  { id: "clap",       name: "Clap & Cheer",     short: "CLAP",    icon: "👏", cat: "Social",        dur: 3.4, toast: "👏 Clapping & cheering!" },
+  { id: "thumbs_up",  name: "Thumbs Up",        short: "NICE",    icon: "👍", cat: "Social",        dur: 2.5, toast: "👍 Approved!" },
+  { id: "bow",        name: "Respectful Bow",   short: "BOW",     icon: "🙇", cat: "Social",        dur: 2.6, toast: "🙇 Respectful bow." },
+  { id: "shrug",      name: "Casual Shrug",     short: "SHRUG",   icon: "🤷", cat: "Social",        dur: 2.6, toast: "🤷 No idea, comrade." },
+  // Dance & Party (6)
+  { id: "dance",      name: "Kazachok Kick",    short: "DANCE",   icon: "🕺", cat: "Dance & Party", dur: 6.5, toast: "🕺 Kazachok Squat-Kick!" },
+  { id: "dj_pump",    name: "DJ Fist-Pump",     short: "DJ PUMP", icon: "🎧", cat: "Dance & Party", dur: 6.0, toast: "🎧 Pumping the beat!" },
+  { id: "disco",      name: "Disco Groove",     short: "DISCO",   icon: "🪩", cat: "Dance & Party", dur: 6.0, toast: "🪩 Disco Night Fever!" },
+  { id: "robot",      name: "Robot Dance",      short: "ROBOT",   icon: "🤖", cat: "Dance & Party", dur: 5.5, toast: "🤖 Beep-boop Robot Mode!" },
+  { id: "floss",      name: "Swag Sway",        short: "SWAY",    icon: "💃", cat: "Dance & Party", dur: 5.5, toast: "💃 Smooth Sway!" },
+  { id: "moonwalk",   name: "Moonwalk Step",    short: "GLIDE",   icon: "🌙", cat: "Dance & Party", dur: 5.5, toast: "🌙 Smooth Moonwalk!" },
+  // Chill & RP (6)
+  { id: "sit_ground", name: "Sit Anywhere",     short: "SIT",     icon: "🧘", cat: "Chill & RP",    dur: 18.0, toggle: true, toast: "🧘 Sitting down to chill." },
+  { id: "sunbathe",   name: "Beach Sunbathe",   short: "LOUNGE",  icon: "🏖️", cat: "Chill & RP",    dur: 18.0, toggle: true, toast: "🏖️ Soaking up the Lagoon sun!" },
+  { id: "air_guitar", name: "Air Guitar Jam",   short: "ROCK",    icon: "🎸", cat: "Chill & RP",    dur: 5.5, toast: "🎸 Shredding the air guitar!" },
+  { id: "selfie",     name: "Selfie Pose",      short: "SELFIE",  icon: "📸", cat: "Chill & RP",    dur: 4.0, toast: "📸 Striking a selfie pose!" },
+  { id: "meditate",   name: "Zen Levitate",     short: "ZEN",     icon: "✨", cat: "Chill & RP",    dur: 18.0, toggle: true, toast: "✨ Levitating in pure Zen..." },
+  { id: "cheers",     name: "Raise a Toast",    short: "CHEERS",  icon: "🥂", cat: "Chill & RP",    dur: 3.2, toast: "🥂 Za Zdorovye! Cheers!" },
+  // Fun & Action (6)
+  { id: "67",         name: "6-7 Balance",      short: "6-7",     icon: "⚖️", cat: "Fun & Action",  dur: 4.2, toast: "⚖️ 6-7!" },
+  { id: "squat",      name: "Slav Squat",       short: "SQUAT",   icon: "🇷🇺", cat: "Fun & Action",  dur: 14.0, toggle: true, toast: "🇷🇺 Slav Squat (Heels on Ground!)" },
+  { id: "kick",       name: "High Kick",        short: "KICK",    icon: "🦵", cat: "Fun & Action",  dur: 0.78, toast: "🦵 High Kick!" },
+  { id: "victory",    name: "Victory Jump",     short: "WIN",     icon: "🏆", cat: "Fun & Action",  dur: 3.2, toast: "🏆 Victory Celebration!" },
+  { id: "flex",       name: "Strongman Flex",   short: "FLEX",    icon: "💪", cat: "Fun & Action",  dur: 3.6, toast: "💪 Showing off the gains!" },
+  { id: "facepalm",   name: "Facepalm",         short: "PALM",    icon: "🤦", cat: "Fun & Action",  dur: 2.8, toast: "🤦 Absolute facepalm..." }
+];
+
 // ============================================================================
 // v18.5 PERSONAL FIREARMS & TOWN GUN SHOP (7 DISTINCT WEAPONS + STARTER MOSIN!)
 // ============================================================================

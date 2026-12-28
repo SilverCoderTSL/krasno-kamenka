@@ -19,19 +19,11 @@ KK.HousingDistrict = class HousingDistrict {
     if (world && world.rootGroup) world.rootGroup.add(this.rootGroup);
     else scene.add(this.rootGroup);
 
-    // 1 single shared interior warm bounce PointLight (ZERO per-house PointLights -> 60 FPS!)
-    this.sharedRoomLight = new THREE.PointLight(0xffe4b5, 0, 22, 1.35);
+    // 1 single shared dynamic PointLight reused between house interiors & nearest streetlamp (ZERO extra global PointLight shader loops -> 60 FPS!)
+    this.sharedRoomLight = new THREE.PointLight(0xffdca0, 0, 32, 1.35);
     this.sharedRoomLight.visible = true;
     this.rootGroup.add(this.sharedRoomLight);
-    // 3 pooled warm golden streetlamp PointLights that snap to the 3 NEAREST real streetlamps (ZERO fake player-following halo!)
-    this.streetPointLights = [];
-    for (let li = 0; li < 3; li++) {
-      const pl = new THREE.PointLight(0xffd28a, 0, 42, 1.4);
-      pl.visible = true;
-      this.rootGroup.add(pl);
-      this.streetPointLights.push(pl);
-    }
-    this.islandNightLight = this.streetPointLights[0];
+    this.islandNightLight = this.sharedRoomLight;
     this.streetLampPos = [];
     this.activePlotRadioStation = 0;
 
@@ -2661,39 +2653,25 @@ KK.HousingDistrict = class HousingDistrict {
       this.mats.glass.emissive.setRGB(0.38 * nightAmt, 0.25 * nightAmt, 0.09 * nightAmt);
     }
 
-    // Snap 3 pooled PointLights to the 3 NEAREST real streetlamps around the player!
-    if (this.streetPointLights && this.streetPointLights.length) {
-      if (showNight && this.streetLampPos && this.streetLampPos.length) {
-        let i0 = -1, i1 = -1, i2 = -1;
-        let d0 = 1e9, d1 = 1e9, d2 = 1e9;
-        for (let i = 0; i < this.streetLampPos.length; i++) {
-          const lp = this.streetLampPos[i];
-          const dx = lp.x - lxP, dz = lp.z - lzP;
-          const d2v = dx * dx + dz * dz;
-          if (d2v < d0) { d2 = d1; i2 = i1; d1 = d0; i1 = i0; d0 = d2v; i0 = i; }
-          else if (d2v < d1) { d2 = d1; i2 = i1; d1 = d2v; i1 = i; }
-          else if (d2v < d2) { d2 = d2v; i2 = i; }
-        }
-        const picks = [i0, i1, i2];
-        for (let k = 0; k < this.streetPointLights.length; k++) {
-          const pl = this.streetPointLights[k];
-          const idx = picks[k];
-          if (idx >= 0) {
-            const lp = this.streetLampPos[idx];
-            pl.position.set(lp.x, lp.y, lp.z);
-            pl.intensity = (k === 0 ? 2.6 : 1.9) * nightAmt;
-          } else {
-            pl.intensity = 0;
-          }
-        }
-      } else {
-        for (let k = 0; k < this.streetPointLights.length; k++) this.streetPointLights[k].intensity = 0;
-      }
-    }
-
+    // Reuse the single shared PointLight: indoor room bounce when indoors, or nearest real streetlamp at night when outdoors!
     if (litFound) {
       this.sharedRoomLight.position.set(litX, litY, litZ);
       this.sharedRoomLight.intensity = showNight ? 2.3 : 1.45;
+    } else if (showNight && this.streetLampPos && this.streetLampPos.length) {
+      let bestIdx = -1, bestD2 = 1e9;
+      for (let i = 0; i < this.streetLampPos.length; i++) {
+        const lp = this.streetLampPos[i];
+        const dx = lp.x - lxP, dz = lp.z - lzP;
+        const d2v = dx * dx + dz * dz;
+        if (d2v < bestD2) { bestD2 = d2v; bestIdx = i; }
+      }
+      if (bestIdx >= 0) {
+        const lp = this.streetLampPos[bestIdx];
+        this.sharedRoomLight.position.set(lp.x, lp.y, lp.z);
+        this.sharedRoomLight.intensity = 2.6 * nightAmt;
+      } else {
+        this.sharedRoomLight.intensity = 0;
+      }
     } else {
       this.sharedRoomLight.intensity = 0;
     }

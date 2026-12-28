@@ -354,6 +354,15 @@ Object.assign(KK.Game.prototype, {
           }
         }
       }
+      if (this.housingDistrict && this.housingDistrict.cfg) {
+        const lgx = this.housingDistrict.cfg.x + 36;
+        const lgz = this.housingDistrict.cfg.z + 76; // open driveway directly north of Solnechny Town Garage
+        const dL = Math.hypot(lgx - liveP.x, lgz - liveP.z);
+        if (dL < bestD) {
+          bestD = dL;
+          bestTown = { name: "Ostrov Solnechny Lagoon Garage", x: lgx, z: lgz, garageX: lgx, garageZ: lgz, isMetro: false };
+        }
+      }
     }
     const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
     const gPadX = bestTown.garageX !== undefined ? bestTown.garageX : bestTown.x;
