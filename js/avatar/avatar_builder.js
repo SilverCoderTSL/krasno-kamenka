@@ -18,6 +18,8 @@ KK.AvatarBuilder = {
         headTopCap:new G.SphereGeometry(0.156, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5),
         headBotCap:new G.SphereGeometry(0.156, 14, 8, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5),
         faceArc:   new G.CylinderGeometry(0.160, 0.160, 0.22, 12, 1, true, -0.82, 1.64),
+        hairTuft:  new G.SphereGeometry(0.10, 10, 8),
+        hairCap:   new G.SphereGeometry(0.168, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58),
         hairTop:   new G.BoxGeometry(0.32, 0.11, 0.32),
         hairBackM: new G.BoxGeometry(0.31, 0.22, 0.10),
         hairBackF: new G.BoxGeometry(0.31, 0.44, 0.10),
@@ -213,78 +215,154 @@ KK.AvatarBuilder = {
     const matAccentGlow = trackOwned(new THREE.MeshBasicMaterial({ color: prof.accentColor || "#38bdf8" }));
     addThermalMat(matAccent);
 
-    // ── 10 SCULPTED 3D HAIRSTYLES ──
+    // ── 10 SCULPTED LAYERED ROBLOX-UGC 3D HAIRSTYLES (Two-Tone Depth, Swept Bangs, Zero Flat Bricks!) ──
     const hairStyle = prof.hairStyle || (isNpc ? "classic" : "spiky");
     if (hairStyle !== "bald") {
-      if (hairStyle === "spiky") {
-        // Layered Anime/Roblox Spiky Hair!
-        const crown = new THREE.Mesh(trackOwned(new THREE.SphereGeometry(0.168, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58)), matHair);
-        crown.position.set(0, 0.27, -0.01); headPiv.add(crown);
-        addPartBox(headPiv, 0.30, 0.18, 0.11, matHair, 0, 0.22, -0.13);
-        const spikes = [
-          [-0.08, 0.40, 0.06, 0.35, 0, 0.32], [0.0, 0.42, 0.04, 0.25, 0, 0.0],
-          [0.09, 0.39, 0.06, 0.32, 0, -0.35], [-0.11, 0.36, -0.04, -0.25, 0, 0.48],
-          [0.11, 0.36, -0.04, -0.25, 0, -0.48], [0.0, 0.39, -0.10, -0.45, 0, 0]
-        ];
-        for (const [sx, sy, sz, rx, ry, rz] of spikes) {
-          const sp = new THREE.Mesh(trackOwned(new THREE.ConeGeometry(0.058, 0.16, 6)), matHair);
-          sp.position.set(sx, sy, sz); sp.rotation.set(rx, ry, rz); headPiv.add(sp);
-        }
-      } else if (hairStyle === "curtains") {
-        // Fluffy Middle-Parted Curtain Bangs!
-        const crown = new THREE.Mesh(trackOwned(new THREE.SphereGeometry(0.172, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.56)), matHair);
-        crown.position.set(0, 0.27, -0.01); headPiv.add(crown);
-        addPartBox(headPiv, 0.31, 0.21, 0.11, matHair, 0, 0.20, -0.13);
-        addPartBox(headPiv, 0.13, 0.14, 0.09, matHair, -0.09, 0.30, 0.13, 0.12, 0, 0.24);
-        addPartBox(headPiv, 0.13, 0.14, 0.09, matHair,  0.09, 0.30, 0.13, 0.12, 0, -0.24);
-        addPartBox(headPiv, 0.07, 0.18, 0.12, matHair, -0.15, 0.21, 0.01);
-        addPartBox(headPiv, 0.07, 0.18, 0.12, matHair,  0.15, 0.21, 0.01);
-      } else if (hairStyle === "ponytail") {
-        const crown = new THREE.Mesh(trackOwned(new THREE.SphereGeometry(0.168, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58)), matHair);
-        crown.position.set(0, 0.27, -0.01); headPiv.add(crown);
-        addPartBox(headPiv, 0.29, 0.20, 0.10, matHair, 0, 0.21, -0.13);
-        const tie = new THREE.Mesh(trackOwned(new THREE.TorusGeometry(0.055, 0.018, 6, 10)), matAccent);
-        tie.position.set(0, 0.30, -0.18); headPiv.add(tie);
-        const tail = new THREE.Mesh(trackOwned(new THREE.ConeGeometry(0.085, 0.36, 8)), matHair);
-        tail.position.set(0, 0.16, -0.24); tail.rotation.x = 0.28; headPiv.add(tail);
-      } else if (hairStyle === "pigtails") {
-        const crown = new THREE.Mesh(trackOwned(new THREE.SphereGeometry(0.168, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58)), matHair);
-        crown.position.set(0, 0.27, -0.01); headPiv.add(crown);
-        addPartBox(headPiv, 0.29, 0.18, 0.10, matHair, 0, 0.22, -0.13);
+      const darkCol = new THREE.Color(prof.hairColor || "#2b211a").multiplyScalar(0.76);
+      const matHairDark = trackOwned(new THREE.MeshStandardMaterial({ color: darkCol, roughness: 0.88 }));
+      addThermalMat(matHairDark);
+
+      const addTuft = (x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0, dark = false) => {
+        const m = new THREE.Mesh(SGeo.hairTuft, dark ? matHairDark : matHair);
+        m.position.set(x, y, z);
+        m.scale.set(sx, sy, sz);
+        if (rx || ry || rz) m.rotation.set(rx, ry, rz);
+        m.castShadow = true;
+        headPiv.add(m);
+        return m;
+      };
+      const addBaseCap = (scaleY = 0.92, backDepth = 1.0) => {
+        const cap = new THREE.Mesh(SGeo.hairCap, matHair);
+        cap.position.set(0, 0.275, -0.008);
+        cap.scale.set(1.02, scaleY, 1.04);
+        cap.castShadow = true;
+        headPiv.add(cap);
+        // Smooth rounded back-of-head volume (zero boxy slab!)
+        addTuft(0, 0.215, -0.115, 1.52, 1.25 * backDepth, 0.85, 0, 0, 0, true);
+        // Clean tapered sideburns
         for (const s of [-1, 1]) {
-          const tie = new THREE.Mesh(trackOwned(new THREE.SphereGeometry(0.042, 8, 6)), matAccent);
-          tie.position.set(s * 0.18, 0.29, -0.04); headPiv.add(tie);
-          const tail = new THREE.Mesh(trackOwned(new THREE.ConeGeometry(0.068, 0.34, 8)), matHair);
-          tail.position.set(s * 0.23, 0.14, -0.05); tail.rotation.z = s * 0.24; headPiv.add(tail);
+          addTuft(s * 0.148, 0.23, -0.02, 0.34, 0.82, 0.62, 0, 0, s * 0.08, true);
+        }
+      };
+
+      if (hairStyle === "spiky") {
+        // Layered Swept Messy Anime / Roblox Protagonist Hair!
+        addBaseCap(0.95, 1.0);
+        // Layered side-swept bangs framing the forehead
+        addTuft(-0.075, 0.315, 0.132, 0.72, 0.42, 0.48, 0.22, -0.25, 0.42, false);
+        addTuft( 0.015, 0.310, 0.145, 0.62, 0.48, 0.44, 0.28,  0.10, -0.22, false);
+        addTuft( 0.095, 0.305, 0.122, 0.68, 0.42, 0.46, 0.20,  0.28, -0.45, true);
+        // Sweeping layered crown tufts (curved overlapping locks, NOT porcupine cones!)
+        addTuft(-0.085, 0.385,  0.03, 0.85, 0.58, 1.10, -0.25, -0.30,  0.42, false);
+        addTuft( 0.005, 0.400,  0.01, 0.82, 0.62, 1.22, -0.18,  0.05, -0.12, false);
+        addTuft( 0.095, 0.380,  0.02, 0.85, 0.56, 1.08, -0.24,  0.32, -0.44, false);
+        addTuft(-0.120, 0.335, -0.06, 0.72, 0.55, 0.95,  0.22, -0.45,  0.52, true);
+        addTuft( 0.120, 0.335, -0.06, 0.72, 0.55, 0.95,  0.22,  0.45, -0.52, true);
+        addTuft( 0.000, 0.345, -0.12, 0.95, 0.62, 0.90,  0.35,  0.00,  0.00, true);
+      } else if (hairStyle === "curtains") {
+        // Fluffy K-Pop / E-Boy Middle-Parted Curtain Hair!
+        addBaseCap(1.02, 1.05);
+        // Voluminous parted crown waves
+        addTuft(-0.085, 0.365, 0.03, 0.96, 0.68, 1.28,  0.08, -0.18,  0.32, false);
+        addTuft( 0.085, 0.365, 0.03, 0.96, 0.68, 1.28,  0.08,  0.18, -0.32, false);
+        // Soft curved curtain bangs sweeping away from center part
+        addTuft(-0.098, 0.295, 0.128, 0.68, 0.78, 0.56, 0.16, -0.22,  0.36, false);
+        addTuft( 0.098, 0.295, 0.128, 0.68, 0.78, 0.56, 0.16,  0.22, -0.36, false);
+        // Fluffy layered side waves
+        for (const s of [-1, 1]) {
+          addTuft(s * 0.158, 0.225,  0.02, 0.52, 1.05, 0.86, 0.05, 0, s * 0.14, false);
+          addTuft(s * 0.145, 0.175, -0.06, 0.54, 0.85, 0.76, 0, 0, s * 0.12, true);
+        }
+      } else if (hairStyle === "ponytail") {
+        // Sleek High Ponytail w/ Swept Side Bangs & Multi-Layered Flowing Tail!
+        addBaseCap(0.94, 0.95);
+        addTuft(-0.06, 0.318, 0.135, 0.92, 0.42, 0.46, 0.18, -0.18,  0.24, false);
+        addTuft( 0.08, 0.315, 0.125, 0.72, 0.40, 0.44, 0.16,  0.22, -0.28, true);
+        // Scrunchie hair tie
+        const tie = new THREE.Mesh(trackOwned(new THREE.TorusGeometry(0.052, 0.020, 8, 12)), matAccent);
+        tie.position.set(0, 0.30, -0.175); headPiv.add(tie);
+        // Sculpted curved flowing ponytail (3 overlapping teardrop puffs!)
+        addTuft(0, 0.275, -0.235, 0.80, 0.95, 0.85,  0.42, 0, 0, false);
+        addTuft(0, 0.165, -0.265, 0.72, 1.15, 0.72,  0.14, 0, 0, false);
+        addTuft(0, 0.045, -0.255, 0.48, 0.95, 0.52, -0.12, 0, 0, true);
+      } else if (hairStyle === "pigtails") {
+        // Cute Twin Tails w/ Soft Fringe & Sculpted Flowing Twin Puffs!
+        addBaseCap(0.94, 0.92);
+        addTuft(-0.07, 0.315, 0.135, 0.76, 0.44, 0.45, 0.18, -0.15,  0.22, false);
+        addTuft( 0.07, 0.315, 0.135, 0.76, 0.44, 0.45, 0.18,  0.15, -0.22, false);
+        for (const s of [-1, 1]) {
+          const tie = new THREE.Mesh(trackOwned(new THREE.TorusGeometry(0.042, 0.016, 6, 10)), matAccent);
+          tie.position.set(s * 0.175, 0.295, -0.04); tie.rotation.y = Math.PI * 0.5; headPiv.add(tie);
+          // 3-segment curved fluffy pigtail
+          addTuft(s * 0.225, 0.255, -0.05, 0.65, 0.88, 0.65, 0, 0,  s * 0.32, false);
+          addTuft(s * 0.250, 0.145, -0.06, 0.58, 1.05, 0.58, 0, 0,  s * 0.10, false);
+          addTuft(s * 0.240, 0.040, -0.05, 0.40, 0.82, 0.42, 0, 0, -s * 0.10, true);
         }
       } else if (hairStyle === "bob") {
-        const crown = new THREE.Mesh(trackOwned(new THREE.SphereGeometry(0.172, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58)), matHair);
-        crown.position.set(0, 0.27, -0.01); headPiv.add(crown);
-        addPartBox(headPiv, 0.33, 0.28, 0.11, matHair, 0, 0.17, -0.13);
-        addPartBox(headPiv, 0.26, 0.07, 0.06, matHair, 0, 0.31, 0.14);
-        for (const s of [-1, 1]) addPartBox(headPiv, 0.075, 0.26, 0.16, matHair, s * 0.155, 0.17, 0.0);
+        // Stylish Rounded Chin-Length Bob w/ Soft Curved Fringe!
+        addBaseCap(0.98, 1.15);
+        // Smooth curved brow fringe
+        addTuft(0, 0.318, 0.136, 1.32, 0.42, 0.46, 0.16, 0, 0, false);
+        // Rounded cheek-hugging inward bob volume!
+        for (const s of [-1, 1]) {
+          addTuft(s * 0.162, 0.205,  0.01, 0.58, 1.32, 1.15, 0, 0, -s * 0.10, false);
+          addTuft(s * 0.142, 0.105, -0.02, 0.56, 0.78, 1.05, 0, 0, -s * 0.22, true);
+        }
+        addTuft(0, 0.125, -0.132, 1.48, 0.92, 0.76, 0.12, 0, 0, true);
       } else if (hairStyle === "long_wavy") {
-        const crown = new THREE.Mesh(trackOwned(new THREE.SphereGeometry(0.172, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58)), matHair);
-        crown.position.set(0, 0.27, -0.01); headPiv.add(crown);
-        addPartBox(headPiv, 0.33, 0.48, 0.12, matHair, 0, 0.07, -0.14);
-        for (const s of [-1, 1]) addPartBox(headPiv, 0.07, 0.36, 0.13, matHair, s * 0.155, 0.12, 0.02);
+        // Cascading Multi-Tier Flowing Long Waves!
+        addBaseCap(1.0, 1.10);
+        // Swept romantic bangs
+        addTuft(-0.07, 0.318, 0.136, 0.88, 0.46, 0.46, 0.18, -0.22,  0.28, false);
+        addTuft( 0.08, 0.314, 0.132, 0.78, 0.46, 0.46, 0.18,  0.22, -0.28, false);
+        // Shoulder-framing front wavy locks
+        for (const s of [-1, 1]) {
+          addTuft(s * 0.162, 0.19,  0.03, 0.54, 1.25, 0.76, 0, 0, s * 0.08, false);
+          addTuft(s * 0.165, 0.03,  0.04, 0.48, 1.18, 0.64, 0.12, 0, -s * 0.08, true);
+        }
+        // Cascading 3-column scalloped wavy back hair flowing down the back!
+        for (const bx of [-0.105, 0, 0.105]) {
+          const isMid = (bx === 0);
+          addTuft(bx,  0.14, -0.145, isMid ? 0.90 : 0.75, 1.20, 0.70, 0.06, 0, 0, !isMid);
+          addTuft(bx, -0.02, -0.158, isMid ? 0.86 : 0.72, 1.25, 0.65, 0.08, 0, 0, false);
+          addTuft(bx, -0.16, -0.150, isMid ? 0.68 : 0.55, 0.95, 0.52, -0.05, 0, 0, true);
+        }
       } else if (hairStyle === "mohawk") {
-        addPartBox(headPiv, 0.08, 0.16, 0.30, matHair, 0, 0.39, -0.02);
-        addPartBox(headPiv, 0.075, 0.22, 0.10, matHair, 0, 0.24, -0.15);
+        // Sculpted Swept-Back Punk Rocker Crest!
+        const mohawkPts = [
+          [0, 0.375,  0.10, 0.42, 0.78, 0.68, -0.32],
+          [0, 0.410,  0.03, 0.46, 0.92, 0.78, -0.28],
+          [0, 0.405, -0.04, 0.46, 0.90, 0.78, -0.22],
+          [0, 0.365, -0.11, 0.44, 0.80, 0.74, -0.10],
+          [0, 0.285, -0.15, 0.40, 0.76, 0.62,  0.20],
+          [0, 0.195, -0.16, 0.34, 0.68, 0.54,  0.28]
+        ];
+        for (let mi = 0; mi < mohawkPts.length; mi++) {
+          const [mx, my, mz, sx, sy, sz, rx] = mohawkPts[mi];
+          addTuft(mx, my, mz, sx, sy, sz, rx, 0, 0, mi % 2 === 1);
+        }
       } else if (hairStyle === "afro") {
-        const afro = new THREE.Mesh(trackOwned(new THREE.SphereGeometry(0.245, 14, 12)), matHair);
-        afro.position.set(0, 0.31, -0.04); afro.castShadow = true; headPiv.add(afro);
+        // Textured Fluffy Cloud Afro (Core + 8 Overlapping Soft Puffs!)
+        addTuft(0, 0.30, -0.03, 2.05, 1.95, 2.00, 0, 0, 0, true);
+        const puffs = [
+          [-0.12, 0.38,  0.06], [0.12, 0.38,  0.06], [0.0, 0.43,  0.00],
+          [-0.17, 0.28, -0.02], [0.17, 0.28, -0.02], [-0.11, 0.36, -0.13],
+          [ 0.11, 0.36, -0.13], [0.0,  0.24, -0.16]
+        ];
+        for (let pi = 0; pi < puffs.length; pi++) {
+          const [px, py, pz] = puffs[pi];
+          addTuft(px, py, pz, 1.12, 1.05, 1.12, 0, 0, 0, pi % 3 === 0);
+        }
       } else {
-        // Classic Cut
-        const crown = new THREE.Mesh(trackOwned(new THREE.SphereGeometry(0.165, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55)), matHair);
-        crown.position.set(0, 0.27, -0.01); headPiv.add(crown);
-        const hairBack = new THREE.Mesh(isFem ? SGeo.hairBackF : SGeo.hairBackM, matHair);
-        hairBack.position.set(0, isFem ? 0.14 : 0.22, -0.14); headPiv.add(hairBack);
+        // Classic Clean Taper Cut (Smooth Rounded Dome + Soft Swept Quiff!)
+        addBaseCap(0.92, 0.95);
+        addTuft(-0.03, 0.338, 0.105, 1.15, 0.48, 0.68, -0.15, -0.12, 0.16, false);
+        addTuft( 0.06, 0.330, 0.095, 0.85, 0.42, 0.60, -0.10,  0.15, -0.18, true);
         if (isFem) {
-          for (const sx of [-0.15, 0.15]) {
-            const sideLock = new THREE.Mesh(SGeo.sideLock, matHair);
-            sideLock.position.set(sx, 0.16, 0.02); headPiv.add(sideLock);
+          for (const s of [-1, 1]) {
+            addTuft(s * 0.152, 0.18, 0.01, 0.48, 1.15, 0.72, 0, 0, s * 0.08, false);
           }
+          addTuft(0, 0.10, -0.135, 1.42, 1.15, 0.70, 0, 0, 0, true);
         }
       }
     }
