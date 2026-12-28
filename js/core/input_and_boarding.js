@@ -1305,20 +1305,32 @@ Object.assign(KK.Game.prototype, {
   toggleShipHelm() {
     if (!this.boats) return;
     if (this.boats.activeBoat) {
+      if (this.boats.activeBoat.sinking || this.boats.activeBoat.sunk) {
+        if (this.coastGuardRescueToNearestPort) {
+          this.coastGuardRescueToNearestPort(`Abandoned sinking ${this.boats.activeBoat.spec ? this.boats.activeBoat.spec.name : "ship"}`);
+        }
+        return;
+      }
       this.stepOntoBoatDeckOrDisembark();
       return;
     }
     if (this.walkingOnBoat && this.walkingOnBoat.boat) {
       let b = this.walkingOnBoat.boat;
+      if (b.sinking || b.sunk) {
+        if (this.coastGuardRescueToNearestPort) {
+          this.coastGuardRescueToNearestPort(`Abandoned sinking ${b.spec ? b.spec.name : "ship"}`);
+        }
+        return;
+      }
       if (this.walkingOnBoat.isRemote) {
         b = this.boats.claimRemoteBoatForHelm(b);
       }
-      if (b) this.boardBoat(b);
+      if (b && !b.sinking && !b.sunk) this.boardBoat(b);
       return;
     }
     if (this.onFoot) {
       const nb = this.boats.findNearbyBoat(this.playerFoot.x, this.playerFoot.z, 22, true);
-      if (nb && nb.boat) {
+      if (nb && nb.boat && !nb.boat.sinking && !nb.boat.sunk) {
         const b = nb.isRemote ? this.boats.claimRemoteBoatForHelm(nb.boat) : nb.boat;
         if (b) this.boardBoat(b);
       }
@@ -1443,6 +1455,12 @@ Object.assign(KK.Game.prototype, {
   stepOntoBoatDeckOrDisembark() {
     if (!this.boats || !this.boats.activeBoat) return;
     const b = this.boats.activeBoat;
+    if (b.sinking || b.sunk) {
+      if (this.coastGuardRescueToNearestPort) {
+        this.coastGuardRescueToNearestPort(`Abandoned sinking ${b.spec ? b.spec.name : "ship"}`);
+      }
+      return;
+    }
     if (b.spec && b.spec.walkBounds) {
       this.boats.activeBoat = null;
       const hl = b.spec.helmLocal || { x: 0, z: 0 };
@@ -1461,6 +1479,23 @@ Object.assign(KK.Game.prototype, {
   disembarkBoat() {
     if (!this.boats || !this.boats.activeBoat) return;
     const b = this.boats.activeBoat;
+    // Patch 5: Prevent accidentally dumping car/player into deep open ocean from small boats!
+    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+    const rawH = this.world ? this.world.getTerrainInfo(b.gx, b.gz, false).height : seaL;
+    const nearPort = this.boats.findNearbyPort ? this.boats.findNearbyPort(b.gx, b.gz, 65) : null;
+    if (rawH < seaL - 2.0 && !nearPort) {
+      const nowMs = performance.now();
+      if (!this._deepBoatExitWarnAt || (nowMs - this._deepBoatExitWarnAt) > 3200) {
+        this._deepBoatExitWarnAt = nowMs;
+        if (this.ui) this.ui.toast("⚠ DEEP OCEAN! Press [F] or [Space] again within 3s for Coast Guard Rescue to nearest Harbor!", true);
+        return;
+      }
+      this._deepBoatExitWarnAt = 0;
+      if (this.coastGuardRescueToNearestPort) {
+        this.coastGuardRescueToNearestPort("Evacuated from open ocean");
+        return;
+      }
+    }
     this.boats.activeBoat = null;
     this.walkingOnBoat = null;
     if (this.boats.getLocalMountedEntry(b)) {
@@ -1507,6 +1542,12 @@ Object.assign(KK.Game.prototype, {
     if (this.walkingOnBoat && this.onFoot) {
       const wb = this.walkingOnBoat;
       const b = wb.boat;
+      if (!b || b.sinking || b.sunk) {
+        if (this.coastGuardRescueToNearestPort) {
+          this.coastGuardRescueToNearestPort(`Abandoned sinking ${b && b.spec ? b.spec.name : "ship"}`);
+        }
+        return true;
+      }
       const dCar = Math.hypot(this.playerFoot.x - this.vehicle.pos.x, this.playerFoot.z - this.vehicle.pos.z);
       if (dCar < 6.5) {
         this.walkingOnBoat = null;
@@ -1535,6 +1576,15 @@ Object.assign(KK.Game.prototype, {
       this.playerFoot.x = sidePt.x; this.playerFoot.z = sidePt.z;
       this.playerFoot.y = Math.max(seaL, this.world.getTerrainInfo(sidePt.x, sidePt.z, false).height);
       this.ui.toast(`Stepped off ${b.spec.name}!`);
+      return true;
+    }
+
+    if (this.isStrandedInOpenOcean && this.isStrandedInOpenOcean()) {
+      this.coastGuardRescueToNearestPort("Airlifted from open ocean");
+      return true;
+    }
+    if (this.isVehicleHydrolockedInWater && this.isVehicleHydrolockedInWater()) {
+      this.emergencyTowNearestTown(true);
       return true;
     }
 

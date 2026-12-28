@@ -1306,27 +1306,146 @@ Object.assign(KK.Game.prototype, {
     if (this.ui.activeModal === "env") this.ui.renderEnvControls();
   },
 
-  emergencyTowNearestTown() {
+  emergencyTowNearestTown(free = false) {
+    const refX = (this.onFoot && this.playerFoot) ? this.playerFoot.x : this.vehicle.pos.x;
+    const refZ = (this.onFoot && this.playerFoot) ? this.playerFoot.z : this.vehicle.pos.z;
     let best = KK.TOWNS[0], bestD = Infinity;
     for (const tw of KK.TOWNS) {
       const gx = tw.garageX !== undefined ? tw.garageX : tw.x;
       const gz = tw.garageZ !== undefined ? tw.garageZ : tw.z;
-      const d = Math.hypot(gx - this.vehicle.pos.x, gz - this.vehicle.pos.z);
+      const d = Math.hypot(gx - refX, gz - refZ);
       if (d < bestD) { bestD = d; best = { name: tw.name, garageX: gx, garageZ: gz }; }
     }
     if (this.world && Array.isArray(this.world.gpGarages)) {
       for (const gpg of this.world.gpGarages) {
         if (!gpg || gpg.x === undefined || gpg.z === undefined) continue;
-        const d = Math.hypot(gpg.x - this.vehicle.pos.x, gpg.z - this.vehicle.pos.z);
+        const d = Math.hypot(gpg.x - refX, gpg.z - refZ);
         if (d < bestD) { bestD = d; best = { name: gpg.name || "Track Pit Garage", garageX: gpg.x, garageZ: gpg.z }; }
       }
     }
-    this.money = Math.max(0, this.money - 350);
-    const ty = this.world.getTerrainInfo(best.garageX, best.garageZ, true).height;
-    if (this.boats) this.boats.activeBoat = null;
+    if (!free) this.money = Math.max(0, this.money - 350);
+    if (this.boats) {
+      this.boats.activeBoat = null;
+      const ownM = this.boats.findLocalMountedBoat ? this.boats.findLocalMountedBoat() : null;
+      if (ownM && ownM.boat && Array.isArray(ownM.boat.mountedVehicles)) {
+        ownM.boat.mountedVehicles = ownM.boat.mountedVehicles.filter((m) => !m.isLocal);
+      }
+    }
     this.walkingOnBoat = null;
-    this.vehicle.pos.set(best.garageX, ty + 1.5, best.garageZ); this.vehicle.vel.set(0, 0, 0); this.vehicle.angVel.set(0, 0, 0); this.vehicle.quat.identity();
-    this.onFoot = false; this.localAvatar.visible = false; this.ui.closeModal(); this.ui.toast("Towed to " + best.name + " Garage (-$350)!");
+    this.remoteBoatMount = null;
+    this.ridingWithPeerId = null;
+    this.ridingPlanePeerId = null;
+    this.carriedByPeerId = null;
+    if (this.playerParachute && this.playerParachute.active) {
+      this.playerParachute.active = false;
+      this.playerParachute.deployed = false;
+    }
+    if (this.world && this.world.updateChunks) this.world.updateChunks(best.garageX, best.garageZ, true);
+    const ty = this.world.getTerrainInfo(best.garageX, best.garageZ, true).height;
+    this.vehicle.hydrolocked = false;
+    this.vehicle.inWaterDepth = 0;
+    this.vehicle.pos.set(best.garageX, ty + 1.5, best.garageZ);
+    this.vehicle.vel.set(0, 0, 0);
+    this.vehicle.angVel.set(0, 0, 0);
+    this.vehicle.quat.identity();
+    this.onFoot = false;
+    if (this.localAvatar) this.localAvatar.visible = false;
+    if (this.ui && this.ui.activeModal) this.ui.closeModal();
+    if (this.ui) this.ui.toast(`Towed to ${best.name} Garage${free ? " (Emergency Water Recovery)" : " (-$350)"}!`);
+  },
+
+  coastGuardRescueToNearestPort(reasonText = "") {
+    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+    const ab = this.boats && this.boats.activeBoat;
+    const refX = ab ? ab.gx : ((this.onFoot && this.playerFoot) ? this.playerFoot.x : this.vehicle.pos.x);
+    const refZ = ab ? ab.gz : ((this.onFoot && this.playerFoot) ? this.playerFoot.z : this.vehicle.pos.z);
+
+    let bestPort = null, bestD = Infinity;
+    const ports = Array.isArray(KK.PORTS) ? KK.PORTS : [];
+    for (const pt of ports) {
+      if (!pt || pt.x === undefined || pt.z === undefined) continue;
+      const d = Math.hypot(pt.x - refX, pt.z - refZ);
+      if (d < bestD) { bestD = d; bestPort = pt; }
+    }
+
+    let destX = 0, destZ = 0, destName = "Harbor";
+    if (bestPort) {
+      destName = bestPort.name || "Harbor";
+      destX = (bestPort.approachX !== undefined) ? bestPort.approachX : bestPort.x;
+      destZ = (bestPort.approachZ !== undefined) ? bestPort.approachZ : bestPort.z;
+      const hChk = this.world ? this.world.getTerrainInfo(destX, destZ, false).height : 0;
+      if (hChk < seaL + 0.3 && bestPort.nearTownId !== undefined && KK.TOWNS && KK.TOWNS[bestPort.nearTownId]) {
+        const tw = KK.TOWNS[bestPort.nearTownId];
+        destX = tw.garageX !== undefined ? tw.garageX : tw.x;
+        destZ = tw.garageZ !== undefined ? tw.garageZ : tw.z;
+      }
+    } else if (KK.TOWNS && KK.TOWNS[0]) {
+      const tw = KK.TOWNS[0];
+      destName = tw.name || "Kamenka HQ";
+      destX = tw.garageX !== undefined ? tw.garageX : tw.x;
+      destZ = tw.garageZ !== undefined ? tw.garageZ : tw.z;
+    }
+
+    if (this.boats) {
+      this.boats.activeBoat = null;
+      const ownM = this.boats.findLocalMountedBoat ? this.boats.findLocalMountedBoat() : null;
+      if (ownM && ownM.boat && Array.isArray(ownM.boat.mountedVehicles)) {
+        ownM.boat.mountedVehicles = ownM.boat.mountedVehicles.filter((m) => !m.isLocal);
+      }
+    }
+    this.walkingOnBoat = null;
+    this.remoteBoatMount = null;
+    this.ridingWithPeerId = null;
+    this.ridingPlanePeerId = null;
+    this.carriedByPeerId = null;
+    if (this.playerParachute && this.playerParachute.active) {
+      this.playerParachute.active = false;
+      this.playerParachute.deployed = false;
+    }
+    if (this.world && this.world.updateChunks) this.world.updateChunks(destX, destZ, true);
+    const ty = this.world ? Math.max(seaL + 0.5, this.world.getTerrainInfo(destX, destZ, true).height) : 2.0;
+
+    this.vehicle.hydrolocked = false;
+    this.vehicle.inWaterDepth = 0;
+    this.vehicle.pos.set(destX, ty + 1.5, destZ);
+    this.vehicle.vel.set(0, 0, 0);
+    this.vehicle.angVel.set(0, 0, 0);
+    this.vehicle.quat.identity();
+    if (this.playerFoot) {
+      this.playerFoot.x = destX + 3.0;
+      this.playerFoot.y = ty;
+      this.playerFoot.z = destZ;
+    }
+    this.onFoot = false;
+    if (this.localAvatar) this.localAvatar.visible = false;
+    if (this.ui && this.ui.activeModal) this.ui.closeModal();
+    if (this.ui) {
+      const suffix = reasonText ? ` (${reasonText})` : "";
+      this.ui.toast(`🚁 Coast Guard rescued you to ${destName}!${suffix}`);
+    }
+  },
+
+  isStrandedInOpenOcean() {
+    if (!this.onFoot || this.playerDead || this.walkingOnBoat || this.ridingWithPeerId || this.ridingPlanePeerId) return false;
+    if (this.playerParachute && this.playerParachute.active) return false;
+    if (this.boats && this.boats.activeBoat) return false;
+    if (this.planes && this.planes.activePlane) return false;
+    if (!this.playerFoot || !this.world) return false;
+    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+    const rawH = this.world.getTerrainInfo(this.playerFoot.x, this.playerFoot.z, false).height;
+    if (rawH >= seaL - 1.5) return false;
+    if (this.boats) {
+      if (this.boats.findNearbyBoat && this.boats.findNearbyBoat(this.playerFoot.x, this.playerFoot.z, 34, true)) return false;
+      if (this.boats.findNearbyPort && this.boats.findNearbyPort(this.playerFoot.x, this.playerFoot.z, 55)) return false;
+    }
+    return true;
+  },
+
+  isVehicleHydrolockedInWater() {
+    if (this.onFoot || this.playerDead || this.ridingWithPeerId || this.ridingPlanePeerId) return false;
+    if (this.boats && this.boats.activeBoat) return false;
+    if (this.planes && this.planes.activePlane) return false;
+    return !!(this.vehicle && this.vehicle.hydrolocked && (this.vehicle.inWaterDepth || 0) > 0.6);
   },
 
   teleportToFriend(targetPeerId = null) {

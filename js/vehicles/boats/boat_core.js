@@ -1466,12 +1466,19 @@ KK.BoatManager = class BoatManager {
           particles.emitWaterSplash(b.gx + (Math.random() - 0.5) * sp.width, seaL + 0.5, b.gz + (Math.random() - 0.5) * sp.len * 0.6, 2.2);
         }
         if (b.sinkProgress >= 1.0) {
+          const g = window.__GAME__ || window._kkGame;
+          const wasHelm = (this.activeBoat === b);
+          const wasWalking = !!(g && g.walkingOnBoat && g.walkingOnBoat.boat === b);
+          const hadMounted = !!this.getLocalMountedEntry(b);
           b.sunk = true;
           b.sinking = false;
-          if (this.activeBoat === b) this.activeBoat = null;
+          if (wasHelm) this.activeBoat = null;
           if (b.mesh) b.mesh.visible = false;
-          const g = window._kkGame;
-          if (g && g.ui) g.ui.toast(`⚓ ${sp.name} HAS SUNK! Visit any Harbor to Salvage & Repair.`, true);
+          if (g && (wasHelm || wasWalking || hadMounted) && typeof g.coastGuardRescueToNearestPort === "function") {
+            g.coastGuardRescueToNearestPort(`${sp.name} sank — salvage at any Harbor`);
+          } else if (g && g.ui) {
+            g.ui.toast(`⚓ ${sp.name} HAS SUNK! Visit any Harbor to Salvage & Repair.`, true);
+          }
         }
         continue;
       }

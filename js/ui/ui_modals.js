@@ -2599,6 +2599,10 @@ Object.assign(KK.UIManager.prototype, {
                 <button class="btn accent small" onclick="window.__GAME__.emergencyTowNearestTown()">TOW ($350)</button>
               </div>
               <div class="admin-action-row">
+                <div><b>Coast Guard Ocean Rescue (Nearest Harbor)</b><div class="small muted">Airlifts you &amp; your rig out of open ocean or sunken ships (Free)</div></div>
+                <button class="btn primary small" onclick="window.__GAME__.coastGuardRescueToNearestPort('Requested via Radio')">🚁 RESCUE</button>
+              </div>
+              <div class="admin-action-row">
                 <div><b>Right Flipped Vehicle (Jack Recovery)</b><div class="small muted">Same as pressing [U] in the field</div></div>
                 <button class="btn primary small" onclick="window.__GAME__.vehicle.flipUpright(window.__GAME__.world); window.__GAME__.ui.closeModal();">FLIP RIG</button>
               </div>

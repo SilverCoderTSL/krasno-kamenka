@@ -85,11 +85,22 @@ Object.assign(KK.Game.prototype, {
     }
     if (this.boats && this.boats.activeBoat) {
       setDeckBar("", "");
-      el.classList.add("hidden");
+      if (this.boats.activeBoat.sinking || this.boats.activeBoat.sunk) {
+        el.textContent = "🚨 SHIP SINKING! Press [SPACE] or [F] to Abandon Ship (Coast Guard Rescue)";
+        el.classList.remove("hidden");
+      } else {
+        el.classList.add("hidden");
+      }
       return;
     }
     if (this.walkingOnBoat && this.onFoot) {
       const wb = this.walkingOnBoat;
+      if (wb.boat && (wb.boat.sinking || wb.boat.sunk)) {
+        setDeckBar("", "");
+        el.textContent = "🚨 SHIP SINKING! Press [SPACE] or [F] for Coast Guard Rescue!";
+        el.classList.remove("hidden");
+        return;
+      }
       const dCar = Math.hypot(this.playerFoot.x - this.vehicle.pos.x, this.playerFoot.z - this.vehicle.pos.z);
       const helmBtn = `<button class="btn primary" onmousedown="event.stopPropagation()" onclick="window.__GAME__.boatDeckAction('toggle_helm')">⚓ DRIVE SHIP [SPACE]</button>`;
       const carBtn = (dCar < 36) ? `<button class="btn accent" onmousedown="event.stopPropagation()" onclick="window.__GAME__.boatDeckAction('board_car')">🚗 GET IN CAR [F]</button>` : '';
@@ -132,7 +143,7 @@ Object.assign(KK.Game.prototype, {
       const pxC = this.onFoot ? this.playerFoot.x : this.vehicle.pos.x;
       const pzC = this.onFoot ? this.playerFoot.z : this.vehicle.pos.z;
       const nb = this.boats.findNearbyBoat(pxC, pzC, 34, true);
-      if (nb) {
+      if (nb && nb.boat && !nb.boat.sinking && !nb.boat.sunk) {
         el.textContent = nb.isRemote
           ? (this.onFoot ? `[F] Climb Aboard ${nb.boat.spec.name}` : `[F] Load ${this.vehicle.spec.name} onto ${nb.boat.spec.name}`)
           : `[F] Board Helm of ${nb.boat.spec.name}`;
@@ -145,6 +156,16 @@ Object.assign(KK.Game.prototype, {
         el.classList.remove("hidden");
         return;
       }
+    }
+    if (this.isStrandedInOpenOcean && this.isStrandedInOpenOcean()) {
+      el.textContent = "🚁 Stranded in Open Ocean — Press [F] for Coast Guard Rescue (Nearest Harbor)";
+      el.classList.remove("hidden");
+      return;
+    }
+    if (this.isVehicleHydrolockedInWater && this.isVehicleHydrolockedInWater()) {
+      el.textContent = "🌊 Engine Hydrolocked in Water — Press [F] for Emergency Tow to Nearest Town";
+      el.classList.remove("hidden");
+      return;
     }
     if (this.onFoot) {
       if (this.playerFoot.carryingCrate) {

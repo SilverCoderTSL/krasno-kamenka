@@ -668,8 +668,13 @@ Object.assign(KK.Game.prototype, {
         const b = wb.isRemote ? this.boats.remoteBoats.get(wb.ownerPeerId) : wb.boat;
         const maxBoatReach = (b && b.spec ? Math.max(25, (b.spec.len || 18) * 1.1) : 25);
         const distFromBoat = b ? Math.hypot((this.playerFoot.x || 0) - (b.gx || 0), (this.playerFoot.z || 0) - (b.gz || 0)) : Infinity;
-        if (!b || !b.spec || !b.spec.walkBounds || distFromBoat > maxBoatReach) {
+        if (!b || b.sunk || !b.spec || !b.spec.walkBounds || distFromBoat > maxBoatReach) {
           this.walkingOnBoat = null;
+          const seaLDeck = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+          const rawDeckH = this.world ? this.world.getTerrainInfo(this.playerFoot.x, this.playerFoot.z, false).height : seaLDeck;
+          if (rawDeckH < seaLDeck - 1.5 && this.coastGuardRescueToNearestPort) {
+            this.coastGuardRescueToNearestPort("Ship lost at sea");
+          }
         } else {
           if (isMoving) {
             const camFwd = this._tmpCamFwd; this.camera.getWorldDirection(camFwd); camFwd.y = 0; camFwd.normalize();
