@@ -73,7 +73,7 @@ Object.assign(KK.VehicleBuilder, {
     };
 
     // Draw Eyes & Sunglasses
-    if (faceId === "f_cool") {
+    if (faceId === "f_cool" || faceId === "k_shades") {
       // Sleek dark aviator sunglasses with cyan reflection!
       ctx.fillStyle = "#11161d";
       ctx.strokeStyle = "#d4af37"; ctx.lineWidth = 5;
@@ -87,12 +87,48 @@ Object.assign(KK.VehicleBuilder, {
     } else if (faceId === "f_wink") {
       drawEye(82, 116, "open");
       drawEye(174, 116, "wink");
-    } else if (faceId === "m_tired") {
+    } else if (faceId === "m_tired" || faceId === "k_sleepy") {
       drawEye(82, 118, "half");
       drawEye(174, 118, "half");
       ctx.strokeStyle = "rgba(70, 50, 65, 0.35)"; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.arc(82, 128, 17, 0.2, Math.PI - 0.2); ctx.stroke();
       ctx.beginPath(); ctx.arc(174, 128, 17, 0.2, Math.PI - 0.2); ctx.stroke();
+    } else if (faceId === "k_sparkle" || faceId === "k_hype") {
+      // Giant glossy anime/Roblox sparkle eyes!
+      for (const ex of [82, 174]) {
+        ctx.fillStyle = "#111827";
+        ctx.beginPath(); ctx.ellipse(ex, 116, 19, 22, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = faceId === "k_hype" ? "#38bdf8" : "#ec4899";
+        ctx.beginPath(); ctx.arc(ex, 122, 11, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(ex - 6, 108, 6.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(ex + 6, 124, 3.2, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = "rgba(255, 115, 145, 0.34)";
+      ctx.beginPath(); ctx.ellipse(60, 150, 22, 11, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(196, 150, 22, 11, 0, 0, Math.PI * 2); ctx.fill();
+    } else if (faceId === "k_cat") {
+      // Cute happy Roblox Cat :3 eyes + blush + whiskers!
+      for (const ex of [82, 174]) {
+        ctx.fillStyle = "#111827";
+        ctx.beginPath(); ctx.ellipse(ex, 118, 15, 19, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(ex - 4, 110, 5.5, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = "rgba(255, 120, 150, 0.36)";
+      ctx.beginPath(); ctx.ellipse(58, 152, 22, 12, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(198, 152, 22, 12, 0, 0, Math.PI * 2); ctx.fill();
+    } else if (faceId === "k_cyborg") {
+      // Left normal eye + Right glowing cyan cybernetic bionic eye!
+      drawEye(82, 116, "open");
+      ctx.fillStyle = "#1e293b";
+      ctx.beginPath(); ctx.arc(174, 116, 24, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(174, 116, 20, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = "#22d3ee";
+      ctx.beginPath(); ctx.arc(174, 116, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.arc(170, 112, 3.5, 0, Math.PI * 2); ctx.fill();
     } else {
       drawEye(82, 116, "open");
       drawEye(174, 116, "open");
@@ -100,15 +136,15 @@ Object.assign(KK.VehicleBuilder, {
 
     // Eyebrows per expression
     ctx.strokeStyle = "#1f1712"; ctx.lineWidth = isFem ? 6 : 9; ctx.lineCap = "round";
-    if (faceId === "m_grit" || faceId === "f_fierce") {
+    if (faceId === "m_grit" || faceId === "f_fierce" || faceId === "k_cyborg") {
       ctx.beginPath(); ctx.moveTo(56, 84); ctx.lineTo(106, 98); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(200, 84); ctx.lineTo(150, 98); ctx.stroke();
-    } else if (faceId === "m_smirk" || faceId === "f_confident") {
+    } else if (faceId === "m_smirk" || faceId === "f_confident" || faceId === "k_shades") {
       ctx.beginPath(); ctx.moveTo(58, 92); ctx.lineTo(106, 88); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(150, 90); ctx.lineTo(198, 78); ctx.stroke();
-    } else if (faceId === "m_cheer" || faceId === "f_smile" || faceId === "f_wink") {
-      ctx.beginPath(); ctx.arc(82, 102, 26, Math.PI * 1.18, Math.PI * 1.82); ctx.stroke();
-      ctx.beginPath(); ctx.arc(174, 102, 26, Math.PI * 1.18, Math.PI * 1.82); ctx.stroke();
+    } else if (faceId === "m_cheer" || faceId === "f_smile" || faceId === "f_wink" || faceId === "k_sparkle" || faceId === "k_hype" || faceId === "k_cat") {
+      ctx.beginPath(); ctx.arc(82, 98, 24, Math.PI * 1.18, Math.PI * 1.82); ctx.stroke();
+      ctx.beginPath(); ctx.arc(174, 98, 24, Math.PI * 1.18, Math.PI * 1.82); ctx.stroke();
     } else {
       ctx.beginPath(); ctx.moveTo(58, 90); ctx.lineTo(106, 90); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(150, 90); ctx.lineTo(198, 90); ctx.stroke();
@@ -116,12 +152,22 @@ Object.assign(KK.VehicleBuilder, {
 
     // Mouths per expression
     ctx.strokeStyle = isFem ? "#a63a4c" : "#3a1e18"; ctx.lineWidth = 6; ctx.lineCap = "round";
-    if (faceId === "m_cheer") {
+    if (faceId === "m_cheer" || faceId === "k_hype") {
       ctx.fillStyle = "#ffffff";
       ctx.beginPath(); ctx.arc(128, 174, 34, 0.08, Math.PI - 0.08); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (faceId === "k_cat") {
+      // Classic :3 cat mouth!
+      ctx.strokeStyle = "#2b1614"; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.arc(112, 176, 16, 0.15, Math.PI - 0.1); ctx.stroke();
+      ctx.beginPath(); ctx.arc(144, 176, 16, 0.1, Math.PI - 0.15); ctx.stroke();
+    } else if (faceId === "k_sparkle") {
+      ctx.fillStyle = "#f43f5e";
+      ctx.beginPath(); ctx.arc(128, 174, 20, 0.05, Math.PI - 0.05); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (faceId === "k_sleepy") {
+      ctx.beginPath(); ctx.ellipse(128, 184, 10, 12, 0, 0, Math.PI * 2); ctx.stroke();
     } else if (faceId === "f_smile" || faceId === "f_wink") {
       ctx.beginPath(); ctx.arc(128, 172, 26, 0.18, Math.PI - 0.18); ctx.stroke();
-    } else if (faceId === "m_smirk" || faceId === "f_confident" || faceId === "f_cool") {
+    } else if (faceId === "m_smirk" || faceId === "f_confident" || faceId === "f_cool" || faceId === "k_shades" || faceId === "k_cyborg") {
       ctx.beginPath(); ctx.moveTo(102, 186); ctx.quadraticCurveTo(132, 192, 158, 176); ctx.stroke();
     } else if (faceId === "m_grit") {
       ctx.fillStyle = "#f1f5f9";

@@ -15,8 +15,82 @@ KK.CHARACTER_FACES = [
   { id: "f_smile",     gender: "female", name: "Warm Smile",     icon: "😊" },
   { id: "f_fierce",    gender: "female", name: "Valkyrie Glare", icon: "😤" },
   { id: "f_cool",      gender: "female", name: "Chill Shades",   icon: "😎" },
-  { id: "f_wink",      gender: "female", name: "Playful Wink",   icon: "😉" }
+  { id: "f_wink",      gender: "female", name: "Playful Wink",   icon: "😉" },
+  // 6 Universal Krasno-Blox Stylized Expressions (usable by any body/gender!)
+  { id: "k_cat",       gender: "any",    name: "Cat :3",         icon: "😺" },
+  { id: "k_sparkle",   gender: "any",    name: "Anime Sparkle",  icon: "✨" },
+  { id: "k_hype",      gender: "any",    name: "Hype Grin",      icon: "🤩" },
+  { id: "k_cyborg",    gender: "any",    name: "Cyber Eye",      icon: "🤖" },
+  { id: "k_sleepy",    gender: "any",    name: "Chill Sleepy",   icon: "😴" },
+  { id: "k_shades",    gender: "any",    name: "Cool Shades",    icon: "🕶️" }
 ];
+
+KK.AVATAR_CATALOG = {
+  bodyTypes: [
+    { id: "r15",      name: "Roblox R15",   icon: "🧱" },
+    { id: "athletic", name: "Hero Tapered", icon: "💪" },
+    { id: "chibi",    name: "Cute Chibi",   icon: "🧸" },
+    { id: "tall",     name: "Tall Slim",    icon: "🦒" }
+  ],
+  hairStyles: [
+    { id: "spiky",     name: "Anime Spiky" },
+    { id: "curtains",  name: "Fluffy Curtains" },
+    { id: "classic",   name: "Classic Cut" },
+    { id: "ponytail",  name: "High Ponytail" },
+    { id: "pigtails",  name: "Twin Pigtails" },
+    { id: "bob",       name: "Sleek Bob" },
+    { id: "long_wavy", name: "Long Wavy" },
+    { id: "mohawk",    name: "Punk Mohawk" },
+    { id: "afro",      name: "Big Afro" },
+    { id: "bald",      name: "Buzz / Bald" }
+  ],
+  outerwear: [
+    { id: "none",    name: "Shirt Only" },
+    { id: "hoodie",  name: "3D Zip Hoodie" },
+    { id: "varsity", name: "Varsity Jacket" },
+    { id: "puffer",  name: "Street Puffer Vest" },
+    { id: "trench",  name: "Long Coat" },
+    { id: "swim",    name: "Beach Tank" }
+  ],
+  hats: [
+    { id: "none",       name: "No Hat" },
+    { id: "cap",        name: "Baseball Cap" },
+    { id: "cap_back",   name: "Backwards Cap" },
+    { id: "beanie",     name: "Knit Beanie" },
+    { id: "ushanka",    name: "Oblast Ushanka" },
+    { id: "bucket",     name: "Bucket Hat" },
+    { id: "crown",      name: "Gold Crown" },
+    { id: "cowboy",     name: "Cowboy Hat" },
+    { id: "headphones", name: "DJ Headphones" },
+    { id: "cat_ears",   name: "Neon Cat Ears" },
+    { id: "halo",       name: "Glowing Halo" }
+  ],
+  eyewear: [
+    { id: "none",        name: "None" },
+    { id: "aviators",    name: "Gold Aviators" },
+    { id: "pixel",       name: "Pixel Shades" },
+    { id: "cyber_visor", name: "Neon Cyber-Visor" },
+    { id: "round",       name: "Round Glasses" },
+    { id: "mask",        name: "Street Mask" }
+  ],
+  backItems: [
+    { id: "none",        name: "None" },
+    { id: "backpack",    name: "School Backpack" },
+    { id: "katana",      name: "Dual Katanas" },
+    { id: "guitar",      name: "Rock Guitar" },
+    { id: "angel_wings", name: "Angel Wings" },
+    { id: "cyber_wings", name: "Neon Cyber Wings" },
+    { id: "jetpack",     name: "Retro Jetpack" },
+    { id: "shark_fin",   name: "Aqua Shark Fin" }
+  ],
+  neckItems: [
+    { id: "none",        name: "None" },
+    { id: "chain",       name: "Gold Chain" },
+    { id: "scarf",       name: "Cozy Scarf" },
+    { id: "bowtie",      name: "Classy Bowtie" },
+    { id: "shiba_buddy", name: "Shiba Shoulder Pet" }
+  ]
+};
 
 KK.SHIRT_PATTERNS = {
   male: [
@@ -52,9 +126,20 @@ KK.PANTS_PATTERNS = {
 };
 KK.DEFAULT_CHARACTER = {
   gender: "male",
+  bodyType: "r15",
   faceId: "m_smirk",
+  hairStyle: "spiky",
+  outerwear: "hoodie",
+  outerwearColor: "#1e293b",
+  hatStyle: "none",
+  hatColor: "#ef4444",
+  eyewear: "none",
+  backItem: "none",
+  neckItem: "none",
   shirtColor: "#d96b27",
   pantsColor: "#26323e",
+  shoeColor: "#ef4444",
+  accentColor: "#38bdf8",
   shirtPattern: "m_top_racer",
   pantsPattern: "m_bot_cargo",
   hairColor: "#2b211a",

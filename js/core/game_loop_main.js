@@ -3033,7 +3033,7 @@ Object.assign(KK.Game.prototype, {
         this.particles.emitRemoteWheelSpray(rp, this.world, this.weather.weather, dt);
       }
       if (rp.charProfile) {
-        const sig = `${rp.charProfile.gender}|${rp.charProfile.faceId}|${rp.charProfile.shirtColor}|${rp.charProfile.pantsColor}|${rp.charProfile.shirtPattern || ""}|${rp.charProfile.pantsPattern || ""}|${rp.charProfile.hairColor}|${rp.charProfile.skinColor}|${rp.charProfile.height}|${rp.charProfile.width}`;
+        const sig = JSON.stringify(rp.charProfile);
         if (rp._charSig !== sig) {
           rp._charSig = sig;
           if (rp.avatar) { this.scene.remove(rp.avatar); if (this._disposeObject3D) this._disposeObject3D(rp.avatar); }

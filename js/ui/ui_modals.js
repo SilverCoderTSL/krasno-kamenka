@@ -411,13 +411,211 @@ Object.assign(KK.UIManager.prototype, {
   // ==========================================================================
   // LOCAL COURIER PROFILE & LEADERBOARD MODAL (100% BROWSER SAVE — NO SIGN-IN)
   // ==========================================================================
+  _stopWardrobePreview() {
+    if (this._wbRaf) { cancelAnimationFrame(this._wbRaf); this._wbRaf = null; }
+    if (this._wbAvatar && this._wbAvatar.userData && this._wbAvatar.userData.dispose) {
+      this._wbAvatar.userData.dispose();
+    }
+    this._wbAvatar = null;
+    if (this._wbRenderer) {
+      try { this._wbRenderer.dispose(); } catch (_) {}
+      this._wbRenderer = null;
+    }
+  },
+
+  _mountWardrobePreview() {
+    this._stopWardrobePreview();
+    const host = document.getElementById("wb-3d-preview");
+    if (!host || !window.THREE || !KK.AvatarBuilder) return;
+    const w = 220, h = 275;
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(w, h);
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    host.innerHTML = "";
+    host.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const cam = new THREE.PerspectiveCamera(34, w / h, 0.1, 20);
+    cam.position.set(0, 1.05, 3.05);
+    cam.lookAt(0, 0.92, 0);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.78));
+    const key = new THREE.DirectionalLight(0xfff5e6, 0.95);
+    key.position.set(2.5, 4, 3);
+    scene.add(key);
+    const rim = new THREE.DirectionalLight(0x38bdf8, 0.45);
+    rim.position.set(-2.5, 2, -2.5);
+    scene.add(rim);
+
+    // Stylish studio pedestal disc
+    const ped = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.62, 0.68, 0.08, 24),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.5 })
+    );
+    ped.position.y = -0.04;
+    scene.add(ped);
+
+    const g = this.game;
+    const prof = Object.assign({}, KK.DEFAULT_CHARACTER || {}, g.characterProfile || {});
+    const cs = (g.network && g.network.callsign) || "DRIVER";
+    const av = KK.AvatarBuilder.buildHumanAvatar(cs, 0x38bdf8, prof, { hideTag: true });
+    scene.add(av);
+
+    this._wbRenderer = renderer;
+    this._wbAvatar = av;
+
+    let ang = 0.25;
+    const tick = () => {
+      if (!document.getElementById("wb-3d-preview") || this.activeModal !== "account") {
+        this._stopWardrobePreview();
+        return;
+      }
+      ang += 0.014;
+      av.rotation.y = ang;
+      if (av.userData && av.userData.animate) av.userData.animate(0, false, false, false, false, null, null);
+      renderer.render(scene, cam);
+      this._wbRaf = requestAnimationFrame(tick);
+    };
+    tick();
+  },
+
+  _wardrobeSet(patch) {
+    const g = this.game;
+    if (g && g.applyCharacterProfile) g.applyCharacterProfile(patch);
+    this.renderAccountModal();
+  },
+
+  _wardrobeRandomize() {
+    const cat = KK.AVATAR_CATALOG || {};
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    const skins = ["#f7d5ba", "#e3b38a", "#c68b59", "#8d5524", "#ffdbac", "#f1c27d"];
+    const hairs = ["#1b1512", "#4a2c16", "#d9a036", "#c93b2b", "#38bdf8", "#ec4899", "#a855f7", "#f8fafc", "#22c55e"];
+    const cols  = ["#ef4444", "#38bdf8", "#22c55e", "#f59e0b", "#a855f7", "#ec4899", "#1e293b", "#f8fafc", "#0f766e", "#f97316"];
+    const gender = Math.random() < 0.5 ? "male" : "female";
+    const faces = (KK.CHARACTER_FACES || []).filter((f) => f.gender === gender || f.gender === "any");
+    this._wardrobeSet({
+      gender,
+      bodyType: pick(cat.bodyTypes || [{ id: "r15" }]).id,
+      faceId: pick(faces.length ? faces : [{ id: "m_smirk" }]).id,
+      hairStyle: pick(cat.hairStyles || [{ id: "spiky" }]).id,
+      outerwear: pick(cat.outerwear || [{ id: "hoodie" }]).id,
+      hatStyle: pick(cat.hats || [{ id: "none" }]).id,
+      eyewear: Math.random() < 0.65 ? pick(cat.eyewear || [{ id: "none" }]).id : "none",
+      backItem: Math.random() < 0.75 ? pick(cat.backItems || [{ id: "none" }]).id : "none",
+      neckItem: Math.random() < 0.65 ? pick(cat.neckItems || [{ id: "none" }]).id : "none",
+      skinColor: pick(skins),
+      hairColor: pick(hairs),
+      shirtColor: pick(cols),
+      outerwearColor: pick(cols),
+      pantsColor: pick(["#1e293b", "#0f172a", "#334155", "#3b82f6", "#78350f", "#f8fafc"]),
+      shoeColor: pick(cols),
+      hatColor: pick(cols),
+      accentColor: pick(["#38bdf8", "#f43f5e", "#facc15", "#2de08b", "#c084fc", "#fb923c"])
+    });
+    this.toast("🎲 Randomized Krasno-Blox Drip!");
+  },
+
+  _wardrobeOutfitSlot(slotIdx, mode) {
+    let slots = [];
+    try { slots = JSON.parse(localStorage.getItem("kk_saved_outfits_v1") || "[]"); } catch (_) {}
+    if (!Array.isArray(slots)) slots = [];
+    const g = this.game;
+    if (mode === "save") {
+      slots[slotIdx] = Object.assign({}, KK.DEFAULT_CHARACTER || {}, g.characterProfile || {});
+      try { localStorage.setItem("kk_saved_outfits_v1", JSON.stringify(slots)); } catch (_) {}
+      this.toast(`💾 Saved current outfit to Slot #${slotIdx + 1}!`);
+      this.renderAccountModal();
+    } else if (slots[slotIdx]) {
+      this._wardrobeSet(slots[slotIdx]);
+      this.toast(`👔 Equipped Saved Outfit #${slotIdx + 1}!`);
+    } else {
+      this.toast(`Slot #${slotIdx + 1} is empty — click SAVE first!`, true);
+    }
+  },
+
   async renderAccountModal() {
     const el = document.getElementById("account-content");
     if (!el) return;
     const g = this.game;
+    const tab = this._accountTab || "wardrobe";
     const curCs = ((g.network && g.network.callsign) || localStorage.getItem("kk_callsign") || "DRIVER").replace(/"/g, "&quot;");
+    const prof = Object.assign({}, KK.DEFAULT_CHARACTER || {}, g.characterProfile || {});
+    const cat = KK.AVATAR_CATALOG || {};
+    const faces = (KK.CHARACTER_FACES || []).filter((f) => f.gender === prof.gender || f.gender === "any");
 
+    const tabBar = `
+      <div style="display:flex;gap:8px;margin-bottom:12px;">
+        <button class="btn small ${tab === "wardrobe" ? "primary" : ""}" onclick="window.__GAME__.ui._accountTab='wardrobe'; window.__GAME__.ui.renderAccountModal();">🎨 KRASNO-BLOX WARDROBE</button>
+        <button class="btn small ${tab === "profile" ? "primary" : ""}" onclick="window.__GAME__.ui._accountTab='profile'; window.__GAME__.ui.renderAccountModal();">👤 CALLSIGN &amp; LEADERBOARD</button>
+      </div>`;
+
+    if (tab === "wardrobe") {
+      const mkSel = (label, key, items) => `
+        <div style="display:flex;flex-direction:column;gap:3px;">
+          <label class="small muted" style="font-size:10px;letter-spacing:0.6px;text-transform:uppercase;">${label}</label>
+          <select class="text-in" style="padding:5px 7px;font-size:12px;" onchange="window.__GAME__.ui._wardrobeSet({${key}:this.value});">
+            ${(items || []).map((it) => `<option value="${it.id}" ${prof[key] === it.id ? "selected" : ""}>${it.icon ? it.icon + " " : ""}${it.name}</option>`).join("")}
+          </select>
+        </div>`;
+      const mkCol = (label, key) => `
+        <label style="display:flex;align-items:center;justify-content:space-between;background:rgba(15,23,42,0.55);border:1px solid rgba(255,255,255,0.08);border-radius:6px;padding:4px 7px;font-size:11px;cursor:pointer;">
+          <span>${label}</span>
+          <input type="color" value="${prof[key] || "#38bdf8"}" style="width:26px;height:20px;border:none;background:none;cursor:pointer;" onchange="window.__GAME__.ui._wardrobeSet({${key}:this.value});" />
+        </label>`;
+
+      let savedSlots = [];
+      try { savedSlots = JSON.parse(localStorage.getItem("kk_saved_outfits_v1") || "[]"); } catch (_) {}
+
+      el.innerHTML = `
+        ${tabBar}
+        <div style="display:grid;grid-template-columns:235px 1fr;gap:14px;align-items:start;">
+          <div class="info-box" style="text-align:center;padding:10px;">
+            <div style="font-weight:800;font-size:12px;color:#38bdf8;letter-spacing:0.8px;margin-bottom:4px;">LIVE 3D AVATAR STUDIO</div>
+            <div id="wb-3d-preview" style="width:220px;height:275px;margin:0 auto;border-radius:10px;background:radial-gradient(circle at 50% 35%, rgba(56,189,248,0.22), rgba(15,23,42,0.92));overflow:hidden;"></div>
+            <button class="btn primary small" style="width:100%;margin-top:8px;" onclick="window.__GAME__.ui._wardrobeRandomize();">🎲 RANDOMIZE DRIP</button>
+            <div style="margin-top:8px;text-align:left;">
+              <div class="small muted" style="font-size:10px;margin-bottom:4px;">SAVED OUTFIT SLOTS:</div>
+              ${[0, 1, 2].map((si) => `
+                <div style="display:flex;gap:4px;margin-bottom:4px;">
+                  <button class="btn small" style="flex:1;font-size:11px;padding:4px;" onclick="window.__GAME__.ui._wardrobeOutfitSlot(${si},'wear');">👔 Outfit ${si + 1}${savedSlots[si] ? " ✓" : ""}</button>
+                  <button class="btn small" style="font-size:11px;padding:4px 7px;" onclick="window.__GAME__.ui._wardrobeOutfitSlot(${si},'save');">💾</button>
+                </div>`).join("")}
+            </div>
+          </div>
+
+          <div class="info-box" style="padding:12px;">
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;">
+              ${mkSel("Body Type", "bodyType", cat.bodyTypes)}
+              ${mkSel("Silhouette", "gender", [{ id: "male", name: "Classic / Masc" }, { id: "female", name: "Curved / Fem" }])}
+              ${mkSel("Face Expression", "faceId", faces)}
+              ${mkSel("Hair Style (10)", "hairStyle", cat.hairStyles)}
+              ${mkSel("3D Outerwear (6)", "outerwear", cat.outerwear)}
+              ${mkSel("Hat / Headwear (11)", "hatStyle", cat.hats)}
+              ${mkSel("Eyewear / Mask (6)", "eyewear", cat.eyewear)}
+              ${mkSel("Back Gear (8)", "backItem", cat.backItems)}
+              ${mkSel("Neck / Shoulder Pet", "neckItem", cat.neckItems)}
+            </div>
+            <div style="font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:0.6px;margin-bottom:6px;">COLOR PALETTE (LIVE UPDATE)</div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">
+              ${mkCol("Skin", "skinColor")}
+              ${mkCol("Hair", "hairColor")}
+              ${mkCol("Shirt", "shirtColor")}
+              ${mkCol("Jacket", "outerwearColor")}
+              ${mkCol("Pants", "pantsColor")}
+              ${mkCol("Shoes", "shoeColor")}
+              ${mkCol("Hat", "hatColor")}
+              ${mkCol("Neon / Pet", "accentColor")}
+            </div>
+          </div>
+        </div>`;
+
+      setTimeout(() => this._mountWardrobePreview(), 20);
+      return;
+    }
+
+    this._stopWardrobePreview();
     el.innerHTML = `
+      ${tabBar}
       <div class="two-col">
         <div>
           <h4>COURIER PROFILE (LOCAL SAVE)</h4>

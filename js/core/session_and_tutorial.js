@@ -981,8 +981,8 @@ Object.assign(KK.Game.prototype, {
     // Keep face expression matched to selected gender if gender toggled
     const faces = KK.CHARACTER_FACES || [];
     const curFace = faces.find((f) => f.id === this.characterProfile.faceId);
-    if (!curFace || curFace.gender !== this.characterProfile.gender) {
-      const firstMatch = faces.find((f) => f.gender === this.characterProfile.gender);
+    if (!curFace || (curFace.gender !== "any" && curFace.gender !== this.characterProfile.gender)) {
+      const firstMatch = faces.find((f) => f.gender === this.characterProfile.gender || f.gender === "any");
       if (firstMatch) this.characterProfile.faceId = firstMatch.id;
     }
     try { localStorage.setItem("kk_char_profile_v1", JSON.stringify(this.characterProfile)); } catch (_) {}
