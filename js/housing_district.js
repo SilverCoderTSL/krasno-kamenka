@@ -1664,7 +1664,7 @@ KK.HousingDistrict = class HousingDistrict {
       return true;
     }
     if (item.type === "pet_dog") {
-      this._dogHappyTimer = 3.5;
+      this.mishkaWagBoost = 3.5;
       game.playerHp = Math.min(115, (game.playerHp || 100) + 15);
       if (game.audio && game.audio.playCash) game.audio.playCash();
       if (game.ui) game.ui.toast("🐕 Woof! You petted Mishka the Café Shiba! (+15 HP & Pure Happiness!)");

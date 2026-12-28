@@ -1162,8 +1162,8 @@ window.KK = window.KK || {};
 
       // Animate Evening Fireflies (visible at dusk / night only!)
       if (this.fireflyPoints) {
-        const tod = (game && typeof game.timeOfDay === "number") ? game.timeOfDay : 12;
-        const isDuskOrNight = nearIsland && (tod < 6.2 || tod > 18.2);
+        const tod = (game && game.weather && typeof game.weather.timeOfDay === "number") ? game.weather.timeOfDay : 12;
+        const isDuskOrNight = nearIsland && (tod < 6.4 || tod > 18.0);
         this.fireflyPoints.visible = isDuskOrNight;
         if (isDuskOrNight) {
           const posAttr = this.fireflyPoints.geometry.attributes.position;
