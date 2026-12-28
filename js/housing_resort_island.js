@@ -715,6 +715,80 @@ window.KK = window.KK || {};
         getLabel: () => `🔧 [F] Solnechny Town Garage — Swap Vehicles, Repair & Tune Right Here!`
       });
 
+      // ── B3. CIVIL DEFENSE TORNADO SIREN TOWER (lx: +21, lz: +101 — Auto-activates on nearby Tornadoes!) ──
+      const tsx = 21, tsz = 101;
+      const sirenPoleMat = new THREE.MeshLambertMaterial({ color: 0x64748b });
+      const sirenYellowMat = new THREE.MeshLambertMaterial({ color: 0xeab308 });
+      const sirenDarkMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+      // Concrete foundation & hazard collar
+      this._addBox(grp, 2.2, 0.72, 2.2, this.mats.asphaltPlain, tsx, 0.36, tsz);
+      this._addBox(grp, 1.5, 0.24, 1.5, sirenYellowMat, tsx, 0.80, tsz);
+      this._addIslandCollider(tsx - 1.15, tsx + 1.15, tsz - 1.15, tsz + 1.15, 0, 16.5, true);
+      // 16m tapered galvanized steel civil-defense mast
+      const mastMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.42, 15.8, 10), sirenPoleMat);
+      mastMesh.position.set(tsx, 8.6, tsz);
+      grp.add(mastMesh);
+      // Service ladder rungs up the north face
+      for (let ry = 1.4; ry <= 14.8; ry += 1.2) {
+        this._addBox(grp, 0.46, 0.06, 0.14, sirenDarkMat, tsx, ry, tsz - 0.40);
+      }
+      // Electrical control cabinet + manual test switch at base
+      this._addBox(grp, 0.62, 1.05, 0.38, sirenDarkMat, tsx, 1.55, tsz - 0.52);
+      this._addBox(grp, 0.42, 0.22, 0.06, sirenYellowMat, tsx, 1.82, tsz - 0.72);
+      this.tornadoSirenLedMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+      this._addBox(grp, 0.12, 0.12, 0.08, this.tornadoSirenLedMat, tsx + 0.16, 1.56, tsz - 0.72);
+      // Top platform collar
+      const platMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.72, 0.22, 10), sirenDarkMat);
+      platMesh.position.set(tsx, 16.05, tsz);
+      grp.add(platMesh);
+      // Rotating dual-horn Thunderbolt Civil Defense Siren Head
+      const sirenHead = new THREE.Group();
+      sirenHead.position.set(tsx, 16.55, tsz);
+      const rotorBox = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.85, 0.95), sirenYellowMat);
+      sirenHead.add(rotorBox);
+      const hornGeo = new THREE.ConeGeometry(0.56, 1.55, 8, 1, true);
+      const hornMat = new THREE.MeshLambertMaterial({ color: 0xfacc15, side: THREE.DoubleSide });
+      const hornF = new THREE.Mesh(hornGeo, hornMat);
+      hornF.rotation.x = -Math.PI * 0.5;
+      hornF.position.set(0, 0.08, 1.12);
+      sirenHead.add(hornF);
+      const hornB = new THREE.Mesh(hornGeo, hornMat);
+      hornB.rotation.x = Math.PI * 0.5;
+      hornB.position.set(0, 0.08, -1.12);
+      sirenHead.add(hornB);
+      // Dual vertical stator intake drums
+      const intakeGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.55, 8);
+      const intakeL = new THREE.Mesh(intakeGeo, sirenDarkMat);
+      intakeL.rotation.z = Math.PI * 0.5;
+      intakeL.position.set(-0.62, 0, 0);
+      sirenHead.add(intakeL);
+      const intakeR = new THREE.Mesh(intakeGeo, sirenDarkMat);
+      intakeR.rotation.z = Math.PI * 0.5;
+      intakeR.position.set(0.62, 0, 0);
+      sirenHead.add(intakeR);
+      // Pulsing Red Warning Beacon Dome + Emissive Halo (ZERO PointLights for 60 FPS!)
+      this.tornadoSirenBeaconMat = new THREE.MeshBasicMaterial({ color: 0x450a0a });
+      const beaconDome = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 8), this.tornadoSirenBeaconMat);
+      beaconDome.position.set(0, 0.72, 0);
+      sirenHead.add(beaconDome);
+      this.tornadoSirenHaloMat = new THREE.MeshBasicMaterial({
+        color: 0xff2222, transparent: true, opacity: 0.0, depthWrite: false, blending: THREE.AdditiveBlending
+      });
+      this.tornadoSirenHalo = new THREE.Mesh(new THREE.SphereGeometry(1.15, 10, 8), this.tornadoSirenHaloMat);
+      this.tornadoSirenHalo.position.set(0, 0.72, 0);
+      this.tornadoSirenHalo.visible = false;
+      sirenHead.add(this.tornadoSirenHalo);
+      grp.add(sirenHead);
+      this.tornadoSirenHead = sirenHead;
+      this.tornadoSirenPos = { x: this.cfg.x + tsx, y: this.baseH + 16.55, z: this.cfg.z + tsz };
+      this.islandInteractables.push({
+        type: "tornado_siren_test",
+        x: this.cfg.x + tsx, y: this.baseH + 1.5, z: this.cfg.z + tsz - 1.2, radius: 3.4,
+        getLabel: () => (this._sirenTestTimer > 0)
+          ? `🔇 [F] Silence Tornado Siren Test`
+          : `🚨 [F] Civil Defense Tornado Siren — Manual Test Blast`
+      });
+
       // ── C. BEACHFRONT PARTY STAGE, GLOWING DANCEFLOOR, VOLLEYBALL & BONFIRE PLAZA (cx: +76, cz: 90) ──
       const sx = 76, sz = 90;
       // Raised Concert / DJ Stage Deck + Twin Giant PA Speaker Stacks + Overhead Lighting Truss Arch!

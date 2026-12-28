@@ -1372,6 +1372,9 @@ KK.HousingDistrict = class HousingDistrict {
       this._addWallWithWindow(extGrp, intGrp, wallMat, hw, -hd, hw, hd, y1, fH, 2.0, 1.4, 0.85, addCollider);
       this._addWallWithDoor(plot, extGrp, dynGrp, this.mats.intWall, 0.8, -hd, 0.8, hd, y1, fH, 1.25, 2.2, "Bedroom Door", addCollider);
       this._addBox(extGrp, hw * 2 - 0.1, 0.14, hd * 2 - 0.1, this.mats.intCeiling, 0, y1 + fH + 0.04, 0);
+      // Collidable + bulletproof roof deck for Tier 1 A-Frame!
+      plot.floorZones.push({ kind: "flat", minX: -hw - 0.3, maxX: hw + 0.3, minZ: -hd - 1.0, maxZ: hd + 1.0, y: y1 + fH + 0.14 });
+      plot.wallBoxes.push({ minX: -hw - 0.3, maxX: hw + 0.3, minZ: -hd - 1.0, maxZ: hd + 1.0, minY: y1 + fH - 0.05, maxY: y1 + fH + 0.35 });
 
       // Steep Dramatic A-Frame Triangle Roof (4.6m tall peak!) + Panoramic Front Glass Peak Triangle!
       this._addPitchedRoof(extGrp, roofMat, accentMat, 0, 0.4, hw * 2 + 0.6, hd * 2 + 2.2, y1 + fH - 0.15, 4.4);
@@ -1438,6 +1441,11 @@ KK.HousingDistrict = class HousingDistrict {
       this._addWallWithDoor(plot, extGrp, dynGrp, this.mats.intWall, 1.5, -hd, 1.5, 0, y1, fH, 1.2, 2.2, "Bedroom 2 Door", addCollider);
       this._addSolidWall(extGrp, this.mats.intWall, 1.5, 0, hw, 0, y1, fH, addCollider);
       this._addBox(extGrp, hw * 2 - 0.1, 0.14, hd * 2 - 0.1, this.mats.intCeiling, 0, y1 + fH + 0.04, 0);
+      // Collidable + bulletproof main roof, front porch roof & carport roof for Tier 2!
+      plot.floorZones.push({ kind: "flat", minX: -hw - 0.2, maxX: hw + 0.2, minZ: -hd - 0.2, maxZ: hd + 0.2, y: y1 + fH + 0.14 });
+      plot.floorZones.push({ kind: "flat", minX: -6.6, maxX: 4.2, minZ: hd - 0.1, maxZ: hd + 3.1, y: y1 + fH + 0.02 });
+      plot.floorZones.push({ kind: "flat", minX: hw, maxX: hw + 5.5, minZ: -3.4, maxZ: 4.4, y: y1 + fH + 0.02 });
+      plot.wallBoxes.push({ minX: -hw - 0.2, maxX: hw + 0.2, minZ: -hd - 0.2, maxZ: hd + 0.2, minY: y1 + fH - 0.05, maxY: y1 + fH + 0.35 });
       this._addWallMirror(intGrp, 4.2, y1 + 1.65, 0.13, 0, 0.95, 1.35);
       this._addPoster(intGrp, 4.2, y1 + 1.75, -0.13, Math.PI, nextPoster());
       this._addPitchedRoof(extGrp, roofMat, accentMat, 0, 0, hw * 2, hd * 2, y1 + fH, 2.7);
@@ -1716,6 +1724,11 @@ KK.HousingDistrict = class HousingDistrict {
         } else {
           plot.helipad = null;
         }
+        // Make ALL 2-story house roofs (Tiers 3-7) solidly walkable, landable & bulletproof!
+        plot.floorZones.push({ kind: "flat", minX: -hw - 0.3, maxX: hw + 0.3, minZ: -hd - 0.3, maxZ: hd + 0.3, y: yRoof + 0.34 });
+        plot.wallBoxes.push({ minX: -hw - 0.3, maxX: hw + 0.3, minZ: -hd - 0.3, maxZ: hd + 0.3, minY: yRoof - 0.05, maxY: yRoof + 0.38 });
+        // Also make 2nd floor slab bulletproof between floors!
+        plot.wallBoxes.push({ minX: -hw + 2.5, maxX: hw, minZ: -hd, maxZ: hd, minY: y2 - 0.25, maxY: y2 + 0.05 });
       }
 
       // Ground Floor Living Hall + Modern Island Kitchen + Cozy Decor + Flush Mirror
@@ -2007,6 +2020,81 @@ KK.HousingDistrict = class HousingDistrict {
     return null;
   }
 
+  // Fast slab-AABB raycast against all Ostrov Solnechny house walls, roofs & resort building colliders (bulletproof walls!)
+  raycastWalls(ox, oy, oz, dx, dy, dz, maxT = 200) {
+    if (Math.abs(ox - this.cfg.x) > 950 && Math.abs(oz - this.cfg.z) > 950) return null;
+    let bestT = maxT;
+    let hit = null;
+    const testSlab = (lox, loy, loz, ldx, ldy, ldz, b) => {
+      let tmin = 0.05, tmax = bestT;
+      if (Math.abs(ldx) < 1e-6) {
+        if (lox < b.minX || lox > b.maxX) return -1;
+      } else {
+        const inv = 1 / ldx;
+        let t1 = (b.minX - lox) * inv, t2 = (b.maxX - lox) * inv;
+        if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+        if (t1 > tmin) tmin = t1;
+        if (t2 < tmax) tmax = t2;
+        if (tmin > tmax) return -1;
+      }
+      if (Math.abs(ldy) < 1e-6) {
+        if (loy < b.minY || loy > b.maxY) return -1;
+      } else {
+        const inv = 1 / ldy;
+        let t1 = (b.minY - loy) * inv, t2 = (b.maxY - loy) * inv;
+        if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+        if (t1 > tmin) tmin = t1;
+        if (t2 < tmax) tmax = t2;
+        if (tmin > tmax) return -1;
+      }
+      if (Math.abs(ldz) < 1e-6) {
+        if (loz < b.minZ || loz > b.maxZ) return -1;
+      } else {
+        const inv = 1 / ldz;
+        let t1 = (b.minZ - loz) * inv, t2 = (b.maxZ - loz) * inv;
+        if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+        if (t1 > tmin) tmin = t1;
+        if (t2 < tmax) tmax = t2;
+        if (tmin > tmax) return -1;
+      }
+      return tmin;
+    };
+
+    const roy = oy - this.baseH;
+    // 1. Test all built house plots (walls + roofs + 2nd floor slabs!)
+    for (let i = 0; i < this.plots.length; i++) {
+      const plot = this.plots[i];
+      if (!plot.variantId || !plot.wallBoxes || plot.wallBoxes.length === 0) continue;
+      if (Math.abs(ox - plot.gx) > maxT + 22 || Math.abs(oz - plot.gz) > maxT + 22) continue;
+      const rx0 = ox - plot.gx, rz0 = oz - plot.gz;
+      const c = Math.cos(-plot.yaw), s = Math.sin(-plot.yaw);
+      const lox = rx0 * c - rz0 * s;
+      const loz = rx0 * s + rz0 * c;
+      const ldx = dx * c - dz * s;
+      const ldz = dx * s + dz * c;
+      for (let j = 0; j < plot.wallBoxes.length; j++) {
+        const t = testSlab(lox, roy, loz, ldx, dy, ldz, plot.wallBoxes[j]);
+        if (t > 0 && t < bestT) {
+          bestT = t;
+          hit = { t, x: ox + dx * t, y: oy + dy * t, z: oz + dz * t };
+        }
+      }
+    }
+
+    // 2. Test Ostrov Solnechny resort buildings (Town Garage, Mart, Charity Center, Water Park towers)
+    if (this.islandColliders && this.islandColliders.length) {
+      const lox = ox - this.cfg.x, loz = oz - this.cfg.z;
+      for (let i = 0; i < this.islandColliders.length; i++) {
+        const t = testSlab(lox, roy, loz, dx, dy, dz, this.islandColliders[i]);
+        if (t > 0 && t < bestT) {
+          bestT = t;
+          hit = { t, x: ox + dx * t, y: oy + dy * t, z: oz + dz * t };
+        }
+      }
+    }
+    return hit;
+  }
+
   // ==========================================================================
   // NEARBY [F] INTERACTION DISCOVERY & EXECUTION
   // ==========================================================================
@@ -2126,6 +2214,16 @@ KK.HousingDistrict = class HousingDistrict {
     }
     if (item.type === "town_garage") {
       if (game.ui && game.ui.openModal) game.ui.openModal("garage");
+      return true;
+    }
+    if (item.type === "tornado_siren_test") {
+      if ((this._sirenTestTimer || 0) > 0) {
+        this._sirenTestTimer = 0;
+        if (game.ui) game.ui.toast("🔇 Ostrov Solnechny Tornado Siren test silenced.");
+      } else {
+        this._sirenTestTimer = 11.0;
+        if (game.ui) game.ui.toast("🚨 CIVIL DEFENSE SIREN TEST — OSTROV SOLNECHNY (11s)");
+      }
       return true;
     }
     if (item.type === "charity_fountain") {
@@ -2545,6 +2643,7 @@ KK.HousingDistrict = class HousingDistrict {
       if (this.islandNightLight) this.islandNightLight.intensity = 0;
       this.activePlotRadioStation = 0;
       this.activeBeachPartyEcho = false;
+      if (game && game.audio && game.audio.updateTornadoSiren) game.audio.updateTornadoSiren(false, 0, dt);
       return;
     }
 
@@ -2725,6 +2824,49 @@ KK.HousingDistrict = class HousingDistrict {
       }
     } else {
       this._wasInPool = false;
+    }
+
+    // ── CIVIL DEFENSE TORNADO SIREN (Auto-triggers whenever a tornado spawns within 1,250m of Ostrov Solnechny!) ──
+    if (this._sirenTestTimer > 0) this._sirenTestTimer = Math.max(0, this._sirenTestTimer - dt);
+    const tor = (game && game.hazards) ? game.hazards.tornado : null;
+    const torNear = !!(tor && Math.hypot(tor.gx - this.cfg.x, tor.gz - this.cfg.z) < 1250);
+    const sirenActive = torNear || (this._sirenTestTimer > 0);
+    if (torNear && !this._wasTorSirenAlert) {
+      this._wasTorSirenAlert = true;
+      if (distDistrict < 1100 && game && game.ui && game.ui.toast) {
+        game.ui.toast("🚨 TORNADO WARNING — OSTROV SOLNECHNY SIREN ACTIVE! SEEK SHELTER INDOORS!");
+      }
+    } else if (!torNear) {
+      this._wasTorSirenAlert = false;
+    }
+    if (this.tornadoSirenHead) {
+      if (sirenActive) {
+        this.tornadoSirenHead.rotation.y += dt * 1.35;
+        const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.011);
+        if (this.tornadoSirenBeaconMat) {
+          this.tornadoSirenBeaconMat.color.setRGB(0.45 + 0.55 * pulse, 0.04 + 0.08 * pulse, 0.04);
+        }
+        if (this.tornadoSirenLedMat) this.tornadoSirenLedMat.color.setHex(pulse > 0.45 ? 0xef4444 : 0x7f1d1d);
+        if (this.tornadoSirenHalo) {
+          this.tornadoSirenHalo.visible = true;
+          this.tornadoSirenHalo.scale.setScalar(0.85 + 0.65 * pulse);
+          if (this.tornadoSirenHaloMat) this.tornadoSirenHaloMat.opacity = 0.16 + 0.42 * pulse;
+        }
+      } else {
+        if (this.tornadoSirenBeaconMat) this.tornadoSirenBeaconMat.color.setHex(0x450a0a);
+        if (this.tornadoSirenLedMat) this.tornadoSirenLedMat.color.setHex(0x22c55e);
+        if (this.tornadoSirenHalo) this.tornadoSirenHalo.visible = false;
+      }
+    }
+    if (game && game.audio && game.audio.updateTornadoSiren && this.tornadoSirenPos) {
+      if (sirenActive) {
+        const dSiren = Math.hypot(pGx - this.tornadoSirenPos.x, pGz - this.tornadoSirenPos.z);
+        // Audible across the entire island, lagoon, & bridge (950m reach)
+        const atten = dSiren < 950 ? Math.pow(Math.max(0, 1.0 - dSiren / 950), 1.15) : 0;
+        game.audio.updateTornadoSiren(atten > 0.01, Math.max(0.18, atten), dt);
+      } else {
+        game.audio.updateTornadoSiren(false, 0, dt);
+      }
     }
   }
 };

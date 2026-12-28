@@ -61,7 +61,7 @@ Object.assign(KK.Game.prototype, {
       const pxA = this.onFoot ? this.playerFoot.x : this.vehicle.pos.x;
       const pyA = this.onFoot ? this.playerFoot.y : this.vehicle.pos.y;
       const pzA = this.onFoot ? this.playerFoot.z : this.vehicle.pos.z;
-      const npPl = this.planes.findNearbyPlane(pxA, pzA, 20);
+      const npPl = this.planes.findNearbyPlane(pxA, pzA, 20, pyA, 3.6);
       if (npPl) {
         el.textContent = `[F] Board & Fly ${npPl.plane.spec.name}`;
         el.classList.remove("hidden");

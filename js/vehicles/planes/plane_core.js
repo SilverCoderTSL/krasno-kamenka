@@ -274,11 +274,12 @@ KK.PlaneManager = class PlaneManager {
     return best;
   }
 
-  findNearbyPlane(gx, gz, maxDist = 18) {
+  findNearbyPlane(gx, gz, maxDist = 18, gy = null, maxDy = 4.0) {
     let best = null, bestD = maxDist;
     for (let i = 0; i < this.spawnedPlanes.length; i++) {
       const p = this.spawnedPlanes[i];
       if (!p || p.brokenUp || p.hp <= 0) continue;
+      if (gy !== null && gy !== undefined && Math.abs((p.gy || 0) - gy) > maxDy) continue;
       const d = Math.hypot(p.gx - gx, p.gz - gz);
       if (d < bestD) { bestD = d; best = { plane: p, dist: d }; }
     }

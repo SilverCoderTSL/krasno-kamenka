@@ -1579,9 +1579,10 @@ Object.assign(KK.Game.prototype, {
     }
 
     const ix = this.onFoot ? this.playerFoot.x : this.vehicle.pos.x;
+    const iy = this.onFoot ? this.playerFoot.y : this.vehicle.pos.y;
     const iz = this.onFoot ? this.playerFoot.z : this.vehicle.pos.z;
     if (this.planes) {
-      const nearPlane = this.planes.findNearbyPlane(ix, iz, 20);
+      const nearPlane = this.planes.findNearbyPlane(ix, iz, 20, iy, 3.6);
       if (nearPlane) {
         this.boardPlane(nearPlane.plane);
         return true;

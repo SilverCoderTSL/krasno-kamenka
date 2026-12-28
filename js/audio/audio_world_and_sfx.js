@@ -2893,5 +2893,106 @@ Object.assign(KK.AudioEngine.prototype, {
       osc.connect(bp); bp.connect(g); g.connect(dst);
       osc.start(t); osc.stop(t + 5.4);
     }
+  },
+
+  // Haunting Dual-Port Civil Defense Tornado Siren (Thunderbolt-style dissonant wail + rotating-horn doppler + canyon echo!)
+  updateTornadoSiren(active, level = 0, dt = 0.016) {
+    if (!this.started || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    const want = (!this.muted && active && level > 0.004) ? Math.min(1.0, Math.max(0, level)) : 0;
+
+    if (!this._cdSirenGain) {
+      if (want <= 0) return; // Lazy-init only when first triggered!
+      try {
+        const oscA = this.ctx.createOscillator(); oscA.type = "sawtooth"; oscA.frequency.value = 260;
+        const oscB = this.ctx.createOscillator(); oscB.type = "sawtooth"; oscB.frequency.value = 325;
+        const oscSub = this.ctx.createOscillator(); oscSub.type = "triangle"; oscSub.frequency.value = 130;
+
+        const gA = this.ctx.createGain(); gA.gain.value = 0.56;
+        const gB = this.ctx.createGain(); gB.gain.value = 0.44;
+        const gSub = this.ctx.createGain(); gSub.gain.value = 0.28;
+
+        const bp = this.ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 540; bp.Q.value = 1.45;
+        const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1450; lp.Q.value = 0.9;
+        const mainGain = this.ctx.createGain(); mainGain.gain.value = 0.0001;
+
+        // Haunting outdoor valley echo tail
+        const d1 = this.ctx.createDelay(1.0); d1.delayTime.value = 0.36;
+        const d2 = this.ctx.createDelay(1.0); d2.delayTime.value = 0.61;
+        const fb1 = this.ctx.createGain(); fb1.gain.value = 0.38;
+        const fb2 = this.ctx.createGain(); fb2.gain.value = 0.32;
+        const echoLP = this.ctx.createBiquadFilter(); echoLP.type = "lowpass"; echoLP.frequency.value = 980;
+        const echoWet = this.ctx.createGain(); echoWet.gain.value = 0.52;
+
+        oscA.connect(gA); gA.connect(bp);
+        oscB.connect(gB); gB.connect(bp);
+        oscSub.connect(gSub); gSub.connect(lp);
+        bp.connect(lp);
+        lp.connect(mainGain);
+
+        const outBus = this.ambientBus || this.master;
+        mainGain.connect(outBus);
+        mainGain.connect(d1);
+        mainGain.connect(d2);
+        d1.connect(fb1); fb1.connect(d2);
+        d2.connect(fb2); fb2.connect(d1);
+        d1.connect(echoLP); d2.connect(echoLP);
+        echoLP.connect(echoWet); echoWet.connect(outBus);
+
+        oscA.start(t); oscB.start(t); oscSub.start(t);
+        this._cdSirenOscA = oscA;
+        this._cdSirenOscB = oscB;
+        this._cdSirenOscSub = oscSub;
+        this._cdSirenBP = bp;
+        this._cdSirenLP = lp;
+        this._cdSirenGain = mainGain;
+        this._cdSirenPhase = 0;
+        this._cdSirenSpin = 0;
+      } catch (e) {
+        return;
+      }
+    }
+
+    if (want <= 0) {
+      // Slow mechanical power-down groan to silence
+      this._cdSirenOscA.frequency.setTargetAtTime(145, t, 0.85);
+      this._cdSirenOscB.frequency.setTargetAtTime(181, t, 0.85);
+      this._cdSirenOscSub.frequency.setTargetAtTime(72, t, 0.85);
+      this._cdSirenGain.gain.setTargetAtTime(0.0, t, 0.38);
+      return;
+    }
+
+    // Slow eerie ~9.5s mechanical civil-defense wail cycle: climbs up, holds ominous peak with slight sag, groans back down
+    const step = Math.min(0.1, dt || 0.016);
+    this._cdSirenPhase = (this._cdSirenPhase + step * 0.105) % 1.0;
+    this._cdSirenSpin = (this._cdSirenSpin + step * 1.35) % (Math.PI * 2);
+
+    const p = this._cdSirenPhase;
+    let wail;
+    if (p < 0.38) {
+      // Wind-up climb
+      wail = Math.pow(p / 0.38, 0.78);
+    } else if (p < 0.62) {
+      // High eerie sustain with slight haunting voltage-sag wobble
+      wail = 1.0 - 0.035 * Math.sin((p - 0.38) * 34.0);
+    } else {
+      // Long chilling descent groan
+      wail = Math.pow(1.0 - (p - 0.62) / 0.38, 1.25);
+    }
+
+    // Dual-horn rotation doppler & directional sweep (horn points toward & away from listener!)
+    const hornSweep = 0.78 + 0.22 * Math.cos(this._cdSirenSpin * 2.0);
+    const doppler = 1.0 + 0.012 * Math.sin(this._cdSirenSpin * 2.0);
+
+    const fBase = (210 + wail * 335) * doppler;
+    // Classic creepy Federal Signal dual-port ratio (~1.248 = haunted minor/diminished civil defense chord)
+    const fDual = fBase * 1.248;
+
+    this._cdSirenOscA.frequency.setTargetAtTime(fBase, t, 0.06);
+    this._cdSirenOscB.frequency.setTargetAtTime(fDual, t, 0.06);
+    this._cdSirenOscSub.frequency.setTargetAtTime(fBase * 0.5, t, 0.08);
+    this._cdSirenBP.frequency.setTargetAtTime(Math.max(260, fBase * 1.32), t, 0.08);
+    this._cdSirenLP.frequency.setTargetAtTime(720 + want * 1250 * hornSweep, t, 0.10);
+    this._cdSirenGain.gain.setTargetAtTime(Math.min(0.36, want * 0.30 * hornSweep * (0.62 + 0.38 * wail)), t, 0.10);
   }
 });

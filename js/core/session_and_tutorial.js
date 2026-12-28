@@ -1298,12 +1298,19 @@ Object.assign(KK.Game.prototype, {
         }
       }
 
-      // 0B. BUILDING WALL OCCLUSION (prevents bullets passing through walls!)
+      // 0B. BUILDING WALL OCCLUSION (prevents bullets passing through walls & Ostrov Solnechny houses!)
       if (this.world && this.world.raycastBuildingColliders) {
         const wallHit = this.world.raycastBuildingColliders(ox, oy, oz, rx, ry, rz, bestT);
         if (wallHit && wallHit.t < bestT) {
           bestT = wallHit.t;
           hitEntity = { kind: "wall", wallHit };
+        }
+      }
+      if (this.housingDistrict && this.housingDistrict.raycastWalls) {
+        const houseHit = this.housingDistrict.raycastWalls(ox, oy, oz, rx, ry, rz, bestT);
+        if (houseHit && houseHit.t < bestT) {
+          bestT = houseHit.t;
+          hitEntity = { kind: "wall", wallHit: houseHit };
         }
       }
 
