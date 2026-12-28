@@ -71,22 +71,22 @@ Object.assign(KK.Game.prototype, {
       const movedToBay = this._recallVehicleToActiveGarage(true, false);
       let borkaValeted = false;
       if (this.housingDistrict && this.housingDistrict.isMilitaryVehicle && this.housingDistrict.isInsideResortZone) {
-        const pxChk = (this.onFoot && this.playerFoot) ? this.playerFoot.x : this.vehicle.x;
-        const pzChk = (this.onFoot && this.playerFoot) ? this.playerFoot.z : this.vehicle.z;
+        const vxChk = (this.vehicle && this.vehicle.pos) ? this.vehicle.pos.x : 0;
+        const vzChk = (this.vehicle && this.vehicle.pos) ? this.vehicle.pos.z : 0;
+        const pxChk = (this.onFoot && this.playerFoot) ? this.playerFoot.x : vxChk;
+        const pzChk = (this.onFoot && this.playerFoot) ? this.playerFoot.z : vzChk;
         if (this.housingDistrict.isMilitaryVehicle(vid, KK.VEHICLES[vid]) &&
-            (this.housingDistrict.isInsideResortZone(this.vehicle.x, this.vehicle.z) || this.housingDistrict.isInsideResortZone(pxChk, pzChk))) {
+            (this.housingDistrict.isInsideResortZone(vxChk, vzChk) || this.housingDistrict.isInsideResortZone(pxChk, pzChk))) {
           const drop = this.housingDistrict.getMainlandGateDropPos();
-          const dropY = this.world ? this.world.getHeight(drop.x, drop.z) : this.housingDistrict.baseH;
-          this.vehicle.x = drop.x;
-          this.vehicle.z = drop.z;
-          this.vehicle.y = dropY + 0.6;
-          this.vehicle.vx = 0; this.vehicle.vy = 0; this.vehicle.vz = 0;
+          const dropY = (this.world && this.world.getTerrainInfo) ? this.world.getTerrainInfo(drop.x, drop.z, false).height : this.housingDistrict.baseH;
+          this.vehicle.pos.set(drop.x, dropY + 0.8, drop.z);
+          this.vehicle.vel.set(0, 0, 0);
           this.vehicle.yaw = drop.yaw;
           this.vehicle.angVel = 0;
           if (this.onFoot && this.playerFoot) {
             this.playerFoot.x = drop.x - 4.5;
             this.playerFoot.z = drop.z + 3.5;
-            this.playerFoot.y = this.world ? this.world.getHeight(this.playerFoot.x, this.playerFoot.z) : dropY;
+            this.playerFoot.y = (this.world && this.world.getTerrainInfo) ? this.world.getTerrainInfo(this.playerFoot.x, this.playerFoot.z, false).height : dropY;
             this.playerFoot.vx = 0; this.playerFoot.vy = 0; this.playerFoot.vz = 0;
           }
           if (this.audio && this.audio.playDogBark) this.audio.playDogBark(true);

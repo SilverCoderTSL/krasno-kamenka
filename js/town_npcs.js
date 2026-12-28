@@ -10,10 +10,14 @@ KK.TownNPCManager = class TownNPCManager {
     this.scene = scene;
     this.world = world;
     this.npcs = [];
+    this._townBuckets = new Map();
+    this._activeBucketIds = new Set();
     this.fineCooldown = 0;
     this._thermalMats = [];
 
     for (const town of KK.TOWNS) {
+      const bucket = [];
+      this._townBuckets.set(town.id, bucket);
       for (let i = 0; i < 7; i++) {
         const ang = (i / 7) * Math.PI * 2 + (town.id * 0.4);
         const rad = 16 + (i % 3) * 11;
@@ -24,9 +28,11 @@ KK.TownNPCManager = class TownNPCManager {
         mesh.visible = false;
         this.scene.add(mesh);
         if (mesh.userData && Array.isArray(mesh.userData.thermalMats)) {
-          for (const m of mesh.userData.thermalMats) this._thermalMats.push(m);
+          for (const m of mesh.userData.thermalMats) {
+            if (!this._thermalMats.includes(m)) this._thermalMats.push(m);
+          }
         }
-        this.npcs.push({
+        const npcObj = {
           townId: town.id,
           homeX: town.x, homeZ: town.z,
           gx, gy, gz,
@@ -36,8 +42,11 @@ KK.TownNPCManager = class TownNPCManager {
           state: i % 3 === 0 ? "idle" : "walk",
           timer: 2 + Math.random() * 6,
           phase: Math.random() * 10,
+          _terrTick: i & 3,
           mesh
-        });
+        };
+        this.npcs.push(npcObj);
+        bucket.push(npcObj);
       }
     }
   }
@@ -195,18 +204,26 @@ KK.TownNPCManager = class TownNPCManager {
     }
     const livePos = (game && game._getLiveListenerPos) ? game._getLiveListenerPos() : { x: vehicle.pos.x, y: vehicle.pos.y, z: vehicle.pos.z };
     const fx = livePos.x, fz = livePos.z;
-    // Fast town-level spatial reject (31 sq-dist checks instead of 217 NPCs when in wilderness/ocean!)
-    let anyTownNear = false;
+    // Fast town-level spatial bucket selection (iterates ONLY the 7 NPCs of nearby town(s) instead of all 217+!)
+    const nearTownIds = this._nearTownIds || (this._nearTownIds = []);
+    nearTownIds.length = 0;
     for (let ti = 0; ti < KK.TOWNS.length; ti++) {
       const tw = KK.TOWNS[ti];
       const dx = tw.x - fx, dz = tw.z - fz;
-      if (dx * dx + dz * dz < 144400) { anyTownNear = true; break; } // 380m
-    }
-    if (!anyTownNear) {
-      if (!this._allNpcHidden) {
-        this._allNpcHidden = true;
-        for (let i = 0; i < this.npcs.length; i++) if (this.npcs[i].mesh) this.npcs[i].mesh.visible = false;
+      if (dx * dx + dz * dz < 62500) { // 250m
+        nearTownIds.push(tw.id);
       }
+    }
+    // Hide NPCs belonging to towns that just went out of range
+    for (const prevTid of this._activeBucketIds) {
+      if (!nearTownIds.includes(prevTid)) {
+        const b = this._townBuckets.get(prevTid);
+        if (b) for (let bi = 0; bi < b.length; bi++) if (b[bi].mesh) b[bi].mesh.visible = false;
+        this._activeBucketIds.delete(prevTid);
+      }
+    }
+    if (nearTownIds.length === 0) {
+      this._allNpcHidden = true;
       return;
     }
     this._allNpcHidden = false;
@@ -217,9 +234,13 @@ KK.TownNPCManager = class TownNPCManager {
     const cryptidThreats = (game && game.getActiveCryptidThreats) ? game.getActiveCryptidThreats() : null;
     this._cryptidToastCd = Math.max(0, (this._cryptidToastCd || 0) - dt);
 
-    for (const n of this.npcs) {
-      const dTown = Math.hypot(n.homeX - fx, n.homeZ - fz);
-      if (dTown > 340) { n.mesh.visible = false; continue; }
+    for (let ni = 0; ni < nearTownIds.length; ni++) {
+      const tid = nearTownIds[ni];
+      this._activeBucketIds.add(tid);
+      const bucket = this._townBuckets.get(tid);
+      if (!bucket) continue;
+      for (let bi = 0; bi < bucket.length; bi++) {
+        const n = bucket[bi];
 
       const limbs = n.mesh.userData;
       const dFocus = Math.hypot(n.gx - fx, n.gz - fz);
@@ -238,7 +259,7 @@ KK.TownNPCManager = class TownNPCManager {
         }
         this.world.toLocal(n.gx, n.gy, n.gz, n.mesh.position);
         n.mesh.rotation.set(n.rotX, n.yaw, n.rotZ);
-        n.mesh.visible = dFocus < 310;
+        n.mesh.visible = dFocus < 160;
         continue;
       }
 
@@ -251,7 +272,7 @@ KK.TownNPCManager = class TownNPCManager {
         }
         this.world.toLocal(n.gx, n.gy, n.gz, n.mesh.position);
         n.mesh.rotation.set(n.rotX, n.yaw, n.rotZ);
-        n.mesh.visible = dFocus < 310;
+        n.mesh.visible = dFocus < 160;
         continue;
       }
 
@@ -317,14 +338,11 @@ KK.TownNPCManager = class TownNPCManager {
           n.yaw = outAng + (n.townId % 2 === 0 ? 1.35 : -1.35);
         }
         n.phase += dt * 12.0;
-        if (dFocus <= 220) {
+        if (dFocus <= 95) {
           if (limbs.animate) {
             limbs.animate(n.phase, true, false, false, true, null, { dt });
-            // Panicked flailing arms overhead while sprinting away
             limbs.armL.rotation.set(-2.35 + Math.sin(n.phase * 1.3) * 0.35, 0, -0.35);
             limbs.armR.rotation.set(-2.35 - Math.sin(n.phase * 1.3) * 0.35, 0,  0.35);
-            if (limbs.elbowL) limbs.elbowL.rotation.set(-0.45, 0, 0);
-            if (limbs.elbowR) limbs.elbowR.rotation.set(-0.45, 0, 0);
           } else {
             const sw = Math.sin(n.phase) * 0.95;
             limbs.legL.rotation.x = sw; limbs.legR.rotation.x = -sw;
@@ -346,7 +364,7 @@ KK.TownNPCManager = class TownNPCManager {
           n.gx += Math.sin(n.yaw) * 1.65 * dt;
           n.gz += Math.cos(n.yaw) * 1.65 * dt;
           n.phase += dt * 5.0;
-          if (dFocus <= 220) {
+          if (dFocus <= 95) {
             if (limbs.animate) {
               limbs.animate(n.phase, true, false, false, false, null, { dt });
             } else {
@@ -355,7 +373,7 @@ KK.TownNPCManager = class TownNPCManager {
               limbs.armL.rotation.x = -sw * 0.65; limbs.armR.rotation.x = sw * 0.65;
             }
           }
-        } else if (dFocus <= 220) {
+        } else if (dFocus <= 95) {
           if (limbs.animate) {
             limbs.animate(n.phase, false, false, false, false, null, { dt });
           } else {
@@ -366,56 +384,56 @@ KK.TownNPCManager = class TownNPCManager {
         }
       }
 
-      if (dFocus > 220) { n.mesh.visible = false; continue; }
-      // Prevent NPCs from walking or fleeing through central settlement fountains, gazebos, or monuments
-      if (this.world && this.world.townCenterColliders && this.world.townCenterColliders.length > 0) {
-        const centers = this.world.townCenterColliders;
-        for (let ci = 0; ci < centers.length; ci++) {
-          const cc = centers[ci];
-          const dx = n.gx - cc.x, dz = n.gz - cc.z;
-          const minD = cc.r + 0.65;
-          const d2 = dx * dx + dz * dz;
-          if (d2 < minD * minD) {
-            const d = Math.sqrt(d2) || 0.001;
-            const nx = dx / d, nz = dz / d;
-            n.gx = cc.x + nx * minD;
-            n.gz = cc.z + nz * minD;
-            // Smoothly deflect NPC heading tangentially around the centerpiece
-            n.yaw = Math.atan2(nx, nz) + (n.homeX >= 0 ? 0.9 : -0.9);
-          }
-        }
-      }
-      // Prevent NPCs from walking or fleeing through town buildings
-      if (this.world && this.world.resolveBuildingCollision) {
-        const bHit = this.world.resolveBuildingCollision(n.gx, n.gz, n.gy, 0.45, 1.8);
-        if (bHit && bHit.hit) {
-          const pushDx = bHit.x - n.gx, pushDz = bHit.z - n.gz;
-          n.gx = bHit.x;
-          n.gz = bHit.z;
-          if (pushDx * pushDx + pushDz * pushDz > 1e-6) {
-            n.yaw = Math.atan2(pushDx, pushDz) + (n.townId % 2 === 0 ? 0.85 : -0.85);
-          } else {
-            n.yaw += Math.PI * 0.75;
-          }
-        }
-      }
-      const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+      if (dFocus > 145) { n.mesh.visible = false; continue; }
       n._terrTick = ((n._terrTick || 0) + 1) & 3;
-      if (n._terrTick === 0 || dFocus < 55 || n.gy < seaL + 1.2) {
+      const runSlowChecks = (n._terrTick === 0);
+
+      // Staggered centerpiece, building, terrain & water checks (every 4th frame per NPC = 75% less town CPU!)
+      if (runSlowChecks) {
+        if (this.world && this.world.townCenterColliders && this.world.townCenterColliders.length > 0) {
+          const centers = this.world.townCenterColliders;
+          for (let ci = 0; ci < centers.length; ci++) {
+            const cc = centers[ci];
+            const dx = n.gx - cc.x, dz = n.gz - cc.z;
+            const minD = cc.r + 0.65;
+            const d2 = dx * dx + dz * dz;
+            if (d2 < minD * minD) {
+              const d = Math.sqrt(d2) || 0.001;
+              const nx = dx / d, nz = dz / d;
+              n.gx = cc.x + nx * minD;
+              n.gz = cc.z + nz * minD;
+              n.yaw = Math.atan2(nx, nz) + (n.homeX >= 0 ? 0.9 : -0.9);
+            }
+          }
+        }
+        if (this.world && this.world.resolveBuildingCollision) {
+          const bHit = this.world.resolveBuildingCollision(n.gx, n.gz, n.gy, 0.45, 1.8);
+          if (bHit && bHit.hit) {
+            const pushDx = bHit.x - n.gx, pushDz = bHit.z - n.gz;
+            n.gx = bHit.x;
+            n.gz = bHit.z;
+            if (pushDx * pushDx + pushDz * pushDz > 1e-6) {
+              n.yaw = Math.atan2(pushDx, pushDz) + (n.townId % 2 === 0 ? 0.85 : -0.85);
+            } else {
+              n.yaw += Math.PI * 0.75;
+            }
+          }
+        }
+        const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
         n.gy = this.world.getTerrainInfo(n.gx, n.gz, false).height;
-      }
-      // Keep townsfolk out of ocean water and river channels
-      const inWater = (n.gy < seaL + 0.4) || (this.world && this.world.isDryInland && !this.world.isDryInland(n.gx, n.gz, 1.2, 1.2));
-      if (inWater) {
-        const toHomeAng = Math.atan2(n.homeX - n.gx, n.homeZ - n.gz);
-        n.gx = prevGx + Math.sin(toHomeAng) * 0.5;
-        n.gz = prevGz + Math.cos(toHomeAng) * 0.5;
-        n.gy = this.world.getTerrainInfo(n.gx, n.gz, false).height;
-        n.yaw = toHomeAng + (Math.random() - 0.5) * 0.5;
+        const inWater = (n.gy < seaL + 0.4) || (this.world && this.world.isDryInland && !this.world.isDryInland(n.gx, n.gz, 1.2, 1.2));
+        if (inWater) {
+          const toHomeAng = Math.atan2(n.homeX - n.gx, n.homeZ - n.gz);
+          n.gx = prevGx + Math.sin(toHomeAng) * 0.5;
+          n.gz = prevGz + Math.cos(toHomeAng) * 0.5;
+          n.gy = this.world.getTerrainInfo(n.gx, n.gz, false).height;
+          n.yaw = toHomeAng + (Math.random() - 0.5) * 0.5;
+        }
       }
       this.world.toLocal(n.gx, n.gy, n.gz, n.mesh.position);
       n.mesh.rotation.set(0, n.yaw, 0);
       n.mesh.visible = true;
+      }
     }
   }
 };

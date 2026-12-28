@@ -2893,19 +2893,19 @@ KK.HousingDistrict = class HousingDistrict {
     }
 
     let armorAlert = false;
-    if (game && !game.onFoot && !game.activePlane && !game.activeBoat && game.vehicle) {
+    if (game && !game.onFoot && !game.activePlane && !game.activeBoat && game.vehicle && game.vehicle.pos) {
       const v = game.vehicle;
       const vid = game.activeVehicleId || (v.spec && v.spec.id) || "";
       if (this.isMilitaryVehicle(vid, v.spec)) {
-        const vlx = v.x - this.cfg.x;
-        const vlz = v.z - this.cfg.z;
+        const vlx = v.pos.x - this.cfg.x;
+        const vlz = v.pos.z - this.cfg.z;
         // 1. At the West Bridge Security Gate (-236 .. -204): Slam barrier shut & push armor back!
         if (vlx >= -236 && vlx <= -204 && Math.abs(vlz) < 14) {
           armorAlert = true;
           this.gateOpen = false;
           if (vlx > -216) {
-            v.x = this.cfg.x - 216.2;
-            if (v.vx > -6) v.vx = -10.5;
+            v.pos.x = this.cfg.x - 216.2;
+            if (v.vel && v.vel.x > -6) v.vel.x = -10.5;
           }
           if (this._borkaGateWarnCd <= 0) {
             this._borkaGateWarnCd = 3.2;
@@ -2939,9 +2939,9 @@ KK.HousingDistrict = class HousingDistrict {
             const fine = Math.min(game.money || 0, 5000);
             if (fine > 0) game.money -= fine;
             const drop = this.getMainlandGateDropPos();
-            const dropY = game.world ? game.world.getHeight(drop.x, drop.z) : this.baseH;
-            v.x = drop.x; v.z = drop.z; v.y = dropY + 0.6;
-            v.vx = 0; v.vy = 0; v.vz = 0;
+            const dropY = (game.world && game.world.getTerrainInfo) ? game.world.getTerrainInfo(drop.x, drop.z, false).height : this.baseH;
+            v.pos.set(drop.x, dropY + 0.8, drop.z);
+            if (v.vel) v.vel.set(0, 0, 0);
             v.yaw = drop.yaw; v.angVel = 0;
             if (game.audio && game.audio.playDogBark) game.audio.playDogBark(true);
             if (game.ui && game.ui.toast) {
@@ -3004,8 +3004,8 @@ KK.HousingDistrict = class HousingDistrict {
 
   reportGunfire(game, isHeavy = false) {
     if (!game) return;
-    const px = (game.onFoot && game.playerFoot) ? game.playerFoot.x : (game.vehicle ? game.vehicle.x : 0);
-    const pz = (game.onFoot && game.playerFoot) ? game.playerFoot.z : (game.vehicle ? game.vehicle.z : 0);
+    const px = (game.onFoot && game.playerFoot) ? game.playerFoot.x : ((game.vehicle && game.vehicle.pos) ? game.vehicle.pos.x : 0);
+    const pz = (game.onFoot && game.playerFoot) ? game.playerFoot.z : ((game.vehicle && game.vehicle.pos) ? game.vehicle.pos.z : 0);
     if (!this.isInsideResortZone(px, pz)) return;
     if (this._borkaGunCd > 0) return;
     this._borkaGunCd = 2.4;
@@ -3022,12 +3022,13 @@ KK.HousingDistrict = class HousingDistrict {
 
     if (n >= 4) {
       this._borkaOffenses = 0;
-      if (game.equippedWeapon) game.equippedWeapon = null;
+      if (game.equippedWeaponId) game.equippedWeaponId = null;
+      game.footFireHeld = false;
       if (game.onFoot && game.playerFoot) {
         const drop = this.getMainlandGateDropPos();
         game.playerFoot.x = drop.x;
         game.playerFoot.z = drop.z;
-        game.playerFoot.y = game.world ? game.world.getHeight(drop.x, drop.z) : this.baseH;
+        game.playerFoot.y = (game.world && game.world.getTerrainInfo) ? game.world.getTerrainInfo(drop.x, drop.z, false).height : this.baseH;
         game.playerFoot.vx = 0; game.playerFoot.vy = 0; game.playerFoot.vz = 0;
       }
       if (game.ui && game.ui.toast) {

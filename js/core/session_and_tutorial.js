@@ -1314,7 +1314,7 @@ Object.assign(KK.Game.prototype, {
         }
       }
       if (this.housingDistrict && this.housingDistrict.reportGunfire) {
-        this.housingDistrict.reportGunfire(this, !!(wSpec && (wSpec.explosive || wSpec.id === "rpg7")));
+        this.housingDistrict.reportGunfire(this, !!(w && (w.isRpg || w.isManpads || w.explosive)));
       }
 
       // 1. Check Cryptids closer than terrain & walls
