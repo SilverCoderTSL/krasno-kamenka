@@ -541,10 +541,12 @@ Object.assign(KK.UIManager.prototype, {
       faceId: pick(faces.length ? faces : [{ id: "m_smirk" }]).id,
       hairStyle: pick(cat.hairStyles || [{ id: "spiky" }]).id,
       outerwear: pick(cat.outerwear || [{ id: "hoodie" }]).id,
-      hatStyle: pick(cat.hats || [{ id: "none" }]).id,
+      hatStyle: pick((cat.hats || [{ id: "none" }]).filter((it) => !it.devOnly)).id,
       eyewear: Math.random() < 0.65 ? pick(cat.eyewear || [{ id: "none" }]).id : "none",
       backItem: Math.random() < 0.75 ? pick((cat.backItems || [{ id: "none" }]).filter((it) => !it.devOnly)).id : "none",
       neckItem: Math.random() < 0.65 ? pick(cat.neckItems || [{ id: "none" }]).id : "none",
+      waistItem: Math.random() < 0.60 ? pick(cat.waistItems || [{ id: "none" }]).id : "none",
+      auraItem: Math.random() < 0.55 ? pick((cat.auraItems || [{ id: "none" }]).filter((it) => !it.devOnly)).id : "none",
       skinColor: pick(skins),
       hairColor: pick(hairs),
       shirtColor: pick(cols),
@@ -654,14 +656,20 @@ Object.assign(KK.UIManager.prototype, {
           ${mkChips("pantsPattern", (KK.PANTS_PATTERNS && KK.PANTS_PATTERNS[gKey]) || [], "m_bot_cargo")}`;
       } else if (subTab === "gear") {
         panelHtml = `
-          ${lbl("Hats & Headwear (11)")}
-          ${mkChips("hatStyle", cat.hats, "none")}
-          ${lbl("Eyewear & Face Gear (6)")}
-          ${mkChips("eyewear", cat.eyewear, "none")}
-          ${lbl("Back Gear, Wings & Aura")}
-          ${mkChips("backItem", cat.backItems, "none")}
-          ${lbl("Neck & Shoulder Buddy")}
-          ${mkChips("neckItem", cat.neckItems, "none")}`;
+          <div style="max-height:320px;overflow-y:auto;padding-right:4px;">
+            ${lbl("Hats & Headwear")}
+            ${mkChips("hatStyle", cat.hats, "none")}
+            ${lbl("Eyewear & Face Gear")}
+            ${mkChips("eyewear", cat.eyewear, "none")}
+            ${lbl("Back Gear, Wings & Cape")}
+            ${mkChips("backItem", cat.backItems, "none")}
+            ${lbl("Neck & Shoulder Buddies")}
+            ${mkChips("neckItem", cat.neckItems, "none")}
+            ${lbl("Waist & Hip Gear")}
+            ${mkChips("waistItem", cat.waistItems, "none")}
+            ${lbl("Auras & Trails")}
+            ${mkChips("auraItem", cat.auraItems, "none")}
+          </div>`;
       } else {
         panelHtml = `
           ${lbl("Full 8-Slot Color Palette")}

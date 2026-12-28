@@ -58,17 +58,21 @@ KK.AVATAR_CATALOG = {
     { id: "swim",    name: "Beach Tank" }
   ],
   hats: [
-    { id: "none",       name: "No Hat" },
-    { id: "cap",        name: "Baseball Cap" },
-    { id: "cap_back",   name: "Backwards Cap" },
-    { id: "beanie",     name: "Knit Beanie" },
-    { id: "ushanka",    name: "Oblast Ushanka" },
-    { id: "bucket",     name: "Bucket Hat" },
-    { id: "crown",      name: "Gold Crown" },
-    { id: "cowboy",     name: "Cowboy Hat" },
-    { id: "headphones", name: "DJ Headphones" },
-    { id: "cat_ears",   name: "Neon Cat Ears" },
-    { id: "halo",       name: "Glowing Halo" }
+    { id: "none",            name: "No Hat" },
+    { id: "cap",             name: "Baseball Cap" },
+    { id: "cap_back",        name: "Backwards Cap" },
+    { id: "beanie",          name: "Knit Beanie" },
+    { id: "ushanka",         name: "Oblast Ushanka" },
+    { id: "bucket",          name: "Bucket Hat" },
+    { id: "straw_hat",       name: "Lagoon Sun Hat",   icon: "👒" },
+    { id: "nvg_helmet",      name: "Tactical NVG",     icon: "🪖" },
+    { id: "aviator_goggles", name: "Aviator Goggles",  icon: "🥽" },
+    { id: "crown",           name: "Gold Crown" },
+    { id: "cowboy",          name: "Cowboy Hat" },
+    { id: "headphones",      name: "DJ Headphones" },
+    { id: "cat_ears",        name: "Neon Cat Ears" },
+    { id: "halo",            name: "Glowing Halo" },
+    { id: "dev_crown",       name: "Astral Sovereign Crown", icon: "👑", devOnly: true }
   ],
   eyewear: [
     { id: "none",        name: "None" },
@@ -79,22 +83,43 @@ KK.AVATAR_CATALOG = {
     { id: "mask",        name: "Street Mask" }
   ],
   backItems: [
-    { id: "none",        name: "None" },
-    { id: "backpack",    name: "School Backpack" },
-    { id: "katana",      name: "Dual Katanas" },
-    { id: "guitar",      name: "Rock Guitar" },
-    { id: "angel_wings", name: "Angel Wings" },
-    { id: "cyber_wings", name: "Neon Cyber Wings" },
-    { id: "jetpack",     name: "Retro Jetpack" },
-    { id: "shark_fin",   name: "Aqua Shark Fin" },
-    { id: "dev_seraph",  name: "Silver Sovereign Aura", icon: "👑", devOnly: true }
+    { id: "none",         name: "None" },
+    { id: "backpack",     name: "School Backpack" },
+    { id: "katana",       name: "Dual Katanas" },
+    { id: "guitar",       name: "Rock Guitar" },
+    { id: "angel_wings",  name: "Angel Wings" },
+    { id: "cyber_wings",  name: "Neon Cyber Wings" },
+    { id: "dragon_wings", name: "Dragon Wings",   icon: "🐉" },
+    { id: "hero_cape",    name: "Flowing Cape",   icon: "🦸" },
+    { id: "jetpack",      name: "Retro Jetpack" },
+    { id: "shark_fin",    name: "Aqua Shark Fin" },
+    { id: "dev_seraph",   name: "Silver Sovereign Aura", icon: "👑", devOnly: true }
   ],
   neckItems: [
     { id: "none",        name: "None" },
     { id: "chain",       name: "Gold Chain" },
     { id: "scarf",       name: "Cozy Scarf" },
     { id: "bowtie",      name: "Classy Bowtie" },
-    { id: "shiba_buddy", name: "Shiba Shoulder Pet" }
+    { id: "shiba_buddy", name: "Shiba Pet",       icon: "🐕" },
+    { id: "mini_drone",  name: "Tactical Drone",  icon: "🚁" },
+    { id: "parrot",      name: "Lagoon Parrot",   icon: "🦜" },
+    { id: "mini_ghost",  name: "Mini Ghost",      icon: "👻" }
+  ],
+  waistItems: [
+    { id: "none",         name: "None" },
+    { id: "utility_belt", name: "Utility Belt",    icon: "🎒" },
+    { id: "hip_katana",   name: "Hip Katana",      icon: "⚔️" },
+    { id: "wallet_chain", name: "Wallet Chain",    icon: "⛓️" },
+    { id: "plush_charm",  name: "Plush Keychain",  icon: "🧸" },
+    { id: "hover_deck",   name: "Neon Hover-Deck", icon: "🛹" }
+  ],
+  auraItems: [
+    { id: "none",        name: "None" },
+    { id: "neon_rings",  name: "Neon Pulse Rings", icon: "💠" },
+    { id: "sakura",      name: "Sakura Petals",    icon: "🌸" },
+    { id: "frost_mist",  name: "Frost Crystals",   icon: "❄️" },
+    { id: "stardust",    name: "Golden Stardust",  icon: "✨" },
+    { id: "dev_eclipse", name: "Solar Eclipse Domain", icon: "👑", devOnly: true }
   ]
 };
 
@@ -162,6 +187,8 @@ KK.DEFAULT_CHARACTER = {
   eyewear: "none",
   backItem: "none",
   neckItem: "none",
+  waistItem: "none",
+  auraItem: "none",
   shirtColor: "#d96b27",
   pantsColor: "#26323e",
   shoeColor: "#ef4444",

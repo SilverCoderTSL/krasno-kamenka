@@ -99,7 +99,33 @@ KK.AvatarBuilder = {
         cuffM:        new G.CylinderGeometry(0.084, 0.078, 0.065, 8),
         cuffF:        new G.CylinderGeometry(0.068, 0.062, 0.065, 8),
         pufArmM:      new G.CylinderGeometry(0.095, 0.095, 0.105, 8),
-        pufArmF:      new G.CylinderGeometry(0.078, 0.078, 0.105, 8)
+        pufArmF:      new G.CylinderGeometry(0.078, 0.078, 0.105, 8),
+        // Phase 2 cached geometries (Hats, Buddies, Waist, Auras, Dev Trifecta)
+        nvgDome:      new G.SphereGeometry(0.184, 14, 9, 0, Math.PI * 2, 0, Math.PI * 0.58),
+        nvgTube:      new G.CylinderGeometry(0.022, 0.026, 0.11, 8),
+        nvgLens:      new G.CircleGeometry(0.020, 8),
+        strawBrim:    new G.CylinderGeometry(0.32, 0.36, 0.022, 16),
+        strawCrown:   new G.CylinderGeometry(0.145, 0.175, 0.13, 14),
+        strawRibbon:  new G.CylinderGeometry(0.173, 0.177, 0.032, 14),
+        goggleStrap:  new G.CylinderGeometry(0.168, 0.168, 0.042, 14, 1, true),
+        goggleRim:    new G.TorusGeometry(0.046, 0.012, 6, 12),
+        goggleLens:   new G.CircleGeometry(0.042, 12),
+        devCrownHalo: new G.TorusGeometry(0.24, 0.014, 8, 22),
+        devGem:       new G.OctahedronGeometry(0.055, 0),
+        droneBody:    new G.OctahedronGeometry(0.062, 1),
+        parrotBody:   new G.SphereGeometry(0.058, 10, 8),
+        parrotHead:   new G.SphereGeometry(0.046, 10, 8),
+        parrotBeak:   new G.ConeGeometry(0.020, 0.052, 6),
+        ghostDome:    new G.SphereGeometry(0.068, 10, 8),
+        ghostSkirt:   new G.CylinderGeometry(0.066, 0.082, 0.10, 10, 1, true),
+        walletArc:    new G.TorusGeometry(0.11, 0.011, 6, 12, Math.PI),
+        canteenCyl:   new G.CylinderGeometry(0.045, 0.045, 0.12, 8),
+        plushHead:    new G.SphereGeometry(0.048, 8, 8),
+        auraRingBig:  new G.TorusGeometry(0.64, 0.018, 8, 28),
+        auraRingMid:  new G.TorusGeometry(0.46, 0.015, 8, 24),
+        auraRingSm:   new G.TorusGeometry(0.36, 0.014, 6, 20),
+        auraMote:     new G.OctahedronGeometry(0.036, 0),
+        auraPetal:    new G.CircleGeometry(0.036, 5)
       },
       mat: {
         boot:     new G.MeshStandardMaterial({ color: 0x1b1815, roughness: 0.92 }),
@@ -123,6 +149,22 @@ KK.AvatarBuilder = {
         flameIn:  new G.MeshBasicMaterial({ color: 0xfef08a }),
         redCollar:new G.MeshStandardMaterial({ color: 0xef4444, roughness: 0.65 }),
         haloGold: new G.MeshBasicMaterial({ color: 0xfde047 }),
+        // Phase 2 shared materials
+        nvgHelmet:new G.MeshStandardMaterial({ color: 0x2c362b, roughness: 0.78, metalness: 0.18 }),
+        nvgGlow:  new G.MeshBasicMaterial({ color: 0x22c55e }),
+        straw:    new G.MeshStandardMaterial({ color: 0xe6c27a, roughness: 0.90 }),
+        leather:  new G.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.82 }),
+        brass:    new G.MeshStandardMaterial({ color: 0xd4a037, roughness: 0.28, metalness: 0.82 }),
+        skyLens:  new G.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.12, metalness: 0.55, transparent: true, opacity: 0.72, side: G.DoubleSide }),
+        dragonBone: new G.MeshStandardMaterial({ color: 0x18181b, roughness: 0.42, metalness: 0.48 }),
+        parrotRed:  new G.MeshStandardMaterial({ color: 0xef4444, roughness: 0.72 }),
+        parrotBlue: new G.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.72 }),
+        parrotGold: new G.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.65 }),
+        ghostMat:   new G.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.76, side: G.DoubleSide }),
+        sakuraMat:  new G.MeshBasicMaterial({ color: 0xf9a8d4, transparent: true, opacity: 0.88, side: G.DoubleSide }),
+        frostMat:   new G.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.85 }),
+        devCyan:    new G.MeshBasicMaterial({ color: 0x22d3ee }),
+        devViolet:  new G.MeshBasicMaterial({ color: 0xc084fc }),
         armor: {
           kevBase:  new G.MeshStandardMaterial({ color: 0x3b4450, roughness: 0.88, metalness: 0.08 }),
           kevTrim:  new G.MeshStandardMaterial({ color: 0x242a32, roughness: 0.78, metalness: 0.14 }),
@@ -273,7 +315,8 @@ KK.AvatarBuilder = {
     const hatCoversCrown = !!(prof.hatStyle && (
       prof.hatStyle === "police_cap" || prof.hatStyle === "ushanka" ||
       prof.hatStyle === "cap" || prof.hatStyle === "cap_back" ||
-      prof.hatStyle === "beanie" || prof.hatStyle === "bucket" || prof.hatStyle === "cowboy"
+      prof.hatStyle === "beanie" || prof.hatStyle === "bucket" ||
+      prof.hatStyle === "cowboy" || prof.hatStyle === "nvg_helmet" || prof.hatStyle === "straw_hat"
     ));
     if (hairStyle !== "bald") {
       const darkCol = new THREE.Color(prof.hairColor || "#2b211a").multiplyScalar(0.76);
@@ -436,8 +479,8 @@ KK.AvatarBuilder = {
       }
     }
 
-    // ── 11 3D HATS & HEADWEAR (Shared Cached Geometries + Animated Floating Halo!) ──
-    let haloMesh = null;
+    // ── 15 3D HATS & HEADWEAR (Shared Cached Geometries + Animated Halo & Dev Astral Crown!) ──
+    let haloMesh = null, devCrownGrp = null, devCrownHalo = null, devCrownGem = null;
     if (prof.hatStyle && prof.hatStyle !== "none") {
       if (prof.hatStyle === "police_cap") {
         const matCrown = trackOwned(new THREE.MeshStandardMaterial({ color: prof.hatColor || "#0b1a2e", roughness: 0.55 }));
@@ -510,6 +553,66 @@ KK.AvatarBuilder = {
           haloMesh.rotation.x = Math.PI * 0.5;
           haloMesh.position.set(0, 0.52, 0);
           headPiv.add(haloMesh);
+        } else if (prof.hatStyle === "straw_hat") {
+          // Wide Lagoon Sun Hat w/ Accent Beach Ribbon!
+          const brim = new THREE.Mesh(SGeo.strawBrim, SMat.straw);
+          brim.position.set(0, 0.335, 0); brim.castShadow = true; headPiv.add(brim);
+          const cr = new THREE.Mesh(SGeo.strawCrown, SMat.straw);
+          cr.position.set(0, 0.405, 0); cr.castShadow = true; headPiv.add(cr);
+          const rib = new THREE.Mesh(SGeo.strawRibbon, matAccent);
+          rib.position.set(0, 0.362, 0); headPiv.add(rib);
+          addPartBox(headPiv, 0.08, 0.032, 0.025, matAccent, 0, 0.36, -0.18);
+        } else if (prof.hatStyle === "nvg_helmet") {
+          // Matte Ballistic Combat Helmet w/ Flip-Down Dual Glowing Green NVG Optics!
+          const dome = new THREE.Mesh(SGeo.nvgDome, SMat.nvgHelmet);
+          dome.position.set(0, 0.305, -0.005); dome.castShadow = true; headPiv.add(dome);
+          // Tactical side rails & front titanium NVG mount shroud
+          for (const s of [-1, 1]) {
+            addPartBox(headPiv, 0.024, 0.045, 0.16, SMat.polTrim, s * 0.175, 0.30, -0.01);
+          }
+          addPartBox(headPiv, 0.085, 0.068, 0.035, SMat.polTrim, 0, 0.345, 0.175);
+          addPartBox(headPiv, 0.12, 0.022, 0.055, SMat.wrench, 0, 0.335, 0.205);
+          // Dual glowing emerald night-vision binocular tubes!
+          for (const s of [-1, 1]) {
+            const tube = new THREE.Mesh(SGeo.nvgTube, SMat.polTrim);
+            tube.rotation.x = Math.PI * 0.5;
+            tube.position.set(s * 0.048, 0.315, 0.235); headPiv.add(tube);
+            const lens = new THREE.Mesh(SGeo.nvgLens, SMat.nvgGlow);
+            lens.position.set(s * 0.048, 0.315, 0.292); headPiv.add(lens);
+          }
+        } else if (prof.hatStyle === "aviator_goggles") {
+          // Leather Forehead Strap + Twin Brass-Rimmed Sky-Tinted Aviator Goggles!
+          const strap = new THREE.Mesh(SGeo.goggleStrap, SMat.leather);
+          strap.position.set(0, 0.315, 0); headPiv.add(strap);
+          for (const s of [-1, 1]) {
+            const rim = new THREE.Mesh(SGeo.goggleRim, SMat.brass);
+            rim.position.set(s * 0.062, 0.315, 0.165); headPiv.add(rim);
+            const lens = new THREE.Mesh(SGeo.goggleLens, SMat.skyLens);
+            lens.position.set(s * 0.062, 0.315, 0.166); headPiv.add(lens);
+          }
+          addPartBox(headPiv, 0.035, 0.018, 0.016, SMat.leather, 0, 0.315, 0.166);
+        } else if (prof.hatStyle === "dev_crown") {
+          // 👑 DEV-EXCLUSIVE PRESENT #2A: "ASTRAL SOVEREIGN CROWN" — Floating Gilded Crown + Tilted Cyan Halo + Spinning Celestial Diamond!
+          devCrownGrp = new THREE.Group();
+          devCrownGrp.position.set(0, 0.45, 0);
+          const band = new THREE.Mesh(SGeo.hatCrownBand, SMat.polGold);
+          devCrownGrp.add(band);
+          for (let ci = 0; ci < 5; ci++) {
+            const ang = (ci / 5) * Math.PI * 2;
+            const pt = new THREE.Mesh(SGeo.hatCrownPt, ci % 2 === 0 ? SMat.polGold : SMat.haloGold);
+            pt.scale.set(1.1, 1.35, 1.1);
+            pt.position.set(Math.sin(ang) * 0.15, 0.095, Math.cos(ang) * 0.15);
+            devCrownGrp.add(pt);
+          }
+          devCrownHalo = new THREE.Mesh(SGeo.devCrownHalo, SMat.devCyan);
+          devCrownHalo.rotation.x = Math.PI * 0.42;
+          devCrownHalo.position.y = 0.06;
+          devCrownGrp.add(devCrownHalo);
+          devCrownGem = new THREE.Mesh(SGeo.devGem, SMat.devCyan);
+          devCrownGem.scale.set(0.75, 1.45, 0.75);
+          devCrownGem.position.set(0, 0.18, 0);
+          devCrownGrp.add(devCrownGem);
+          headPiv.add(devCrownGrp);
         }
       }
     }
@@ -871,10 +974,75 @@ KK.AvatarBuilder = {
       tipFin.rotation.x = -0.82;
       finGrp.add(baseFin, tipFin);
       torsoPiv.add(finGrp);
+    } else if (backItem === "dragon_wings") {
+      // SCULPTED DRAGON / DEMON WINGS (Obsidian Articulated Wing-Arms + Horned Wingtips + Translucent Bat-Membranes!)
+      const matMembrane = trackOwned(new THREE.MeshStandardMaterial({
+        color: prof.accentColor || "#ef4444", emissive: prof.accentColor || "#ef4444", emissiveIntensity: 0.25,
+        roughness: 0.55, transparent: true, opacity: 0.86, side: THREE.DoubleSide
+      }));
+      const makeDragonWing = (s) => {
+        const wPiv = new THREE.Group();
+        wPiv.position.set(s * 0.09, 0.49, backZ - 0.02);
+        // Sculpted obsidian upper wing arm + horned elbow spur + forearm ridge
+        addPartBox(wPiv, 0.08, 0.09, 0.07, SMat.dragonBone, s * 0.04, 0.02, 0);
+        addPartBox(wPiv, 0.42, 0.045, 0.045, SMat.dragonBone, s * 0.22, 0.18, -0.06, 0, -s * 0.32, s * 0.55);
+        addPartBox(wPiv, 0.46, 0.036, 0.036, SMat.dragonBone, s * 0.54, 0.28, -0.16, 0, -s * 0.44, -s * 0.12);
+        // Sharp wing-crest claw horn at apex!
+        const claw = new THREE.Mesh(SGeo.hatCrownPt, SMat.dragonBone);
+        claw.position.set(s * 0.38, 0.36, -0.11); claw.rotation.z = -s * 0.32; wPiv.add(claw);
+        // 4 radiating skeletal wing ribs + scalloped translucent membranes between them!
+        const ribs = [
+          { x: 0.64, y: 0.10, z: -0.19, len: 0.54, rz: -0.35 },
+          { x: 0.52, y: -0.02, z: -0.15, len: 0.50, rz: -0.72 },
+          { x: 0.36, y: -0.12, z: -0.11, len: 0.44, rz: -1.08 },
+          { x: 0.20, y: -0.18, z: -0.07, len: 0.36, rz: -1.35 }
+        ];
+        for (let r = 0; r < ribs.length; r++) {
+          const rb = ribs[r];
+          addPartBox(wPiv, rb.len, 0.024, 0.024, SMat.dragonBone, s * rb.x, rb.y, rb.z, 0, -s * 0.36, s * rb.rz);
+          addPartBox(wPiv, rb.len * 0.92, 0.22, 0.010, matMembrane, s * (rb.x - 0.05), rb.y - 0.08, rb.z + 0.01, 0, -s * 0.36, s * (rb.rz - 0.10));
+        }
+        torsoPiv.add(wPiv);
+        return wPiv;
+      };
+      wingL = makeDragonWing(1);
+      wingR = makeDragonWing(-1);
     }
 
-    // ── 5 NECK & SHOULDER BUDDY FLAIR (Cleanly Seated Outside Outerwear!) ──
+    // ── FLOWING 3-SEGMENT HERO CAPE (Billows Dynamically When Walking/Sprinting!) ──
+    const capeSegs = [];
+    if (backItem === "hero_cape") {
+      const matCape = trackOwned(new THREE.MeshStandardMaterial({ color: prof.accentColor || "#ef4444", roughness: 0.65, side: THREE.DoubleSide }));
+      addThermalMat(matCape);
+      // Golden shoulder clasps + collar chain
+      for (const s of [-1, 1]) {
+        addPartBox(torsoPiv, 0.075, 0.055, 0.055, SMat.polGold, s * (shoulderX - 0.05), 0.62, 0.06);
+      }
+      addPartBox(torsoPiv, (shoulderX - 0.05) * 2, 0.020, 0.020, SMat.polGold, 0, 0.60, frontZ + 0.008);
+      // 3 hierarchically parented articulated cape panels!
+      const c1 = new THREE.Group();
+      c1.position.set(0, 0.61, backZ - 0.02);
+      addPartBox(c1, oW * 0.88, 0.36, 0.024, matCape, 0, -0.18, 0);
+      addPartBox(c1, oW * 0.88, 0.025, 0.028, SMat.polGold, 0, -0.02, -0.004);
+      torsoPiv.add(c1);
+
+      const c2 = new THREE.Group();
+      c2.position.set(0, -0.35, 0);
+      addPartBox(c2, oW * 1.00, 0.36, 0.022, matCape, 0, -0.18, 0);
+      c1.add(c2);
+
+      const c3 = new THREE.Group();
+      c3.position.set(0, -0.35, 0);
+      addPartBox(c3, oW * 1.12, 0.34, 0.020, matCape, 0, -0.17, 0);
+      addPartBox(c3, oW * 1.13, 0.032, 0.024, SMat.polGold, 0, -0.32, 0); // gilded hem trim
+      c2.add(c3);
+      capeSegs.push(c1, c2, c3);
+    }
+
+    // ── 8 NECK & SHOULDER BUDDY FLAIR (Cleanly Seated Outside Outerwear!) ──
     let shibaTail = null, shibaHead = null;
+    let droneGrp = null, parrotHead = null, ghostGrp = null;
+    const droneRotors = [];
     const neckItem = prof.neckItem || "none";
     if (neckItem === "chain") {
       // Properly draped Gold Chain: wraps UP behind collar & hangs DOWN across the front chest!
@@ -903,23 +1071,199 @@ KK.AvatarBuilder = {
       sGrp.position.set(shoulderX + 0.02, 0.67, 0.01);
       const sFur = trackOwned(new THREE.MeshStandardMaterial({ color: 0xd98a3c, roughness: 0.85 }));
       addPartBox(sGrp, 0.11, 0.10, 0.16, sFur, 0, 0.05, -0.02);
-      addPartBox(sGrp, 0.118, 0.026, 0.04, SMat.redCollar, 0, 0.085, 0.04); // red collar
-      addPartBox(sGrp, 0.022, 0.022, 0.02, SMat.polGold,   0, 0.070, 0.062); // gold collar bell
+      addPartBox(sGrp, 0.118, 0.026, 0.04, SMat.redCollar, 0, 0.085, 0.04);
+      addPartBox(sGrp, 0.022, 0.022, 0.02, SMat.polGold,   0, 0.070, 0.062);
       shibaHead = new THREE.Group();
       shibaHead.position.set(0, 0.14, 0.05);
       addPartBox(shibaHead, 0.11, 0.11, 0.11, sFur, 0, 0, 0);
       addPartBox(shibaHead, 0.072, 0.052, 0.06, SMat.whiteSole, 0, -0.02, 0.052);
-      addPartBox(shibaHead, 0.024, 0.020, 0.02, SMat.polTrim, 0, -0.005, 0.082); // cute nose
+      addPartBox(shibaHead, 0.024, 0.020, 0.02, SMat.polTrim, 0, -0.005, 0.082);
       for (const ex of [-0.032, 0.032]) {
         const ear = new THREE.Mesh(SGeo.shibaEar, sFur);
         ear.position.set(ex, 0.072, -0.008); shibaHead.add(ear);
         const eye = new THREE.Mesh(SGeo.shibaEye, SMat.polTrim);
         eye.position.set(ex, 0.014, 0.056); shibaHead.add(eye);
-        addPartBox(shibaHead, 0.016, 0.010, 0.008, SMat.whiteSole, ex, 0.030, 0.055); // cute Shiba brow dot
+        addPartBox(shibaHead, 0.016, 0.010, 0.008, SMat.whiteSole, ex, 0.030, 0.055);
       }
       sGrp.add(shibaHead);
       shibaTail = addPartBox(sGrp, 0.028, 0.08, 0.028, sFur, 0, 0.10, -0.10, -0.45);
       torsoPiv.add(sGrp);
+    } else if (neckItem === "mini_drone") {
+      // HOVERING MINI TACTICAL DRONE (Spinning Twin Micro-Rotors + Glowing Scanner Eye!)
+      droneGrp = new THREE.Group();
+      droneGrp.position.set(shoulderX + 0.10, 0.88, -0.02);
+      const hull = new THREE.Mesh(SGeo.droneBody, SMat.polTrim);
+      hull.scale.set(1.25, 0.78, 1.15); droneGrp.add(hull);
+      addPartBox(droneGrp, 0.052, 0.028, 0.026, matAccentGlow, 0, 0, 0.068); // cyan scanner visor
+      for (const s of [-1, 1]) {
+        addPartBox(droneGrp, 0.095, 0.016, 0.018, SMat.wrench, s * 0.095, 0.02, 0);
+        const rot = addPartBox(droneGrp, 0.11, 0.006, 0.016, matAccentGlow, s * 0.135, 0.036, 0);
+        droneRotors.push(rot);
+      }
+      torsoPiv.add(droneGrp);
+    } else if (neckItem === "parrot") {
+      // TROPICAL LAGOON PARROT (Scarlet Body, Cobalt-Blue & Gold Wings, Curved Beak & Tail!)
+      const pGrp = new THREE.Group();
+      pGrp.position.set(shoulderX + 0.02, 0.67, 0.01);
+      const pBod = new THREE.Mesh(SGeo.parrotBody, SMat.parrotRed);
+      pBod.scale.set(0.92, 1.35, 1.05); pBod.position.set(0, 0.08, 0); pGrp.add(pBod);
+      // Colorful cobalt & gold folded wings + long tail
+      for (const s of [-1, 1]) {
+        addPartBox(pGrp, 0.026, 0.12, 0.085, SMat.parrotBlue, s * 0.054, 0.085, -0.01, 0.18);
+        addPartBox(pGrp, 0.028, 0.042, 0.075, SMat.parrotGold, s * 0.056, 0.115, 0.00, 0.18);
+      }
+      addPartBox(pGrp, 0.042, 0.16, 0.024, SMat.parrotBlue, 0, -0.02, -0.075, 0.55);
+      parrotHead = new THREE.Group();
+      parrotHead.position.set(0, 0.175, 0.025);
+      const pHd = new THREE.Mesh(SGeo.parrotHead, SMat.parrotRed);
+      parrotHead.add(pHd);
+      const beak = new THREE.Mesh(SGeo.parrotBeak, SMat.parrotGold);
+      beak.rotation.x = Math.PI * 0.58; beak.position.set(0, -0.006, 0.055); parrotHead.add(beak);
+      for (const s of [-1, 1]) {
+        const eye = new THREE.Mesh(SGeo.shibaEye, SMat.polTrim);
+        eye.position.set(s * 0.032, 0.012, 0.032); parrotHead.add(eye);
+      }
+      pGrp.add(parrotHead);
+      torsoPiv.add(pGrp);
+    } else if (neckItem === "mini_ghost") {
+      // FLOATING MINI GHOST BUDDY (Translucent Glowing Spirit + Expressive Eyes!)
+      ghostGrp = new THREE.Group();
+      ghostGrp.position.set(shoulderX + 0.11, 0.85, 0.02);
+      const gd = new THREE.Mesh(SGeo.ghostDome, SMat.ghostMat);
+      gd.position.y = 0.04; ghostGrp.add(gd);
+      const gs = new THREE.Mesh(SGeo.ghostSkirt, SMat.ghostMat);
+      gs.position.y = -0.02; ghostGrp.add(gs);
+      for (const s of [-1, 1]) {
+        const eye = new THREE.Mesh(SGeo.shibaEye, SMat.polTrim);
+        eye.position.set(s * 0.026, 0.045, 0.062); ghostGrp.add(eye);
+        addPartBox(ghostGrp, 0.038, 0.020, 0.020, SMat.ghostMat, s * 0.076, 0.01, 0.01, 0, 0, s * 0.45);
+      }
+      torsoPiv.add(ghostGrp);
+    }
+
+    // ── 5 WAIST / HIP GEAR ACCESSORIES (Attached to Pelvis!) ──
+    let plushCharm = null;
+    const waistItem = prof.waistItem || "none";
+    const hipW = isFem ? 0.21 : 0.23;
+    const hipD = isFem ? 0.13 : 0.15;
+    if (waistItem === "utility_belt") {
+      for (const s of [-1, 1]) {
+        addPartBox(pelvis, 0.075, 0.105, 0.065, SMat.nvgHelmet, s * (hipW * 0.72), 0.02, hipD + 0.02);
+      }
+      addPartBox(pelvis, 0.065, 0.11, 0.085, SMat.polTrim, hipW + 0.025, 0.01, 0);
+      const cant = new THREE.Mesh(SGeo.canteenCyl, SMat.nvgHelmet);
+      cant.position.set(-hipW - 0.032, 0.00, -0.02); pelvis.add(cant);
+      addPartBox(pelvis, 0.028, 0.028, 0.028, SMat.polTrim, -hipW - 0.032, 0.075, -0.02);
+    } else if (waistItem === "hip_katana") {
+      const hk = new THREE.Group();
+      hk.position.set(hipW + 0.025, 0.02, 0.0);
+      hk.rotation.set(0.55, 0.08, -0.14);
+      addPartBox(hk, 0.038, 0.042, 0.86, SMat.polTrim, 0, 0, -0.14); // dark lacquered scabbard
+      addPartBox(hk, 0.095, 0.095, 0.022, SMat.polGold, 0, 0, 0.30); // gold tsuba guard
+      addPartBox(hk, 0.042, 0.046, 0.24, matAccent, 0, 0, 0.43); // wrapped hilt
+      addPartBox(hk, 0.046, 0.050, 0.03, SMat.polGold, 0, 0, 0.55); // pommel
+      pelvis.add(hk);
+    } else if (waistItem === "wallet_chain") {
+      const wc = new THREE.Mesh(SGeo.walletArc, SMat.wrench);
+      wc.rotation.y = Math.PI * 0.5;
+      wc.rotation.z = Math.PI;
+      wc.position.set(-hipW - 0.012, 0.03, 0.0);
+      pelvis.add(wc);
+      addPartBox(pelvis, 0.028, 0.028, 0.028, SMat.polGold, -hipW - 0.015, 0.04, 0.095);
+    } else if (waistItem === "plush_charm") {
+      plushCharm = new THREE.Group();
+      plushCharm.position.set(hipW + 0.02, 0.04, 0.05);
+      addPartBox(plushCharm, 0.014, 0.065, 0.014, SMat.polGold, 0, -0.03, 0);
+      const ph = new THREE.Mesh(SGeo.plushHead, matAccent);
+      ph.position.y = -0.09; plushCharm.add(ph);
+      for (const s of [-1, 1]) {
+        const ear = new THREE.Mesh(SGeo.shibaEar, matAccent);
+        ear.scale.set(0.8, 0.8, 0.8); ear.position.set(s * 0.032, -0.045, 0); plushCharm.add(ear);
+        const eye = new THREE.Mesh(SGeo.shibaEye, SMat.polTrim);
+        eye.scale.set(0.75, 0.75, 0.75); eye.position.set(s * 0.018, -0.088, 0.042); plushCharm.add(eye);
+      }
+      pelvis.add(plushCharm);
+    } else if (waistItem === "hover_deck") {
+      const hd = new THREE.Group();
+      hd.position.set(0, 0.02, -hipD - 0.055);
+      hd.rotation.z = 0.24;
+      addPartBox(hd, 0.68, 0.18, 0.035, SMat.polTrim, 0, 0, 0);
+      addPartBox(hd, 0.54, 0.055, 0.040, matAccentGlow, 0, 0, -0.006);
+      for (const s of [-1, 1]) {
+        const pad = new THREE.Mesh(SGeo.hatHeadRing, matAccentGlow);
+        pad.rotation.x = Math.PI * 0.5;
+        pad.position.set(s * 0.22, 0, -0.026);
+        hd.add(pad);
+      }
+      pelvis.add(hd);
+    }
+
+    // ── 5 AURA / TRAIL EFFECTS (Zero-GC Pre-Built Animated Meshes!) ──
+    const auraItem = prof.auraItem || "none";
+    const auraRings = [];
+    const auraMotes = [];
+    let eclipseOuter = null, eclipseInner = null;
+    if (auraItem && auraItem !== "none") {
+      const auraRoot = new THREE.Group();
+      bodyGrp.add(auraRoot);
+      if (auraItem === "neon_rings") {
+        const r1 = new THREE.Mesh(SGeo.auraRingMid, matAccentGlow);
+        r1.rotation.x = Math.PI * 0.5; r1.position.y = 0.06;
+        const r2 = new THREE.Mesh(SGeo.auraRingSm, matAccentGlow);
+        r2.rotation.x = Math.PI * 0.5; r2.position.y = 0.14;
+        auraRoot.add(r1, r2);
+        auraRings.push(r1, r2);
+        for (let i = 0; i < 6; i++) {
+          const m = new THREE.Mesh(SGeo.auraMote, matAccentGlow);
+          m.userData = { idx: i, mode: "rise", r: 0.44 };
+          auraRoot.add(m); auraMotes.push(m);
+        }
+      } else if (auraItem === "sakura") {
+        for (let i = 0; i < 10; i++) {
+          const p = new THREE.Mesh(SGeo.auraPetal, SMat.sakuraMat);
+          p.userData = { idx: i, mode: "sakura", r: 0.42 + (i % 3) * 0.12 };
+          auraRoot.add(p); auraMotes.push(p);
+        }
+      } else if (auraItem === "frost_mist") {
+        const fr = new THREE.Mesh(SGeo.auraRingMid, SMat.frostMat);
+        fr.rotation.x = Math.PI * 0.5; fr.position.y = 0.05;
+        auraRoot.add(fr); auraRings.push(fr);
+        for (let i = 0; i < 8; i++) {
+          const c = new THREE.Mesh(SGeo.auraMote, SMat.frostMat);
+          c.userData = { idx: i, mode: "orbit", r: 0.48 + (i % 2) * 0.10 };
+          auraRoot.add(c); auraMotes.push(c);
+        }
+      } else if (auraItem === "stardust") {
+        for (let i = 0; i < 10; i++) {
+          const st = new THREE.Mesh(SGeo.auraMote, i % 2 === 0 ? SMat.haloGold : SMat.polGold);
+          st.userData = { idx: i, mode: "rise", r: 0.40 + (i % 3) * 0.11 };
+          auraRoot.add(st); auraMotes.push(st);
+        }
+      } else if (auraItem === "dev_eclipse") {
+        // 👑 DEV-EXCLUSIVE PRESENT #2B: "SOLAR ECLIPSE DOMAIN" — Counter-Rotating Runic Ground Circle + 6 Star Vertices + Twin Helical Prismatic Ribbons!
+        eclipseOuter = new THREE.Group();
+        eclipseOuter.position.y = 0.04;
+        const eRing1 = new THREE.Mesh(SGeo.auraRingBig, SMat.haloGold);
+        eRing1.rotation.x = Math.PI * 0.5;
+        eclipseOuter.add(eRing1);
+        for (let k = 0; k < 6; k++) {
+          const ang = (k / 6) * Math.PI * 2;
+          const vtx = new THREE.Mesh(SGeo.auraMote, k % 2 === 0 ? SMat.devCyan : SMat.haloGold);
+          vtx.scale.set(1.25, 1.25, 1.25);
+          vtx.position.set(Math.cos(ang) * 0.64, 0.02, Math.sin(ang) * 0.64);
+          eclipseOuter.add(vtx);
+        }
+        eclipseInner = new THREE.Mesh(SGeo.auraRingMid, SMat.devCyan);
+        eclipseInner.rotation.x = Math.PI * 0.5;
+        eclipseInner.position.y = 0.055;
+        auraRoot.add(eclipseOuter, eclipseInner);
+        for (let i = 0; i < 10; i++) {
+          const m = new THREE.Mesh(SGeo.auraMote, i % 3 === 0 ? SMat.haloGold : (i % 3 === 1 ? SMat.devCyan : SMat.devViolet));
+          m.scale.set(0.9, 1.45, 0.9);
+          m.userData = { idx: i, mode: "helix", r: 0.54 };
+          auraRoot.add(m); auraMotes.push(m);
+        }
+      }
     }
 
     // v29.6 6-Tier Dynamic Body Armor Overshirts / Tactical Rigs (lazy-built per tier!)
@@ -1303,6 +1647,80 @@ KK.AvatarBuilder = {
             const sy = boost * flick;
             const sx = 0.85 + (boost - 0.48) * 0.25;
             jetFlames[ji].scale.set(sx, sy, sx);
+          }
+        }
+        if (devCrownGrp) {
+          devCrownGrp.position.y = 0.45 + Math.sin(now * 2.6) * 0.022;
+          if (devCrownHalo) devCrownHalo.rotation.z = now * 1.4;
+          if (devCrownGem) {
+            devCrownGem.rotation.y = now * 2.2;
+            devCrownGem.position.y = 0.18 + Math.sin(now * 3.8) * 0.018;
+          }
+        }
+        if (capeSegs.length === 3) {
+          const billow = (ex.isJumping ? 0.52 : (isSprinting ? 0.48 : (isMoving ? 0.26 : 0.06)));
+          const wave = Math.sin(now * (isSprinting ? 11.0 : 3.2));
+          capeSegs[0].rotation.x = billow + wave * 0.05;
+          capeSegs[1].rotation.x = billow * 0.55 + Math.sin(now * (isSprinting ? 11.0 : 3.2) - 0.8) * 0.09;
+          capeSegs[2].rotation.x = billow * 0.35 + Math.sin(now * (isSprinting ? 11.0 : 3.2) - 1.6) * 0.12;
+        }
+        if (droneGrp) {
+          droneGrp.position.y = 0.88 + Math.sin(now * 4.2) * 0.035;
+          droneGrp.rotation.z = Math.sin(now * 2.1) * 0.08;
+          for (let ri = 0; ri < droneRotors.length; ri++) droneRotors[ri].rotation.y = now * 28 * (ri === 0 ? 1 : -1);
+        }
+        if (parrotHead) {
+          parrotHead.rotation.y = Math.sin(now * 2.4) * 0.28;
+          parrotHead.rotation.z = Math.sin(now * 1.6) * 0.12;
+        }
+        if (ghostGrp) {
+          ghostGrp.position.y = 0.85 + Math.sin(now * 3.1) * 0.045;
+          ghostGrp.rotation.y = Math.sin(now * 1.4) * 0.22;
+        }
+        if (plushCharm) {
+          plushCharm.rotation.z = (isMoving ? Math.sin(walkPhase) * (isSprinting ? 0.45 : 0.25) : Math.sin(now * 2.2) * 0.06);
+        }
+        if (auraRings.length) {
+          for (let ai = 0; ai < auraRings.length; ai++) {
+            const pulse = 0.92 + Math.sin(now * 3.4 + ai * 1.8) * 0.12;
+            auraRings[ai].scale.set(pulse, pulse, 1);
+            auraRings[ai].rotation.z = now * (ai % 2 === 0 ? 1.1 : -1.4);
+          }
+        }
+        if (eclipseOuter) eclipseOuter.rotation.y = now * 0.65;
+        if (eclipseInner) eclipseInner.rotation.z = -now * 1.35;
+        if (auraMotes.length) {
+          const cnt = auraMotes.length;
+          for (let mi = 0; mi < cnt; mi++) {
+            const m = auraMotes[mi];
+            const md = m.userData;
+            const phase = (mi / cnt) * Math.PI * 2;
+            if (md.mode === "rise") {
+              const frac = ((now * 0.55 + mi / cnt) % 1);
+              const ang = phase + now * 1.4;
+              m.position.set(Math.cos(ang) * md.r, 0.10 + frac * 1.55, Math.sin(ang) * md.r);
+              m.rotation.y = now * 2.5 + mi;
+              const sc = Math.sin(frac * Math.PI) * 1.15;
+              m.scale.set(sc, sc, sc);
+            } else if (md.mode === "sakura") {
+              const frac = 1.0 - ((now * 0.35 + mi / cnt) % 1);
+              const ang = phase + now * 0.9 + Math.sin(now * 1.5 + mi) * 0.4;
+              m.position.set(Math.cos(ang) * md.r, 0.12 + frac * 1.75, Math.sin(ang) * md.r);
+              m.rotation.set(now * 2.2 + mi, now * 1.6, now * 1.9);
+            } else if (md.mode === "orbit") {
+              const ang = phase + now * 1.35;
+              m.position.set(Math.cos(ang) * md.r, 0.45 + (mi % 3) * 0.42 + Math.sin(now * 2.6 + mi) * 0.12, Math.sin(ang) * md.r);
+              m.rotation.set(now * 1.8, now * 2.4, 0);
+            } else if (md.mode === "helix") {
+              const frac = ((now * 0.48 + mi / cnt) % 1);
+              const strand = (mi % 2) * Math.PI;
+              const ang = strand + frac * Math.PI * 4 + now * 1.8;
+              const rad = md.r * (1.0 - frac * 0.22);
+              m.position.set(Math.cos(ang) * rad, 0.08 + frac * 1.78, Math.sin(ang) * rad);
+              m.rotation.y = now * 3.0 + mi;
+              const sc = Math.sin(frac * Math.PI);
+              m.scale.set(0.85 * sc, 1.35 * sc, 0.85 * sc);
+            }
           }
         }
         if (devRingOuter) devRingOuter.rotation.z = now * 0.75;

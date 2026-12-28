@@ -1559,10 +1559,12 @@ KK.StartMenu = class StartMenu {
       faceId,
       hairStyle: pick(cat.hairStyles || [{ id: "spiky" }]).id,
       outerwear: pick(cat.outerwear || [{ id: "hoodie" }]).id,
-      hatStyle: pick(cat.hats || [{ id: "none" }]).id,
+      hatStyle: pick((cat.hats || [{ id: "none" }]).filter((it) => !it.devOnly)).id,
       eyewear: Math.random() < 0.6 ? pick(cat.eyewear || [{ id: "none" }]).id : "none",
       backItem: Math.random() < 0.75 ? pick((cat.backItems || [{ id: "none" }]).filter((it) => !it.devOnly)).id : "none",
       neckItem: Math.random() < 0.6 ? pick(cat.neckItems || [{ id: "none" }]).id : "none",
+      waistItem: Math.random() < 0.6 ? pick(cat.waistItems || [{ id: "none" }]).id : "none",
+      auraItem: Math.random() < 0.55 ? pick((cat.auraItems || [{ id: "none" }]).filter((it) => !it.devOnly)).id : "none",
       shirtColor: pick(cols),
       outerwearColor: pick(cols),
       pantsColor: pick(pants),
@@ -2597,14 +2599,20 @@ KK.StartMenu = class StartMenu {
           <div class="sm-chip-wrap">${renderChips("pantsPattern", bots, gender === "female" ? "f_bot_denim" : "m_bot_cargo")}</div>`;
       } else if (subTab === "gear") {
         tabBody = `
-          <label class="sm-lbl">HATS &amp; HEADWEAR</label>
-          <div class="sm-chip-wrap" style="margin-bottom:8px;">${renderChips("hatStyle", cat.hats, "none")}</div>
-          <label class="sm-lbl">EYEWEAR &amp; FACE GEAR</label>
-          <div class="sm-chip-wrap" style="margin-bottom:8px;">${renderChips("eyewear", cat.eyewear, "none")}</div>
-          <label class="sm-lbl">BACK GEAR, WINGS &amp; AURA</label>
-          <div class="sm-chip-wrap" style="margin-bottom:8px;">${renderChips("backItem", cat.backItems, "none")}</div>
-          <label class="sm-lbl">NECK &amp; SHOULDER PETS</label>
-          <div class="sm-chip-wrap">${renderChips("neckItem", cat.neckItems, "none")}</div>`;
+          <div style="max-height:245px;overflow-y:auto;padding-right:4px;">
+            <label class="sm-lbl">HATS &amp; HEADWEAR</label>
+            <div class="sm-chip-wrap" style="margin-bottom:8px;">${renderChips("hatStyle", cat.hats, "none")}</div>
+            <label class="sm-lbl">EYEWEAR &amp; FACE GEAR</label>
+            <div class="sm-chip-wrap" style="margin-bottom:8px;">${renderChips("eyewear", cat.eyewear, "none")}</div>
+            <label class="sm-lbl">BACK GEAR, WINGS &amp; CAPE</label>
+            <div class="sm-chip-wrap" style="margin-bottom:8px;">${renderChips("backItem", cat.backItems, "none")}</div>
+            <label class="sm-lbl">NECK &amp; SHOULDER BUDDIES</label>
+            <div class="sm-chip-wrap" style="margin-bottom:8px;">${renderChips("neckItem", cat.neckItems, "none")}</div>
+            <label class="sm-lbl">WAIST &amp; HIP GEAR</label>
+            <div class="sm-chip-wrap" style="margin-bottom:8px;">${renderChips("waistItem", cat.waistItems, "none")}</div>
+            <label class="sm-lbl">AURAS &amp; TRAILS</label>
+            <div class="sm-chip-wrap">${renderChips("auraItem", cat.auraItems, "none")}</div>
+          </div>`;
       } else {
         tabBody = `
           <label class="sm-lbl">FULL 8-SLOT COLOR PALETTE</label>
