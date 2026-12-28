@@ -6,7 +6,7 @@
 // ============================================================================
 (function () {
   "use strict";
-  const VER = "32.59.5";
+  const VER = "32.59.6";
   window.__KK_MANIFEST_VER__ = VER;
   const _verFull = "v" + VER + " ONLINE";
   document.title = "Krasno-Kamenka Oblast " + _verFull + " — Oblast Free-Roam Edition";
@@ -255,12 +255,27 @@
     [
       "js/vehicles/boats/boat_core.js",
       "js/vehicles/boats/boat_mesh_builder.js",
+      "js/vehicles/boats/models/zubr.js",
+      "js/vehicles/boats/models/serna.js",
+      "js/vehicles/boats/models/patrol.js",
+      "js/vehicles/boats/models/strela.js",
+      "js/vehicles/boats/models/liberty.js",
+      "js/vehicles/boats/models/marat.js",
+      "js/vehicles/boats/models/sovetsky_soyuz.js",
       "js/vehicles/boats/lun_ekranoplan.js",
       "js/vehicles/boats/boat_radar_hud.js",
       "js/vehicles/boats/boat_combat.js",
       "js/vehicles/planes/plane_hardpoints.js",
       "js/vehicles/planes/plane_core.js",
       "js/vehicles/planes/plane_mesh_builder.js",
+      "js/vehicles/planes/models/an2.js",
+      "js/vehicles/planes/models/pelikan.js",
+      "js/vehicles/planes/models/sokol700.js",
+      "js/vehicles/planes/models/su25.js",
+      "js/vehicles/planes/models/f15e.js",
+      "js/vehicles/planes/models/su34.js",
+      "js/vehicles/planes/models/falke140.js",
+      "js/vehicles/planes/models/f205e.js",
       "js/vehicles/planes/plane_cockpit_hud.js",
       "js/vehicles/planes/plane_combat.js",
       "js/vehicles/planes/plane_physics.js",
@@ -280,6 +295,14 @@
       "js/hazards.js",
       "js/fat_ape_farm.js",
       "js/housing_district.js",
+      "js/housing/building_blocks.js",
+      "js/housing/models/dacha.js",
+      "js/housing/models/cottage.js",
+      "js/housing/models/townhouse.js",
+      "js/housing/models/villa.js",
+      "js/housing/models/estate.js",
+      "js/housing/models/mansion.js",
+      "js/housing/models/palace.js",
       "js/housing_resort_island.js",
       "js/captain_slow_bar.js",
       "js/buttons_mesa.js",
@@ -319,11 +342,15 @@
       "js/core/game_boot.js",
       "js/core/session_and_tutorial.js",
       "js/core/input_and_boarding.js",
+      "js/core/boarding_and_interactions.js",
       "js/core/garage_and_tuning.js",
+      "js/core/player_health_and_bounty.js",
       "js/core/police_and_wanted.js",
       "js/core/world_and_settings.js",
+      "js/core/armor_profiles_and_viewer.js",
       "js/core/ballistics_and_armor.js",
       "js/core/vehicle_weapons_and_events.js",
+      "js/core/rescue_and_world_events.js",
       "js/core/game_loop_main.js",
       "js/core/game_camera_and_prompts.js",
       "js/tracks/race_timer.js",

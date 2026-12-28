@@ -1,0 +1,285 @@
+#!/usr/bin/env node
+// ============================================================================
+// Fast contract & ballistics regression checker for Krasno-Kamenka
+// Run: node scripts/contract_check.js
+// ============================================================================
+"use strict";
+
+const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+
+const root = path.resolve(__dirname, "..");
+const jsDir = path.join(root, "js");
+
+let passed = 0;
+function test(name, fn) {
+  try {
+    fn();
+    passed++;
+    console.log(`  PASS  ${name}`);
+  } catch (err) {
+    console.error(`  FAIL  ${name}`);
+    console.error("       ", err && err.stack ? err.stack : err);
+    process.exitCode = 1;
+  }
+}
+
+// 1. Static source-code contract checks (catch dead keys & stray .bak files)
+test("No stray .bak files in js/", () => {
+  const baks = [];
+  (function walk(dir) {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, ent.name);
+      if (ent.isDirectory()) {
+        if (ent.name === "vendor" || ent.name === "site140_entity") continue;
+        walk(full);
+      } else if (/\.bak(\.|$)/.test(ent.name)) {
+        baks.push(path.relative(root, full));
+      }
+    }
+  })(jsDir);
+  assert.deepStrictEqual(baks, [], `Found stray backup files: ${baks.join(", ")}`);
+});
+
+test("No dead health.chassis or clutchPlate keys in js/core/", () => {
+  const coreDir = path.join(jsDir, "core");
+  for (const ent of fs.readdirSync(coreDir)) {
+    if (!ent.endsWith(".js")) continue;
+    const raw = fs.readFileSync(path.join(coreDir, ent), "utf8");
+    const codeOnly = raw.replace(/\/\/.*$/gm, "");
+    assert(!/\.health\.chassis\b/.test(codeOnly), `Found bogus .health.chassis in js/core/${ent}`);
+    assert(!/"clutchPlate"/.test(codeOnly), `Found bogus "clutchPlate" key in js/core/${ent}`);
+  }
+});
+
+// 2. Minimal Three.js + browser sandbox to exercise real game modules
+function createSandbox() {
+  class Vector3 {
+    constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+    set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
+    copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; return this; }
+    clone() { return new Vector3(this.x, this.y, this.z); }
+    lengthSq() { return this.x * this.x + this.y * this.y + this.z * this.z; }
+    length() { return Math.sqrt(this.lengthSq()); }
+    normalize() { const l = this.length() || 1; this.x /= l; this.y /= l; this.z /= l; return this; }
+    negate() { this.x = -this.x; this.y = -this.y; this.z = -this.z; return this; }
+    dot(v) { return this.x * v.x + this.y * v.y + this.z * v.z; }
+    addScaledVector(v, s) { this.x += v.x * s; this.y += v.y * s; this.z += v.z * s; return this; }
+    applyQuaternion() { return this; } // identity quat for unit tests
+    reflect(n) { const d = 2 * this.dot(n); this.x -= d * n.x; this.y -= d * n.y; this.z -= d * n.z; return this; }
+  }
+  class Quaternion {
+    constructor() { this.x = 0; this.y = 0; this.z = 0; this.w = 1; }
+    copy() { return this; }
+    clone() { return new Quaternion(); }
+    invert() { return this; }
+  }
+  const sandbox = {
+    window: null,
+    console,
+    Math,
+    performance: { now: () => 1000 },
+    THREE: { Vector3, Quaternion },
+    KK: { Game: function Game() {} }
+  };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  for (const rel of [
+    "js/config/vehicle_capabilities.js",
+    "js/core/armor_profiles_and_viewer.js",
+    "js/core/ballistics_and_armor.js",
+    "js/core/player_health_and_bounty.js",
+    "js/core/police_and_wanted.js"
+  ]) {
+    const code = fs.readFileSync(path.join(root, rel), "utf8");
+    vm.runInContext(code, sandbox, { filename: rel });
+  }
+  return sandbox;
+}
+
+const sb = createSandbox();
+
+function makeMockGame(spec, opts = {}) {
+  const g = new sb.KK.Game();
+  g._tmpQ1 = new sb.THREE.Quaternion();
+  g._tmpInvQuat = new sb.THREE.Quaternion();
+  g.onFoot = !!opts.onFoot;
+  g.playerHp = 100;
+  g.playerArmor = 0;
+  g.playerDead = false;
+  g._wastedTimer = 0;
+  g.cameraShake = 0;
+  g.network = { mode: "offline", peerId: null, send() {} };
+  g.weather = { weather: "clear" };
+  g.ui = { toast() {} };
+  g.audio = { playImpact() {}, playArmorRicochet() {}, playArmorClang() {}, playTirePop() {}, playTinnitusRing() {} };
+  g.particles = { emitCrashBurst() {}, emitRGB() {} };
+  g.tankModules = { turretRing: 100, gunBreech: 100, gunBarrel: 100 };
+  g.tankCrew = { driver: 100, gunner: 100, commander: 100, loader: 100, swapTimer: 0 };
+  g._resetEraCharges = () => { g._eraCharges = { front: 0, left: 0, right: 0 }; };
+  g._spawnTracerBeam = () => {};
+  g._sendArmorHitAck = () => {};
+  g._triggerStatusOverlay = () => { g.playerDead = true; };
+  g.triggerShellShock = () => {};
+
+  const parts = {};
+  for (const k of [
+    "radiator", "intercooler", "waterPump", "tieRods", "pistons", "headGasket",
+    "crankshaft", "sparkPlugs", "exhaustManifold", "clutchPack", "gearboxGears",
+    "transferCase", "driveshaft", "fuelInjectors", "brakeSystem",
+    "shockFL", "shockFR", "shockRL", "shockRR", "wheelHubs"
+  ]) parts[k] = { hp: 100 };
+
+  g.vehicle = {
+    pos: new sb.THREE.Vector3(0, 0, 0),
+    quat: new sb.THREE.Quaternion(),
+    spec: Object.assign({ bodyWidth: 2.0, bodyHeight: 1.6, bodyLen: 4.4, wheels: [] }, spec),
+    vState: {
+      vehicleId: spec.id,
+      fuel: 60,
+      burnedOut: false,
+      upgrades: {},
+      stowedUpgrades: {},
+      blownTires: [false, false, false, false],
+      tiresHP: [100, 100, 100, 100],
+      health: { body: 100, glass: 100, headlightL: 100, headlightR: 100, trackL: 100, trackR: 100 },
+      parts
+    },
+    coolantTemp: 85,
+    applyExternalImpulse() {},
+    damageHeadlights() {}
+  };
+  return g;
+}
+
+test("KK.getVehicleCaps covers APCs, Humvees, MBTs, and civilian cars", () => {
+  const btr = sb.KK.getVehicleCaps("btr80");
+  const komodo = sb.KK.getVehicleCaps("komodo_turret");
+  const humvee = sb.KK.getVehicleCaps("humvee_turret");
+  const t72 = sb.KK.getVehicleCaps("t72");
+  const civ = sb.KK.getVehicleCaps("lada_2107");
+  assert.strictEqual(btr.isApc, true);
+  assert.strictEqual(btr.isArmored, true);
+  assert.strictEqual(komodo.mainCaliberMm, 30);
+  assert.strictEqual(humvee.isApc, true);
+  assert.strictEqual(t72.isTank, true);
+  assert.strictEqual(civ.isArmored, false);
+});
+
+test("_raycastLocalVehicle returns finite OBB face normals", () => {
+  const g = makeMockGame({ id: "lada_2107", bodyWidth: 1.8, bodyHeight: 1.5, bodyLen: 4.2 });
+  const hitFront = g._raycastLocalVehicle(0, 0.8, 20, 0, 0, -1, 50);
+  assert(hitFront, "Expected front hull hit");
+  assert.strictEqual(hitFront.nz, 1);
+  const hitSide = g._raycastLocalVehicle(20, 0.8, 0, -1, 0, 0, 50);
+  assert(hitSide, "Expected side hull hit");
+  assert.strictEqual(hitSide.nx, 1);
+});
+
+test("Police BTR-80 14.5mm penetrates civilian car, damages modules, and hurts driver inside cab (offline)", () => {
+  const g = makeMockGame({ id: "lada_2107", bodyWidth: 1.8, bodyHeight: 1.5, bodyLen: 4.2 });
+  const hit = g._raycastLocalVehicle(20, 0.9, 0, -1, 0, 0, 50);
+  assert(hit, "Expected side hit on civilian car");
+  const hx = 20 - hit.t;
+  g._applyIncomingOrdnanceDamage(hx, 0.9, 0, "mg", 14.5, false, 20, 2.4, 0, null, {
+    selfDirect: true,
+    hitPeerId: null,
+    part: "hull",
+    lx: hit.lx, ly: hit.ly, lz: hit.lz,
+    nx: hit.nx, ny: hit.ny, nz: hit.nz
+  });
+  assert(g.vehicle.vState.health.body < 100, `Expected car body HP < 100, got ${g.vehicle.vState.health.body}`);
+  assert(g.vehicle.vState.parts.gearboxGears.hp < 100, "Expected side spall to damage gearboxGears");
+  assert(g.vehicle.vState.parts.clutchPack.hp < 100, "Expected side spall to damage clutchPack");
+  assert(g.playerHp < 100, `Expected driver inside civilian car to take cab penetration HP damage, got ${g.playerHp}`);
+});
+
+test("Police BTR-80 14.5mm penetrates BTR-80 side armor (32mm vs 16mm) and bounces off T-72 front glacis", () => {
+  const gBtr = makeMockGame({ id: "btr80", bodyWidth: 2.8, bodyHeight: 2.3, bodyLen: 7.5 });
+  const hitBtr = gBtr._raycastLocalVehicle(20, 1.1, 0, -1, 0, 0, 50);
+  gBtr._applyIncomingOrdnanceDamage(20 - hitBtr.t, 1.1, 0, "mg", 14.5, false, 20, 1.1, 0, null, {
+    selfDirect: true, hitPeerId: null, part: "hull",
+    lx: hitBtr.lx, ly: hitBtr.ly, lz: hitBtr.lz, nx: hitBtr.nx, ny: hitBtr.ny, nz: hitBtr.nz
+  });
+  assert(gBtr.vehicle.vState.health.body < 100, "Expected 14.5mm to penetrate BTR-80 side armor");
+
+  const gT72 = makeMockGame({ id: "t72", isTracked: true, bodyWidth: 3.5, bodyHeight: 2.2, bodyLen: 6.9 });
+  const hitT72 = gT72._raycastLocalVehicle(0, 1.0, 25, 0, 0, -1, 50);
+  gT72._applyIncomingOrdnanceDamage(0, 1.0, 25 - hitT72.t, "mg", 14.5, false, 0, 1.0, 25, null, {
+    selfDirect: true, hitPeerId: null, part: "hull",
+    lx: hitT72.lx, ly: hitT72.ly, lz: hitT72.lz, nx: hitT72.nx, ny: hitT72.ny, nz: hitT72.nz
+  });
+  assert.strictEqual(gT72.vehicle.vState.health.body, 100, "Expected 14.5mm to ricochet off T-72 front armor");
+  assert.strictEqual(gT72.playerHp, 100, "Expected T-72 driver to take 0 HP damage from ricochet");
+});
+
+test("Police Zolotoy Komodo 30mm penetrates civilian car and damages cab driver", () => {
+  const g = makeMockGame({ id: "lada_2107", bodyWidth: 1.8, bodyHeight: 1.5, bodyLen: 4.2 });
+  const hit = g._raycastLocalVehicle(0, 0.9, 20, 0, 0, -1, 50);
+  g._applyIncomingOrdnanceDamage(0, 0.9, 20 - hit.t, "auto30", 30, false, 0, 2.4, 20, null, {
+    selfDirect: true, hitPeerId: null, part: "hull",
+    lx: hit.lx, ly: hit.ly, lz: hit.lz, nx: hit.nx, ny: hit.ny, nz: hit.nz
+  });
+  assert(g.vehicle.vState.health.body < 85, `Expected heavy 30mm car damage, got body=${g.vehicle.vState.health.body}`);
+  assert(g.playerHp < 100, `Expected 30mm cab penetration damage, got playerHp=${g.playerHp}`);
+});
+
+test("Every JS file listed in js/manifest.js exists on disk", () => {
+  const manifestTxt = fs.readFileSync(path.join(root, "js/manifest.js"), "utf8");
+  const matches = manifestTxt.match(/"js\/[^"]+\.js"/g) || [];
+  assert(matches.length > 100, `Expected >100 manifest scripts, found ${matches.length}`);
+  for (const raw of matches) {
+    const rel = raw.slice(1, -1);
+    assert(fs.existsSync(path.join(root, rel)), `Missing file listed in js/manifest.js: ${rel}`);
+  }
+});
+
+test("Modular PlaneModels, BoatModels, and HouseModels registries register all models", () => {
+  const modelSb = { window: null, KK: {} };
+  modelSb.window = modelSb;
+  vm.createContext(modelSb);
+  const files = [
+    "js/vehicles/planes/models/an2.js",
+    "js/vehicles/planes/models/pelikan.js",
+    "js/vehicles/planes/models/sokol700.js",
+    "js/vehicles/planes/models/su25.js",
+    "js/vehicles/planes/models/f15e.js",
+    "js/vehicles/planes/models/su34.js",
+    "js/vehicles/planes/models/falke140.js",
+    "js/vehicles/planes/models/f205e.js",
+    "js/vehicles/boats/models/zubr.js",
+    "js/vehicles/boats/models/serna.js",
+    "js/vehicles/boats/models/patrol.js",
+    "js/vehicles/boats/models/strela.js",
+    "js/vehicles/boats/models/liberty.js",
+    "js/vehicles/boats/models/marat.js",
+    "js/vehicles/boats/models/sovetsky_soyuz.js",
+    "js/housing/models/dacha.js",
+    "js/housing/models/cottage.js",
+    "js/housing/models/townhouse.js",
+    "js/housing/models/villa.js",
+    "js/housing/models/estate.js",
+    "js/housing/models/mansion.js",
+    "js/housing/models/palace.js"
+  ];
+  for (const rel of files) {
+    vm.runInContext(fs.readFileSync(path.join(root, rel), "utf8"), modelSb, { filename: rel });
+  }
+  for (const id of ["an2", "pelikan", "sokol700", "su25", "f15e", "su34", "falke140", "f205e"]) {
+    assert.strictEqual(typeof modelSb.KK.PlaneModels.get(id), "function", `Missing PlaneModels.${id}`);
+  }
+  for (const id of ["zubr", "serna", "patrol", "strela", "liberty", "marat", "sovetsky_soyuz"]) {
+    assert.strictEqual(typeof modelSb.KK.BoatModels.get(id), "function", `Missing BoatModels.${id}`);
+  }
+  for (const id of ["dacha", "cottage", "townhouse", "villa", "estate", "mansion", "palace"]) {
+    assert.strictEqual(typeof modelSb.KK.HouseModels.get(id), "function", `Missing HouseModels.${id}`);
+  }
+});
+
+if (process.exitCode) {
+  console.error("\nCONTRACT CHECK FAILED.");
+  process.exit(1);
+}
+console.log(`\nALL ${passed} CONTRACT CHECKS PASSED.`);

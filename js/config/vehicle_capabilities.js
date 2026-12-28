@@ -10,8 +10,10 @@
 
   const DEFAULT_CAPS = {
     isArmored: false,
+    isApc: false,
     isTank: false,
     isHeavyMbt: false,
+    isSuperHeavy: false,
     hasTurret: false,
     hasRws: false,
     hasStabilizer: false,
@@ -251,28 +253,38 @@
       mainCaliberMm: 122, secondaryCaliberMm: 0
     },
     btr80: {
-      isArmored: true, hasTurret: true,
+      isArmored: true, isApc: true, hasTurret: true,
       turretYawRate: 0.88, turretFrozenYawRate: 0.92,
       turretPitchRate: 0.65, turretFrozenPitchRate: 0.65,
       minPitch: -0.10, maxPitch: 1.05,
       mainCaliberMm: 14.5, secondaryCaliberMm: 7.62
     },
     komodo_turret: {
-      isArmored: true, hasTurret: true,
+      isArmored: true, isApc: true, hasTurret: true,
       turretYawRate: 0.88, turretFrozenYawRate: 0.92,
       turretPitchRate: 0.65, turretFrozenPitchRate: 0.65,
       minPitch: -0.14, maxPitch: 0.85,
       mainCaliberMm: 30, secondaryCaliberMm: 7.62
     },
     komodo_std: {
-      isArmored: true, hasTurret: true,
+      isArmored: true, isApc: true, hasTurret: true,
       turretYawRate: 0.95, turretFrozenYawRate: 0.95,
       turretPitchRate: 0.72, turretFrozenPitchRate: 0.72,
       minPitch: -0.14, maxPitch: 0.78,
       mainCaliberMm: 12.7, secondaryCaliberMm: 0
     },
     komodo_recon: {
-      isArmored: true, hasTurret: false
+      isArmored: true, isApc: true, hasTurret: false
+    },
+    humvee_turret: {
+      isArmored: true, isApc: true, hasTurret: true,
+      turretYawRate: 1.05, turretFrozenYawRate: 1.05,
+      turretPitchRate: 0.78, turretFrozenPitchRate: 0.78,
+      minPitch: -0.14, maxPitch: 0.78,
+      mainCaliberMm: 12.7, secondaryCaliberMm: 0
+    },
+    humvee_recon: {
+      isArmored: true, isApc: true, hasTurret: false
     }
   };
 
@@ -290,7 +302,7 @@
       const inline = (spec && spec.caps) ? spec.caps : {};
       const merged = Object.assign({}, DEFAULT_CAPS, base, inline);
       if (spec) {
-        if (spec.isSchreckensfurst) { merged.isHeavyMbt = true; merged.isTank = true; merged.isArmored = true; }
+        if (spec.isSchreckensfurst) { merged.isSuperHeavy = true; merged.isHeavyMbt = true; merged.isTank = true; merged.isArmored = true; }
         if (spec.isTracked) { merged.isTank = true; merged.isArmored = true; }
       }
       return merged;
@@ -301,4 +313,14 @@
     return KK.VehicleCapabilities.get(specOrId);
   };
   KK.getVehicleCapabilities = KK.getVehicleCaps;
+
+  // Shared single-point hull HP damage helper so systems don't scatter raw `vs.health.body` mutations
+  KK.applyVehicleBodyDamage = function (vehicle, amount, minFloor = 0) {
+    if (!vehicle || !vehicle.vState || !vehicle.vState.health) return 0;
+    const hlth = vehicle.vState.health;
+    const prev = (typeof hlth.body === "number") ? hlth.body : 100;
+    const next = Math.max(minFloor, prev - Math.max(0, Number(amount) || 0));
+    hlth.body = next;
+    return prev - next;
+  };
 })();
