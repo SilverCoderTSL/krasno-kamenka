@@ -1245,21 +1245,22 @@ KK.AvatarBuilder = {
           if (tag) tag.position.y = 0.95 * hScale;
         } else if (ex && ex.isSitting) {
           const brS = Math.sin(now * 1.9);
-          pelvis.position.set(0, 0.36, 0.04);
+          // Butt rests flush on seat cushion (playerFoot.y = cushion top), shifted forward so legs hang naturally over the front edge!
+          pelvis.position.set(0, 0.08, 0.24);
           pelvis.rotation.set(0, 0, 0);
           torsoPiv.rotation.set(-0.08 + brS * 0.02, 0, 0);
           headPiv.rotation.set(0.04, Math.sin(now * 0.7) * 0.12, 0);
-          legL.rotation.set(-1.48, 0, -0.08);
-          legR.rotation.set(-1.48, 0,  0.08);
-          kneeL.rotation.x = 1.48;
-          kneeR.rotation.x = 1.48;
+          legL.rotation.set(-1.52, 0, -0.06);
+          legR.rotation.set(-1.52, 0,  0.06);
+          kneeL.rotation.x = 1.52;
+          kneeR.rotation.x = 1.52;
           if (!currentWeaponMesh) {
-            armL.rotation.set(-0.48, -0.15, -0.12);
-            elbowL.rotation.set(-0.72, 0, 0);
-            armR.rotation.set(-0.48,  0.15,  0.12);
-            elbowR.rotation.set(-0.72, 0, 0);
+            armL.rotation.set(-0.46, -0.14, -0.10);
+            elbowL.rotation.set(-0.74, 0, 0);
+            armR.rotation.set(-0.46,  0.14,  0.10);
+            elbowR.rotation.set(-0.74, 0, 0);
           }
-          if (tag) tag.position.y = 1.48 * hScale;
+          if (tag) tag.position.y = 1.24 * hScale;
         } else if (ex && ex.isCooking && !currentWeaponMesh) {
           const stir = now * 9.5;
           torsoPiv.rotation.set(0.12, Math.sin(stir * 0.5) * 0.10, 0);

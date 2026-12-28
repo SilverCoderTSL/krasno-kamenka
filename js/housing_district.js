@@ -1853,11 +1853,16 @@ KK.HousingDistrict = class HousingDistrict {
   }
 
   isInAnyPool(gx, gz) {
-    if (Math.abs(gx - this.cfg.x) > 250 || Math.abs(gz - this.cfg.z) > 150) return false;
-    // Check Water Park Splashdown & Dive Pools
+    if (Math.abs(gx - this.cfg.x) > 260 || Math.abs(gz - this.cfg.z) > 150) return false;
     const lx = gx - this.cfg.x, lz = gz - this.cfg.z;
-    if (lx >= 162 && lx <= 186 && lz >= -3 && lz <= 11) return true;
+    // Water Park Splashdown Wave Pool, Deep Dive Pool, Tipping Bucket Pad & Lazy River Loop!
+    if (lx >= 160 && lx <= 188 && lz >= -4 && lz <= 12) return true;
     if (lx >= 197 && lx <= 211 && lz >= -12 && lz <= 4) return true;
+    if (lx >= 150.5 && lx <= 157.5 && lz >= 20.5 && lz <= 27.5) return true;
+    if (this.lazyRiverCfg) {
+      const lrD = Math.hypot(lx - this.lazyRiverCfg.lx, lz - this.lazyRiverCfg.lz);
+      if (lrD >= this.lazyRiverCfg.innerR && lrD <= this.lazyRiverCfg.outerR) return true;
+    }
     for (let i = 0; i < this.plots.length; i++) {
       const plot = this.plots[i];
       if (!plot.poolBox) continue;
@@ -1977,8 +1982,8 @@ KK.HousingDistrict = class HousingDistrict {
         game.playerFoot.y = item.destY;
         game.playerFoot.z = item.destZ;
         if (game.ui) game.ui.toast(item.type === "climb_slide_tower"
-          ? "🪜 Climbed to the 12m Slide Launch Deck! Pick Blue Spiral or Orange Turbo Drop!"
-          : "🪜 Climbed back down to the Water Park deck!");
+          ? "🚀 Arrived at Aqua-Kamenka Sky-Tower Deck!"
+          : "⬇️ Elevator arrived!");
       }
       return true;
     }
@@ -2004,34 +2009,73 @@ KK.HousingDistrict = class HousingDistrict {
     if (item.type === "water_slide") {
       if (game.playerFoot) {
         game.playerFoot.seated = null;
+        game.playerFoot.lazyTube = null;
         game.playerFoot.slideRide = {
           name: item.slideName,
           pts: item.pts,
           t: 0,
-          dur: item.slideName.includes("Spiral") ? 4.4 : 2.8,
+          dur: item.dur || (item.slideName.includes("Spiral") ? 4.4 : 2.8),
+          isZipline: !!item.isZipline,
+          splashCount: item.splashCount || 24,
+          sprayCd: 0,
           originX: this.cfg.x,
           originY: this.baseH,
           originZ: this.cfg.z
         };
-        if (game.ui) game.ui.toast(`🌊 WOOHOO! Riding ${item.slideName}!`);
+        if (game.ui) game.ui.toast(item.isZipline
+          ? `🪂 ZIPLINING across Aqua-Kamenka Lagoon!`
+          : `🌊 WOOHOO! Riding ${item.slideName}!`);
       }
       return true;
     }
     if (item.type === "high_dive") {
       if (game.playerFoot) {
         game.playerFoot.seated = null;
+        game.playerFoot.lazyTube = null;
+        const dh = item.diveHeight || 16;
         game.playerFoot.diveArc = {
           sx: item.startX, sy: item.startY, sz: item.startZ,
           ex: item.endX, ey: item.endY, ez: item.endZ,
-          t: 0, dur: 1.55
+          diveHeight: dh,
+          t: 0, dur: dh >= 15 ? 1.78 : 1.55
         };
-        if (game.ui) game.ui.toast("🤸 CANNONBALL from the 12m High-Dive Tower!");
+        if (game.ui) game.ui.toast(`🤸 CANNONBALL from the ${dh}m Olympic High-Dive Tower!`);
+      }
+      return true;
+    }
+    if (item.type === "lazy_tube") {
+      if (game.playerFoot && this.lazyRiverCfg) {
+        game.playerFoot.seated = null;
+        game.playerFoot.sleeping = null;
+        const ang = Math.atan2(game.playerFoot.z - (this.cfg.z + this.lazyRiverCfg.lz), game.playerFoot.x - (this.cfg.x + this.lazyRiverCfg.lx));
+        game.playerFoot.lazyTube = {
+          ang, r: 13.2,
+          cx: this.cfg.x + this.lazyRiverCfg.lx,
+          cz: this.cfg.z + this.lazyRiverCfg.lz,
+          y: this.baseH + 0.36,
+          wakeCd: 0
+        };
+        if (game.ui) game.ui.toast("🍩 Relaxing on a Lazy River Donut Tube! Move [WASD] or [Space] to hop off.");
+      }
+      return true;
+    }
+    if (item.type === "wipeout_bell") {
+      const now = performance.now();
+      if (!this._wipeoutCd || now - this._wipeoutCd > 15000) {
+        this._wipeoutCd = now;
+        if (typeof game.money === "number") game.money += 1500;
+        if (this.launchFireworksSalvo) this.launchFireworksSalvo(279, -16, 5);
+        if (game.audio && game.audio.playCash) game.audio.playCash();
+        if (game.ui) game.ui.toast("🏆 WIPEOUT CHAMPION! Conquered the Lagoon Obstacle Course! (+$1,500 & Fireworks!)");
+      } else {
+        if (game.audio && game.audio.playCash) game.audio.playCash();
+        if (game.ui) game.ui.toast("🔔 DING! Wipeout Victory Bell rung! (Bonus resets every 15s)");
       }
       return true;
     }
     if (item.type === "launch_fireworks") {
-      if (this.launchFireworksSalvo) this.launchFireworksSalvo(268, 0, 6);
-      if (game.ui) game.ui.toast("🎆 Lagoon Beach Fireworks launched over Ostrov Solnechny!");
+      if (this.launchFireworksSalvo) this.launchFireworksSalvo(289, 0, 6);
+      if (game.ui) game.ui.toast("🎆 Lagoon Tiki Island Fireworks launched over Ostrov Solnechny!");
       return true;
     }
     if (item.type === "wardrobe") {
@@ -2342,15 +2386,55 @@ KK.HousingDistrict = class HousingDistrict {
       this.sharedRoomLight.intensity = 0;
     }
 
-    // Swimmable Pool Refreshed Buff!
-    if (game && game.onFoot && game.playerFoot && this.isInAnyPool(game.playerFoot.x, game.playerFoot.z)) {
-      game.homeBuffs = game.homeBuffs || {};
-      if ((game.homeBuffs.poolRefreshed || 0) < 300) {
-        game.homeBuffs.poolRefreshed = 480;
-        game._shellShockTimer = 0;
-        game.shellshockTimer = 0;
-        if (game.ui) game.ui.toast("🏊 Pool Refresh! +14% Sprint Speed & Shellshock Cleared (8m)");
+    // Swimmable Pool Refreshed Buff + Real-Time Water Splash & Rainbow Arch Mister FX!
+    if (game && game.onFoot && game.playerFoot && !game.playerFoot.slideRide && !game.playerFoot.diveArc) {
+      const pf = game.playerFoot;
+      const inPool = Math.abs(pf.y - this.baseH) < 1.35 && this.isInAnyPool(pf.x, pf.z);
+      this._poolSplashCd = Math.max(0, (this._poolSplashCd || 0) - dt);
+      this._misterCd = Math.max(0, (this._misterCd || 0) - dt);
+      if (inPool) {
+        if (!this._wasInPool) {
+          // Entry Splashdown Plume!
+          if (game.particles && game.particles.spawnWaterSplash) {
+            game.particles.spawnWaterSplash(pf.x, pf.y + 0.35, pf.z, 16);
+          }
+          if (game.audio && game.audio.playImpact) game.audio.playImpact(0.22);
+        } else {
+          const moved = Math.hypot(pf.x - (this._lastPoolPx || pf.x), pf.z - (this._lastPoolPz || pf.z));
+          if (moved > 0.05 && this._poolSplashCd <= 0) {
+            this._poolSplashCd = 0.16;
+            if (game.particles && game.particles.spawnWaterSplash) {
+              game.particles.spawnWaterSplash(pf.x, pf.y + 0.24, pf.z, 5);
+            }
+          }
+        }
+        this._lastPoolPx = pf.x;
+        this._lastPoolPz = pf.z;
+        game.homeBuffs = game.homeBuffs || {};
+        if ((game.homeBuffs.poolRefreshed || 0) < 300) {
+          game.homeBuffs.poolRefreshed = 480;
+          game._shellShockTimer = 0;
+          game.shellshockTimer = 0;
+          if (game.ui) game.ui.toast("🏊 Pool Refresh! +14% Sprint Speed & Shellshock Cleared (8m)");
+        }
       }
+      this._wasInPool = inPool;
+
+      // Rainbow Water Arch Misters spray cooling mist when you walk under them!
+      if (this.misterArches && this._misterCd <= 0 && Math.abs(pf.y - this.baseH) < 1.5) {
+        for (let ai = 0; ai < this.misterArches.length; ai++) {
+          const a = this.misterArches[ai];
+          if (Math.hypot(lxP - a.lx, lzP - a.lz) < 2.2) {
+            this._misterCd = 0.22;
+            if (game.particles && game.particles.spawnWaterSplash) {
+              game.particles.spawnWaterSplash(pf.x, pf.y + 2.15, pf.z, 6);
+            }
+            break;
+          }
+        }
+      }
+    } else {
+      this._wasInPool = false;
     }
   }
 };

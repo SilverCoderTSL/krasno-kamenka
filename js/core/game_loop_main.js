@@ -479,16 +479,18 @@ Object.assign(KK.Game.prototype, {
           const last = sr.pts[sr.pts.length - 1];
           this.playerFoot.x = sr.originX + last.x;
           this.playerFoot.y = sr.originY + last.y;
-          this.playerFoot.z = sr.originZ + last.z + 2.2;
+          this.playerFoot.z = sr.originZ + last.z + (sr.isZipline ? 0 : 2.0);
           this.playerFoot.slideRide = null;
           this._footJumpVy = 0; this._footWasAirborne = false; this._footFallStartY = null;
-          if (this.particles && this.particles.spawnWaterSplash) {
-            this.particles.spawnWaterSplash(this.playerFoot.x, this.playerFoot.y + 0.3, this.playerFoot.z, 18);
+          if (!sr.isZipline && this.particles && this.particles.spawnWaterSplash) {
+            this.particles.spawnWaterSplash(this.playerFoot.x, this.playerFoot.y + 0.35, this.playerFoot.z, sr.splashCount || 26);
           }
-          if (this.audio && this.audio.playImpact) this.audio.playImpact(0.28);
+          if (this.audio && this.audio.playImpact) this.audio.playImpact(sr.isZipline ? 0.16 : 0.32);
           this.homeBuffs = this.homeBuffs || {};
           this.homeBuffs.poolRefreshed = 480;
-          this.ui.toast(`💦 SPLASHDOWN off ${sr.name}! (+14% Adrenaline Sprint for 8m)`);
+          this.ui.toast(sr.isZipline
+            ? `🪂 LANDED on Floating Tiki Sandbar Island via 28m Sky-Zipline!`
+            : `💦 SPLASHDOWN off ${sr.name}! (+14% Adrenaline Sprint for 8m)`);
         } else {
           const fIdx = sr.t * (sr.pts.length - 1);
           const i0 = Math.floor(fIdx), i1 = Math.min(sr.pts.length - 1, i0 + 1);
@@ -498,6 +500,13 @@ Object.assign(KK.Game.prototype, {
           this.playerFoot.y = sr.originY + p0.y + (p1.y - p0.y) * frac;
           this.playerFoot.z = sr.originZ + p0.z + (p1.z - p0.z) * frac;
           this.playerFoot.yaw = Math.atan2(p1.x - p0.x, p1.z - p0.z);
+          if (!sr.isZipline) {
+            sr.sprayCd = (sr.sprayCd || 0) - dt;
+            if (sr.sprayCd <= 0 && this.particles && this.particles.spawnWaterSplash) {
+              sr.sprayCd = 0.11;
+              this.particles.spawnWaterSplash(this.playerFoot.x, this.playerFoot.y + 0.25, this.playerFoot.z, 3);
+            }
+          }
         }
       } else if (this.playerFoot && this.playerFoot.diveArc) {
         const da = this.playerFoot.diveArc;
@@ -506,19 +515,37 @@ Object.assign(KK.Game.prototype, {
           this.playerFoot.x = da.ex; this.playerFoot.y = da.ey; this.playerFoot.z = da.ez;
           this.playerFoot.diveArc = null;
           this._footJumpVy = 0; this._footWasAirborne = false; this._footFallStartY = null;
+          const sc = (da.diveHeight || 12) >= 15 ? 36 : 24;
           if (this.particles && this.particles.spawnWaterSplash) {
-            this.particles.spawnWaterSplash(da.ex, da.ey + 0.4, da.ez, 24);
+            this.particles.spawnWaterSplash(da.ex, da.ey + 0.45, da.ez, sc);
           }
-          if (this.audio && this.audio.playImpact) this.audio.playImpact(0.35);
+          if (this.audio && this.audio.playImpact) this.audio.playImpact(0.38);
           this.homeBuffs = this.homeBuffs || {};
           this.homeBuffs.poolRefreshed = 480;
-          this.ui.toast("💦 10/10 CANNONBALL SPLASH! (+14% Sprint & Refreshed!)");
+          this.ui.toast(`💦 10/10 OLYMPIC ${da.diveHeight || 16}m MEGA CANNONBALL SPLASH! (+14% Sprint & Refreshed!)`);
         } else {
           const u = da.t;
           this.playerFoot.x = da.sx + (da.ex - da.sx) * u;
           this.playerFoot.z = da.sz + (da.ez - da.sz) * u;
-          this.playerFoot.y = da.sy * (1 - u * u) + da.ey * (u * u) + Math.sin(u * Math.PI) * 2.4;
+          this.playerFoot.y = da.sy * (1 - u * u) + da.ey * (u * u) + Math.sin(u * Math.PI) * 2.8;
           this.playerFoot.yaw = Math.atan2(da.ex - da.sx, da.ez - da.sz);
+        }
+      } else if (this.playerFoot && this.playerFoot.lazyTube) {
+        if (isMoving || this.keys.Space) {
+          this.playerFoot.lazyTube = null;
+        } else {
+          const lt = this.playerFoot.lazyTube;
+          lt.ang += dt * 0.26;
+          this.playerFoot.x = lt.cx + Math.cos(lt.ang) * lt.r;
+          this.playerFoot.z = lt.cz + Math.sin(lt.ang) * lt.r;
+          this.playerFoot.y = lt.y + Math.sin(lt.ang * 4) * 0.05;
+          this.playerFoot.yaw = Math.atan2(-Math.sin(lt.ang), Math.cos(lt.ang));
+          this.playerHp = Math.min(115, (this.playerHp || 100) + 5 * dt);
+          lt.wakeCd = (lt.wakeCd || 0) - dt;
+          if (lt.wakeCd <= 0 && this.particles && this.particles.spawnWaterSplash) {
+            lt.wakeCd = 0.28;
+            this.particles.spawnWaterSplash(this.playerFoot.x, this.playerFoot.y + 0.15, this.playerFoot.z, 3);
+          }
         }
       } else if (this.playerFoot && this.playerFoot.sleeping) {
         if (isMoving || this.keys.Space) {
@@ -540,7 +567,7 @@ Object.assign(KK.Game.prototype, {
         }
       }
 
-      if (this.playerFoot && (this.playerFoot.seated || this.playerFoot.sleeping || this.playerFoot.slideRide || this.playerFoot.diveArc)) {
+      if (this.playerFoot && (this.playerFoot.seated || this.playerFoot.sleeping || this.playerFoot.slideRide || this.playerFoot.diveArc || this.playerFoot.lazyTube)) {
         // Seated or riding water slide / high-dive — skip normal ground gravity & movement
       } else if (this.walkingOnBoat && this.boats) {
         // Walk freely in boat-local coordinates on a moving ship deck!
@@ -727,7 +754,7 @@ Object.assign(KK.Game.prototype, {
           aimPitch: this.footAimPitch,
           isJumping: this._footJumpY > 0.08,
           isCrouching,
-          isSitting: !!this.playerFoot.seated,
+          isSitting: !!(this.playerFoot.seated || this.playerFoot.lazyTube),
           isSleeping: !!this.playerFoot.sleeping,
           isCooking: (this.playerFoot.cookingTimer || 0) > 0,
           hasArmor: (this.playerArmor || 0) > 0,

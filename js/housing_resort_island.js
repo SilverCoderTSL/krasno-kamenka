@@ -864,7 +864,7 @@ window.KK = window.KK || {};
     },
 
     // ========================================================================
-    // 4. EAST SHORE — "AQUA-KAMENKA" GEN-FUTURE WATER PARK & LAGOON PIER
+    // 4. EAST SHORE — "AQUA-KAMENKA" 28m TWIN-TOWER MEGA WATER PARK & LAGOON
     // ========================================================================
     _buildWaterPark() {
       const grp = new THREE.Group();
@@ -874,113 +874,314 @@ window.KK = window.KK || {};
       // Clean Travertine Water Park Deck Plaza
       this._addBox(grp, 74, 0.22, 94, this.mats.paverWarm, wx, 0.10, wz);
 
-      // ── A. TWIN RIDEABLE WATER SLIDES TOWER (cx: 168, cz: -28, Height: 12.5m) ──
-      const tx = 168, tz = -28, deckY = 12.2;
-      // 4 sturdy steel support columns + top launch platform + safety railings
-      for (const px of [-3.4, 3.4]) {
-        for (const pz of [-3.4, 3.4]) {
-          this._addBox(grp, 0.45, deckY, 0.45, this.mats.darkMetal, tx + px, deckY * 0.5, tz + pz);
+      // ── A. 28m TWIN-TOWER SKY-COMPLEX (Tower A: 10m/19m/28m + Tower B: 19m + Glass Skybridge!) ──
+      const tx = 166, tz = -28;
+      const tx2 = 186, tz2 = -28;
+      const d1Y = 10.0, d2Y = 19.0, d3Y = 28.0;
+
+      // Helper to build a collidable glass-railed launch deck
+      const buildDeck = (cx, cz, w, d, y, openSouth = true, openEast = false, openWest = false, trimMat = this.mats.ledCyan) => {
+        this._addBox(grp, w, 0.34, d, this.mats.sidewalk, cx, y, cz);
+        const hw = w * 0.5, hd = d * 0.5;
+        // North railing (always closed)
+        this._addBox(grp, w, 1.05, 0.14, this.mats.glass, cx, y + 0.68, cz - hd + 0.12);
+        this._addBox(grp, w + 0.1, 0.10, 0.18, trimMat, cx, y + 1.24, cz - hd + 0.12);
+        this._addIslandCollider(cx - hw, cx + hw, cz - hd - 0.1, cz - hd + 0.28, y, y + 2.0, false);
+        // West railing
+        if (!openWest) {
+          this._addBox(grp, 0.14, 1.05, d, this.mats.glass, cx - hw + 0.12, y + 0.68, cz);
+          this._addBox(grp, 0.18, 0.10, d + 0.1, trimMat, cx - hw + 0.12, y + 1.24, cz);
+          this._addIslandCollider(cx - hw - 0.1, cx - hw + 0.28, cz - hd, cz + hd, y, y + 2.0, false);
+        }
+        // East railing
+        if (!openEast) {
+          this._addBox(grp, 0.14, 1.05, d, this.mats.glass, cx + hw - 0.12, y + 0.68, cz);
+          this._addBox(grp, 0.18, 0.10, d + 0.1, trimMat, cx + hw - 0.12, y + 1.24, cz);
+          this._addIslandCollider(cx + hw - 0.28, cx + hw + 0.1, cz - hd, cz + hd, y, y + 2.0, false);
+        }
+        // South railing (partial guard if openSouth so you don't slip off edges)
+        if (!openSouth) {
+          this._addBox(grp, w, 1.05, 0.14, this.mats.glass, cx, y + 0.68, cz + hd - 0.12);
+          this._addIslandCollider(cx - hw, cx + hw, cz + hd - 0.28, cz + hd + 0.1, y, y + 2.0, false);
+        }
+        this.islandFloorZones.push({ kind: "flat", minX: cx - hw - 0.2, maxX: cx + hw + 0.2, minZ: cz - hd - 0.2, maxZ: cz + hd + 0.2, y: y + 0.17 });
+      };
+
+      // Tower A: 4 giant steel truss columns rising 28m + cross-braces + 3 stacked decks + neon crown canopy!
+      for (const px of [-3.8, 3.8]) {
+        for (const pz of [-3.8, 3.8]) {
+          this._addBox(grp, 0.56, d3Y + 3.4, 0.56, this.mats.darkMetal, tx + px, (d3Y + 3.4) * 0.5, tz + pz);
+          this._addBox(grp, 0.12, d3Y, 0.12, this.mats.ledCyan, tx + px + (px > 0 ? 0.30 : -0.30), d3Y * 0.5, tz + pz);
         }
       }
-      this._addBox(grp, 8.2, 0.32, 8.2, this.mats.sidewalk, tx, deckY, tz);
-      this._addBox(grp, 8.2, 1.05, 0.14, this.mats.glass, tx, deckY + 0.65, tz - 4.0);
-      this._addBox(grp, 0.14, 1.05, 8.2, this.mats.glass, tx - 4.0, deckY + 0.65, tz);
-      this._addBox(grp, 0.14, 1.05, 8.2, this.mats.glass, tx + 4.0, deckY + 0.65, tz);
-      this._addBox(grp, 8.4, 0.12, 0.18, this.mats.ledCyan, tx, deckY + 1.22, tz - 4.0);
-      this.islandFloorZones.push({ kind: "flat", minX: tx - 4.2, maxX: tx + 4.2, minZ: tz - 4.2, maxZ: tz + 4.2, y: deckY + 0.16 });
-      this._addIslandCollider(tx - 3.8, tx + 3.8, tz - 3.8, tz + 3.8, 0, 3.5, true);
-      // 12m Top Launch Deck Glass-Rail Colliders (prevent walking off back/sides!)
-      this._addIslandCollider(tx - 4.2, tx + 4.2, tz - 4.2, tz - 3.8, deckY, deckY + 2.0, false);
-      this._addIslandCollider(tx - 4.2, tx - 3.8, tz - 4.2, tz + 4.2, deckY, deckY + 2.0, false);
-      this._addIslandCollider(tx + 3.8, tx + 4.2, tz - 4.2, tz + 4.2, deckY, deckY + 2.0, false);
+      buildDeck(tx, tz, 8.8, 8.8, d1Y, true, false, false, this.resortMats.slideYellow);
+      buildDeck(tx, tz, 8.8, 8.8, d2Y, true, true, false, this.resortMats.slidePink);
+      buildDeck(tx, tz, 8.8, 8.8, d3Y, true, true, false, this.mats.ledCyan);
+      // 28m Apex Glowing Crown Roof Canopy!
+      this._addBox(grp, 9.6, 0.30, 9.6, this.resortMats.archWhite, tx, d3Y + 3.4, tz);
+      this._addBox(grp, 9.8, 0.12, 9.8, this.mats.ledCyan, tx, d3Y + 3.62, tz);
+      this._addIslandCollider(tx - 4.0, tx + 4.0, tz - 4.0, tz + 4.0, 0, 3.5, true);
 
-      // Quick-Climb Tower Ladder at Base & Climb-Down at Top Deck!
-      this._addBox(grp, 1.4, deckY, 0.22, this.mats.chrome, tx - 4.2, deckY * 0.5, tz);
+      // Twin Tower B (19m Thrill Tower, 20m East of Tower A)
+      for (const px of [-3.4, 3.4]) {
+        for (const pz of [-3.4, 3.4]) {
+          this._addBox(grp, 0.50, d2Y + 3.0, 0.50, this.mats.darkMetal, tx2 + px, (d2Y + 3.0) * 0.5, tz2 + pz);
+          this._addBox(grp, 0.12, d2Y, 0.12, this.resortMats.slidePink, tx2 + px, d2Y * 0.5, tz2 + pz + (pz > 0 ? 0.28 : -0.28));
+        }
+      }
+      buildDeck(tx2, tz2, 8.0, 8.0, d2Y, true, false, true, this.resortMats.slidePink);
+      this._addBox(grp, 8.6, 0.26, 8.6, this.resortMats.archWhite, tx2, d2Y + 3.0, tz2);
+      this._addIslandCollider(tx2 - 3.6, tx2 + 3.6, tz2 - 3.6, tz2 + 3.6, 0, 3.5, true);
+
+      // Walkable 19m Glass Skybridge connecting Tower A <-> Twin Tower B!
+      const sbX = (tx + tx2) * 0.5;
+      this._addBox(grp, 12.2, 0.32, 3.8, this.mats.glass, sbX, d2Y, tz);
+      this._addBox(grp, 12.2, 0.10, 0.14, this.mats.ledCyan, sbX, d2Y - 0.18, tz - 1.85);
+      this._addBox(grp, 12.2, 0.10, 0.14, this.mats.ledCyan, sbX, d2Y - 0.18, tz + 1.85);
+      this._addBox(grp, 12.0, 1.05, 0.12, this.mats.glass, sbX, d2Y + 0.68, tz - 1.85);
+      this._addBox(grp, 12.0, 1.05, 0.12, this.mats.glass, sbX, d2Y + 0.68, tz + 1.85);
+      this._addIslandCollider(tx + 4.2, tx2 - 3.8, tz - 2.0, tz - 1.7, d2Y, d2Y + 2.0, false);
+      this._addIslandCollider(tx + 4.2, tx2 - 3.8, tz + 1.7, tz + 2.0, d2Y, d2Y + 2.0, false);
+      this.islandFloorZones.push({ kind: "flat", minX: tx + 4.0, maxX: tx2 - 3.8, minZ: tz - 2.0, maxZ: tz + 2.0, y: d2Y + 0.16 });
+
+      // Express Glass Elevator Shaft on West Side of Tower A (instant warp to 10m, 19m, or 28m Apex!)
+      this._addBox(grp, 1.8, d3Y + 2.4, 2.2, this.mats.glass, tx - 5.1, (d3Y + 2.4) * 0.5, tz);
+      this._addBox(grp, 0.18, d3Y + 2.4, 0.18, this.mats.chrome, tx - 5.9, (d3Y + 2.4) * 0.5, tz - 1.0);
+      this._addBox(grp, 0.18, d3Y + 2.4, 0.18, this.mats.chrome, tx - 5.9, (d3Y + 2.4) * 0.5, tz + 1.0);
+      // Ground Elevator Controls (Direct 28m Apex Express + 10m/19m Deck Lift)
       this.islandInteractables.push({
         type: "climb_slide_tower",
-        destX: this.cfg.x + tx, destY: this.baseH + deckY + 0.2, destZ: this.cfg.z + tz,
-        x: this.cfg.x + tx - 4.8, y: this.baseH + 1.2, z: this.cfg.z + tz, radius: 3.4,
-        getLabel: () => `🪜 [F] Climb to Aqua-Kamenka Slide Launch Deck (12m)`
+        destX: this.cfg.x + tx, destY: this.baseH + d3Y + 0.25, destZ: this.cfg.z + tz,
+        x: this.cfg.x + tx - 5.8, y: this.baseH + 1.2, z: this.cfg.z + tz - 1.8, radius: 3.0,
+        getLabel: () => `🚀 [F] Express Glass Lift → 28m APEX Sky-Deck (Tsunami, Tornado & Zipline!)`
+      });
+      this.islandInteractables.push({
+        type: "climb_slide_tower",
+        destX: this.cfg.x + tx, destY: this.baseH + d2Y + 0.25, destZ: this.cfg.z + tz,
+        x: this.cfg.x + tx - 5.8, y: this.baseH + 1.2, z: this.cfg.z + tz + 1.8, radius: 3.0,
+        getLabel: () => `🪜 [F] Glass Lift → 19m Twin-Tower Skybridge Deck`
+      });
+      // Deck-to-Deck Elevator Controls on 10m, 19m, and 28m!
+      this.islandInteractables.push({
+        type: "climb_slide_tower",
+        destX: this.cfg.x + tx, destY: this.baseH + d2Y + 0.25, destZ: this.cfg.z + tz,
+        x: this.cfg.x + tx - 3.4, y: this.baseH + d1Y + 0.8, z: this.cfg.z + tz - 1.5, radius: 2.6,
+        getLabel: () => `⬆️ [F] Elevator Up → 19m Thrill Deck & Skybridge`
       });
       this.islandInteractables.push({
         type: "descend_slide_tower",
-        destX: this.cfg.x + tx - 5.2, destY: this.baseH + 0.3, destZ: this.cfg.z + tz,
-        x: this.cfg.x + tx - 3.2, y: this.baseH + deckY + 0.8, z: this.cfg.z + tz, radius: 2.8,
-        getLabel: () => `🪜 [F] Climb Down Slide Tower Ladder`
+        destX: this.cfg.x + tx - 6.6, destY: this.baseH + 0.3, destZ: this.cfg.z + tz,
+        x: this.cfg.x + tx - 3.4, y: this.baseH + d1Y + 0.8, z: this.cfg.z + tz + 1.5, radius: 2.6,
+        getLabel: () => `⬇️ [F] Elevator Down → Water Park Ground`
+      });
+      this.islandInteractables.push({
+        type: "climb_slide_tower",
+        destX: this.cfg.x + tx, destY: this.baseH + d3Y + 0.25, destZ: this.cfg.z + tz,
+        x: this.cfg.x + tx - 3.4, y: this.baseH + d2Y + 0.8, z: this.cfg.z + tz - 1.5, radius: 2.6,
+        getLabel: () => `🚀 [F] Elevator Up → 28m APEX Sky-Deck`
+      });
+      this.islandInteractables.push({
+        type: "descend_slide_tower",
+        destX: this.cfg.x + tx, destY: this.baseH + d1Y + 0.25, destZ: this.cfg.z + tz,
+        x: this.cfg.x + tx - 3.4, y: this.baseH + d2Y + 0.8, z: this.cfg.z + tz + 1.5, radius: 2.6,
+        getLabel: () => `⬇️ [F] Elevator Down → 10m Family Deck`
+      });
+      this.islandInteractables.push({
+        type: "descend_slide_tower",
+        destX: this.cfg.x + tx - 6.6, destY: this.baseH + 0.3, destZ: this.cfg.z + tz,
+        x: this.cfg.x + tx - 3.4, y: this.baseH + d3Y + 0.8, z: this.cfg.z + tz, radius: 2.8,
+        getLabel: () => `⬇️ [F] Express Lift Down → Ground`
       });
 
-      // Splashdown Pool at the Bottom of Both Slides (cx: 174, cz: +4, 24m x 14m)
+      // Expanded Splashdown Wave Pool at the Bottom of the Slides (cx: 174, cz: +4, 28m x 16m)
       const spX = 174, spZ = 4;
-      this._addBox(grp, 24, 0.20, 14, this.mats.poolTile, spX, 0.12, spZ);
-      this._addBox(grp, 24.4, 0.06, 14.4, this.mats.ledCyan, spX, 0.24, spZ);
-      const spWater = new THREE.Mesh(new THREE.PlaneGeometry(23.6, 13.6), this.mats.poolWater);
+      this._addBox(grp, 28, 0.20, 16, this.mats.poolTile, spX, 0.12, spZ);
+      this._addBox(grp, 28.5, 0.06, 16.5, this.mats.ledCyan, spX, 0.24, spZ);
+      const spWater = new THREE.Mesh(new THREE.PlaneGeometry(27.6, 15.6), this.mats.poolWater);
       spWater.rotation.x = -Math.PI * 0.5;
       spWater.position.set(spX, 0.28, spZ);
       grp.add(spWater);
 
-      // Helper to build a smooth 3D tube slide from a list of local points
-      const buildSlideChute = (pts, mat, rad = 0.85) => {
+      // Helper to build a smooth 3D tube slide + glowing neon speed hoops!
+      const buildSlideChute = (pts, mat, rad = 0.85, hoopMat = this.mats.ledCyan) => {
         for (let i = 0; i < pts.length - 1; i++) {
           const a = pts[i], b = pts[i + 1];
           const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
           const len = Math.hypot(dx, dy, dz);
-          const seg = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, len + 0.25, 10, 1, true), mat);
+          if (len < 0.05) continue;
+          const dirV = new THREE.Vector3(dx, dy, dz).normalize();
+          const seg = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, len + 0.28, 10, 1, true), mat);
           seg.position.set((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, (a.z + b.z) * 0.5);
-          seg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx, dy, dz).normalize());
+          seg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dirV);
           grp.add(seg);
+          // Neon speed-ring every 4 segments
+          if (hoopMat && i > 0 && i % 4 === 0) {
+            const hoop = new THREE.Mesh(new THREE.TorusGeometry(rad + 0.14, 0.07, 6, 12), hoopMat);
+            hoop.position.set(a.x, a.y, a.z);
+            hoop.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dirV);
+            grp.add(hoop);
+          }
         }
       };
 
-      // SLIDE 1: ORANGE TURBO DROP SLIDE (fast straight-curved drop!)
-      const orangePts = [];
-      for (let i = 0; i <= 16; i++) {
-        const t = i / 16;
-        const y = deckY * Math.pow(1 - t, 1.45) + 0.55;
-        orangePts.push({ x: tx + 1.8 + t * 5.0, y, z: tz + 3.6 + t * 24.5 });
+      // SLIDE 1 (28m APEX): TSUNAMI SKY-DROP (near-vertical 28m freefall turbo plunge!)
+      const tsunamiPts = [];
+      for (let i = 0; i <= 20; i++) {
+        const t = i / 20;
+        const y = d3Y * Math.pow(1 - t, 1.85) + 0.55;
+        tsunamiPts.push({ x: tx + 2.2 + t * 5.2, y, z: tz + 3.8 + t * 26.0 });
       }
-      buildSlideChute(orangePts, this.resortMats.slideOrange, 0.78);
+      buildSlideChute(tsunamiPts, this.resortMats.slideOrange, 0.82, this.resortMats.slideYellow);
       this.islandInteractables.push({
-        type: "water_slide", slideName: "Orange Turbo Drop", pts: orangePts,
-        x: this.cfg.x + tx + 1.8, y: this.baseH + deckY + 0.8, z: this.cfg.z + tz + 3.4, radius: 3.0,
-        getLabel: () => `🌊 [F] RIDE Orange Turbo Drop Slide!`
+        type: "water_slide", slideName: "28m Tsunami Sky-Drop", pts: tsunamiPts, dur: 2.6, splashCount: 34,
+        x: this.cfg.x + tx + 2.2, y: this.baseH + d3Y + 0.8, z: this.cfg.z + tz + 3.6, radius: 3.0,
+        getLabel: () => `🌊 [F] DROP 28m Tsunami Sky-Drop Freefall!`
       });
 
-      // SLIDE 2: BLUE SPIRAL TUBE SLIDE (sweeping 360-degree helical twist!)
-      const bluePts = [];
-      for (let i = 0; i <= 26; i++) {
-        const t = i / 26;
-        const ang = t * Math.PI * 2.15;
-        const swirlR = 5.4 * Math.sin(t * Math.PI);
-        bluePts.push({
-          x: tx - 2.2 + Math.sin(ang) * swirlR - t * 2.5,
-          y: deckY * (1 - t) + 0.55,
-          z: tz + 3.6 + t * 25.0 + Math.cos(ang) * swirlR * 0.45
+      // SLIDE 2 (28m APEX): NEON TORNADO FUNNEL (drops into giant glowing tilted vortex bowl, spins 2 loops, flushes out!)
+      const funnelCx = tx - 7.5, funnelCy = 12.0, funnelCz = tz + 14.5;
+      // Giant translucent glowing Tornado Funnel Cone visual!
+      const funnelOuter = new THREE.Mesh(new THREE.ConeGeometry(5.6, 10.5, 16, 1, true), this.resortMats.slidePink);
+      funnelOuter.position.set(funnelCx, funnelCy, funnelCz);
+      funnelOuter.rotation.x = Math.PI * 0.42;
+      funnelOuter.rotation.z = -0.25;
+      grp.add(funnelOuter);
+      const funnelLip = new THREE.Mesh(new THREE.TorusGeometry(5.6, 0.24, 8, 20), this.mats.ledCyan);
+      funnelLip.position.set(funnelCx - 1.1, funnelCy + 1.2, funnelCz - 4.9);
+      funnelLip.rotation.y = 0.25;
+      grp.add(funnelLip);
+      // Support A-frame under Tornado Funnel
+      this._addBox(grp, 0.45, funnelCy - 1.5, 0.45, this.mats.darkMetal, funnelCx - 3.0, (funnelCy - 1.5) * 0.5, funnelCz);
+      this._addBox(grp, 0.45, funnelCy - 1.5, 0.45, this.mats.darkMetal, funnelCx + 3.0, (funnelCy - 1.5) * 0.5, funnelCz);
+      const tornadoPts = [];
+      // Entry drop into funnel (0..8)
+      for (let i = 0; i <= 8; i++) {
+        const u = i / 8;
+        tornadoPts.push({
+          x: tx - 2.2 + (funnelCx - (tx - 2.2)) * u,
+          y: d3Y * (1 - u * 0.50) + 0.4,
+          z: tz + 3.8 + (funnelCz - 4.5 - (tz + 3.8)) * u
         });
       }
-      buildSlideChute(bluePts, this.resortMats.slideBlue, 0.85);
+      // 2 full vortex loops inside the giant Tornado Funnel (9..28)
+      for (let i = 1; i <= 20; i++) {
+        const u = i / 20;
+        const ang = u * Math.PI * 4.0;
+        const r = 4.2 * (1 - u * 0.65);
+        tornadoPts.push({
+          x: funnelCx + Math.cos(ang) * r,
+          y: funnelCy + 1.8 - u * 5.2 + Math.sin(ang) * 0.9,
+          z: funnelCz - 3.0 + u * 7.5 + Math.sin(ang) * r * 0.45
+        });
+      }
+      // Exit chute splashdown into pool (29..36)
+      const tLast = tornadoPts[tornadoPts.length - 1];
+      for (let i = 1; i <= 8; i++) {
+        const u = i / 8;
+        tornadoPts.push({
+          x: tLast.x + (165 - tLast.x) * u,
+          y: tLast.y * (1 - u) + 0.55 * u,
+          z: tLast.z + (3.5 - tLast.z) * u
+        });
+      }
+      buildSlideChute(tornadoPts.slice(0, 9), this.resortMats.slideBlue, 0.85, this.mats.ledCyan);
+      buildSlideChute(tornadoPts.slice(27), this.resortMats.slidePink, 0.85, this.mats.ledCyan);
       this.islandInteractables.push({
-        type: "water_slide", slideName: "Blue Spiral Tube", pts: bluePts,
-        x: this.cfg.x + tx - 2.2, y: this.baseH + deckY + 0.8, z: this.cfg.z + tz + 3.4, radius: 3.0,
-        getLabel: () => `🌀 [F] RIDE Blue Spiral Tube Slide!`
+        type: "water_slide", slideName: "28m Neon Tornado Funnel", pts: tornadoPts, dur: 5.4, splashCount: 32,
+        x: this.cfg.x + tx - 2.2, y: this.baseH + d3Y + 0.8, z: this.cfg.z + tz + 3.6, radius: 3.0,
+        getLabel: () => `🌪️ [F] RIDE 28m Neon Tornado Funnel Vortex!`
       });
 
-      // SLIDE 3: PINK MEGA WAVE RACER (twin-hump air-time roller-coaster water slide!)
-      const pinkPts = [];
-      for (let i = 0; i <= 18; i++) {
-        const t = i / 18;
-        const hump = Math.sin(t * Math.PI * 3) * 1.15 * (1 - t);
-        const y = Math.max(0.55, deckY * (1 - t) + hump + 0.55);
-        pinkPts.push({ x: tx + 0.0 + t * 2.5, y, z: tz + 3.6 + t * 25.0 });
+      // SLIDE 3 (19m TWIN TOWER B): HYPER-HELIX CORKSCREW (540-deg spiral weaving under skybridge!)
+      const helixPts = [];
+      for (let i = 0; i <= 30; i++) {
+        const t = i / 30;
+        const ang = t * Math.PI * 3.0;
+        const swirlR = 5.6 * Math.sin(t * Math.PI);
+        helixPts.push({
+          x: tx2 - 1.8 + Math.sin(ang) * swirlR - t * 6.5,
+          y: d2Y * (1 - t) + 0.55,
+          z: tz2 + 3.6 + t * 26.5 + Math.cos(ang) * swirlR * 0.42
+        });
       }
-      buildSlideChute(pinkPts, this.resortMats.slidePink, 0.78);
+      buildSlideChute(helixPts, this.resortMats.slideBlue, 0.84, this.mats.ledCyan);
       this.islandInteractables.push({
-        type: "water_slide", slideName: "Pink Mega Wave Racer", pts: pinkPts,
-        x: this.cfg.x + tx, y: this.baseH + deckY + 0.8, z: this.cfg.z + tz + 3.6, radius: 3.0,
-        getLabel: () => `🎢 [F] RIDE Pink Mega Wave Racer Slide!`
+        type: "water_slide", slideName: "19m Twin-Tower Hyper-Helix", pts: helixPts, dur: 4.8, splashCount: 28,
+        x: this.cfg.x + tx2 - 1.8, y: this.baseH + d2Y + 0.8, z: this.cfg.z + tz2 + 3.4, radius: 3.0,
+        getLabel: () => `🌀 [F] RIDE 19m Twin-Tower Hyper-Helix!`
       });
+
+      // SLIDE 4 (19m TWIN TOWER B): PINK MEGA WAVE RACER (triple-hump airtime coaster!)
+      const pinkPts = [];
+      for (let i = 0; i <= 22; i++) {
+        const t = i / 22;
+        const hump = Math.sin(t * Math.PI * 5) * 1.35 * (1 - t * 0.65);
+        const y = Math.max(0.55, d2Y * (1 - t) + hump + 0.55);
+        pinkPts.push({ x: tx2 + 1.8 - t * 3.5, y, z: tz2 + 3.6 + t * 26.0 });
+      }
+      buildSlideChute(pinkPts, this.resortMats.slidePink, 0.80, this.resortMats.slideYellow);
+      this.islandInteractables.push({
+        type: "water_slide", slideName: "19m Pink Mega Wave Racer", pts: pinkPts, dur: 3.4, splashCount: 28,
+        x: this.cfg.x + tx2 + 1.8, y: this.baseH + d2Y + 0.8, z: this.cfg.z + tz2 + 3.4, radius: 3.0,
+        getLabel: () => `🎢 [F] RIDE 19m Pink Mega Wave Racer!`
+      });
+
+      // SLIDE 5 (10m FAMILY DECK, TOWER A): RAINBOW TWISTER → dumps straight into the Lazy River!
+      const familyPts = [];
+      for (let i = 0; i <= 24; i++) {
+        const t = i / 24;
+        const curveX = Math.sin(t * Math.PI * 2.0) * 4.0;
+        familyPts.push({
+          x: tx + curveX + t * 5.0,
+          y: d1Y * (1 - t) + 0.55,
+          z: tz + 3.8 + t * 48.0
+        });
+      }
+      buildSlideChute(familyPts, this.resortMats.slideYellow, 0.82, this.resortMats.slidePink);
+      this.islandInteractables.push({
+        type: "water_slide", slideName: "10m Rainbow Lazy-River Twister", pts: familyPts, dur: 4.2, splashCount: 24,
+        x: this.cfg.x + tx, y: this.baseH + d1Y + 0.8, z: this.cfg.z + tz + 3.6, radius: 3.0,
+        getLabel: () => `🌈 [F] RIDE 10m Rainbow Twister into Lazy River!`
+      });
+
+      // 28m LAGOON SKY-ZIPLINE (Tower A Apex -> Floating Tiki Sandbar Island at lx 286, lz 0!)
+      const zipStart = new THREE.Vector3(tx + 4.0, d3Y + 2.4, tz);
+      const zipEnd = new THREE.Vector3(286, 2.2, 0);
+      const zipDir = zipEnd.clone().sub(zipStart);
+      const zipLen = zipDir.length();
+      const zipCable = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, zipLen, 6), this.mats.chrome);
+      zipCable.position.copy(zipStart).add(zipEnd).multiplyScalar(0.5);
+      zipCable.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), zipDir.clone().normalize());
+      grp.add(zipCable);
+      const zipPts = [];
+      for (let i = 0; i <= 24; i++) {
+        const u = i / 24;
+        const sag = Math.sin(u * Math.PI) * 2.8;
+        zipPts.push({
+          x: zipStart.x + (zipEnd.x - zipStart.x) * u,
+          y: (zipStart.y - 1.5) + ((zipEnd.y - 0.6) - (zipStart.y - 1.5)) * u - sag,
+          z: zipStart.z + (zipEnd.z - zipStart.z) * u
+        });
+      }
+      this.islandInteractables.push({
+        type: "water_slide", slideName: "28m Lagoon Sky-Zipline", pts: zipPts, dur: 4.6, isZipline: true, splashCount: 14,
+        x: this.cfg.x + tx + 3.6, y: this.baseH + d3Y + 0.9, z: this.cfg.z + tz, radius: 3.0,
+        getLabel: () => `🪂 [F] RIDE 28m Sky-Zipline Across Lagoon to Tiki Island!`
+      });
+
+      // RAINBOW WATER ARCH MISTERS along the poolside promenade (lx 162, 174, 186, lz +13.5)!
+      this.misterArches = [];
+      const archCols = [this.resortMats.slidePink, this.mats.ledCyan, this.resortMats.slideYellow];
+      for (let ai = 0; ai < 3; ai++) {
+        const ax = 162 + ai * 12, az = 13.5;
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.16, 8, 16, Math.PI), archCols[ai]);
+        arch.position.set(ax, 0.25, az);
+        grp.add(arch);
+        this.misterArches.push({ lx: ax, lz: az });
+      }
 
       // MEGA AQUA-TRAMPOLINE BOUNCE PAD (launches you flying into the Splashdown Pool!)
-      const trX = 158, trZ = 4;
+      const trX = 156, trZ = 4;
       const trBase = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.1, 0.55, 16), this.resortMats.slideBlue);
       trBase.position.set(trX, 0.42, trZ);
       grp.add(trBase);
@@ -994,7 +1195,7 @@ window.KK = window.KK || {};
       });
 
       // INTERACTIVE WATER CANNON TURRET on Splashdown Pool Deck!
-      const wcX = 189, wcZ = 11;
+      const wcX = 191, wcZ = 11;
       this._addBox(grp, 0.9, 1.1, 0.9, this.resortMats.slideOrange, wcX, 0.65, wcZ);
       const wcBar = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 1.6, 8), this.mats.chrome);
       wcBar.position.set(wcX - 0.5, 1.35, wcZ - 0.4);
@@ -1025,13 +1226,15 @@ window.KK = window.KK || {};
         });
       }
 
-      // ── B. HIGH-DIVE TOWER (3m / 7m / 12m Boards) (cx: 204, cz: -14) ──
+      // ── B. 3-TIER OLYMPIC DIVING TOWER (5m / 10m / 16m Boards!) (cx: 204, cz: -14) ──
       const dx = 204, dz = -14;
-      this._addBox(grp, 1.8, 12.2, 1.8, this.resortMats.archWhite, dx, 6.1, dz);
-      this._addIslandCollider(dx - 1.0, dx + 1.0, dz - 1.0, dz + 1.0, 0, 12, true);
-      for (const bh of [3.5, 7.5, 12.0]) {
-        this._addBox(grp, 1.4, 0.18, 4.6, this.mats.windowFrame, dx, bh, dz + 2.6);
-        this._addBox(grp, 1.44, 0.06, 0.20, this.mats.ledCyan, dx, bh + 0.10, dz + 4.85);
+      this._addBox(grp, 2.0, 16.4, 2.0, this.resortMats.archWhite, dx, 8.2, dz);
+      this._addBox(grp, 0.14, 16.2, 0.14, this.mats.ledCyan, dx - 1.05, 8.1, dz);
+      this._addBox(grp, 0.14, 16.2, 0.14, this.mats.ledCyan, dx + 1.05, 8.1, dz);
+      this._addIslandCollider(dx - 1.1, dx + 1.1, dz - 1.1, dz + 1.1, 0, 16, true);
+      for (const bh of [5.0, 10.0, 16.0]) {
+        this._addBox(grp, 1.6, 0.20, 5.0, this.mats.windowFrame, dx, bh, dz + 2.8);
+        this._addBox(grp, 1.66, 0.08, 0.22, bh === 16.0 ? this.resortMats.slidePink : this.mats.ledCyan, dx, bh + 0.11, dz + 5.25);
       }
       // Deep Dive Pool right beneath boards
       this._addBox(grp, 14, 0.20, 16, this.mats.poolTile, dx, 0.12, dz + 10);
@@ -1039,16 +1242,16 @@ window.KK = window.KK || {};
       diveWater.rotation.x = -Math.PI * 0.5;
       diveWater.position.set(dx, 0.28, dz + 10);
       grp.add(diveWater);
-      // [F] Climb & Cannonball Dive!
+      // [F] Launch 16m Olympic Cannonball Dive!
       this.islandInteractables.push({
-        type: "high_dive",
-        startX: this.cfg.x + dx, startY: this.baseH + 12.2, startZ: this.cfg.z + dz + 4.8,
-        endX: this.cfg.x + dx, endY: this.baseH + 0.35, endZ: this.cfg.z + dz + 11.5,
-        x: this.cfg.x + dx, y: this.baseH + 1.2, z: this.cfg.z + dz - 1.6, radius: 3.6,
-        getLabel: () => `🤸 [F] Climb 12m High-Dive & Cannonball into Pool!`
+        type: "high_dive", diveHeight: 16,
+        startX: this.cfg.x + dx, startY: this.baseH + 16.3, startZ: this.cfg.z + dz + 5.2,
+        endX: this.cfg.x + dx, endY: this.baseH + 0.35, endZ: this.cfg.z + dz + 12.0,
+        x: this.cfg.x + dx, y: this.baseH + 1.2, z: this.cfg.z + dz - 1.8, radius: 3.6,
+        getLabel: () => `🤸 [F] Climb 16m Olympic High-Dive & Mega Cannonball!`
       });
 
-      // ── C. CIRCULAR LAZY RIVER LOOP (cx: 184, cz: +28, outerR: 16m, innerR: 10.5m) ──
+      // ── C. CIRCULAR LAZY RIVER LOOP + RIDEABLE DONUT TUBE! (cx: 184, cz: +28) ──
       const lrx = 184, lrz = 28;
       this.lazyRiverCfg = { lx: lrx, lz: lrz, innerR: 10.0, outerR: 16.5 };
       const lrRing = new THREE.Mesh(new THREE.RingGeometry(10.0, 16.5, 32), this.mats.poolWater);
@@ -1059,7 +1262,6 @@ window.KK = window.KK || {};
       lrGlow.rotation.x = -Math.PI * 0.5;
       lrGlow.position.set(lrx, 0.26, lrz);
       grp.add(lrGlow);
-      // Center Lazy River Palm Island!
       const lrCenter = new THREE.Mesh(new THREE.CylinderGeometry(9.6, 9.8, 0.36, 20), this.mats.grassPad);
       lrCenter.position.set(lrx, 0.18, lrz);
       grp.add(lrCenter);
@@ -1069,28 +1271,34 @@ window.KK = window.KK || {};
       // 4 Floating Inflatable Donut Rings orbiting the Lazy River!
       const ringMats = [this.resortMats.slidePink, this.resortMats.slideYellow, this.resortMats.slideOrange, this.resortMats.slideBlue];
       for (let ri = 0; ri < 4; ri++) {
-        const torus = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.26, 8, 16), ringMats[ri % 4]);
+        const torus = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.28, 8, 16), ringMats[ri % 4]);
         torus.rotation.x = Math.PI * 0.5;
         const ang = (ri / 4) * Math.PI * 2;
         torus.position.set(lrx + Math.cos(ang) * 13.2, 0.38, lrz + Math.sin(ang) * 13.2);
         dynGrp.add(torus);
         this.lazyRiverRings.push({ mesh: torus, ang, r: 13.2 });
       }
+      // [F] Ride a Lazy River Inflatable Donut!
+      this.islandInteractables.push({
+        type: "lazy_tube",
+        x: this.cfg.x + lrx - 14.5, y: this.baseH + 0.6, z: this.cfg.z + lrz - 4.0, radius: 4.5,
+        getLabel: () => `🍩 [F] Hop on Lazy River Donut Tube (Auto-Drift & Heal!)`
+      });
 
-      // ── D. GIANT TIPPING SPLASH BUCKET (cx: 154, cz: +24) ──
+      // ── D. UPGRADED GIANT TIPPING SPLASH BUCKET (cx: 154, cz: +24) ──
       const bx = 154, bz = 24;
-      this._addBox(grp, 0.55, 7.6, 0.55, this.resortMats.slideYellow, bx, 3.8, bz - 1.6);
-      this._addBox(grp, 6.2, 0.16, 6.2, this.mats.poolTile, bx, 0.24, bz);
+      this._addBox(grp, 0.65, 9.2, 0.65, this.resortMats.slideYellow, bx, 4.6, bz - 1.8);
+      this._addBox(grp, 7.4, 0.18, 7.4, this.mats.poolTile, bx, 0.24, bz);
       const bucketPivot = new THREE.Group();
-      bucketPivot.position.set(bx, 7.2, bz);
-      const bucketMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 0.95, 2.1, 12), this.resortMats.bucketRed);
-      bucketMesh.position.set(0, 0.35, 0);
+      bucketPivot.position.set(bx, 8.8, bz);
+      const bucketMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.20, 2.5, 12), this.resortMats.bucketRed);
+      bucketMesh.position.set(0, 0.45, 0);
       bucketPivot.add(bucketMesh);
       dynGrp.add(bucketPivot);
       this.tippingBucketPivot = bucketPivot;
 
       // ── E. LIFEGUARD CHAIR & BOARDWALK GELATO KIOSK ──
-      const lgx = 192, lgz = 4;
+      const lgx = 193, lgz = 4;
       this._addBox(grp, 1.3, 2.2, 1.3, this.mats.windowFrame, lgx, 1.1, lgz);
       this._addBox(grp, 1.1, 0.14, 1.1, this.resortMats.bucketRed, lgx, 2.25, lgz);
       this.islandInteractables.push({
@@ -1099,7 +1307,7 @@ window.KK = window.KK || {};
         getLabel: () => `🛟 [F] Sit in Lifeguard Chair (RP Lookout)`
       });
 
-      const kx = 154, kz = -2;
+      const kx = 153, kz = -4;
       this._addBox(grp, 4.4, 1.15, 2.8, this.mats.cedarSiding, kx, 0.58, kz);
       this._addBox(grp, 4.6, 0.10, 3.0, this.mats.counter, kx, 1.18, kz);
       this._addBox(grp, 4.8, 0.22, 3.4, this.resortMats.slidePink, kx, 3.15, kz);
@@ -1113,26 +1321,85 @@ window.KK = window.KK || {};
         getLabel: () => `🍨 [F] Aqua-Kamenka Gelato & Snack Bar (Store in [E] Inventory)`
       });
 
-      // ── F. EAST WOODEN LAGOON PIER (lx: 222..270, lz: 0) + BEACH FIREWORKS! ──
+      // ── F. EAST WOODEN LAGOON PIER + FLOATING TIKI SANDBAR ISLAND + WIPEOUT OBSTACLE COURSE! ──
+      const wY = -(this.cfg.lagoonWaterDrop || 2.2);
       this._addBox(grp, 48, 0.24, 6.8, this.resortMats.pierWood, 246, -0.45, 0);
+      this.islandFloorZones.push({ kind: "flat", minX: 221, maxX: 271, minZ: -3.5, maxZ: 3.5, y: -0.32 });
       for (let px = 226; px <= 268; px += 7) {
         for (const pz of [-3.0, 3.0]) {
           const piling = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 5.2, 7), this.mats.bedFrame);
           piling.position.set(px, -2.5, pz);
           grp.add(piling);
-          // Warm pier bollard lanterns
-          if (px % 14 === 0) {
-            this._addBox(grp, 0.22, 0.26, 0.22, this.mats.ledWarm, px, 0.35, pz);
-          }
+          if (px % 14 === 0) this._addBox(grp, 0.22, 0.26, 0.22, this.mats.ledWarm, px, 0.35, pz);
         }
       }
-      // Fireworks Launch Box at the tip of the Lagoon Pier!
-      this._addBox(grp, 1.2, 0.85, 1.2, this.resortMats.bucketRed, 268, 0.05, 0);
-      this._addBox(grp, 0.9, 0.14, 0.9, this.mats.heliMark, 268, 0.52, 0);
+
+      // Arched Timber Footbridge from Pier Tip (270) to Floating Tiki Sandbar Island (280..298)!
+      this._addBox(grp, 10.5, 0.24, 4.4, this.resortMats.pierWood, 275, -0.35, 0);
+      this.islandFloorZones.push({ kind: "flat", minX: 270, maxX: 280.5, minZ: -2.4, maxZ: 2.4, y: -0.22 });
+
+      // FLOATING TIKI SANDBAR ISLAND (cx: 289, cz: 0, Radius 10.5m, Zipline Landing + Loungers + Fireworks!)
+      const tiX = 289, tiZ = 0;
+      const tikiSand = new THREE.Mesh(new THREE.CylinderGeometry(10.5, 12.2, 2.4, 18), this.mats.paverWarm);
+      tikiSand.position.set(tiX, wY + 1.15, tiZ);
+      grp.add(tikiSand);
+      this.islandFloorZones.push({ kind: "flat", minX: tiX - 9.8, maxX: tiX + 9.8, minZ: tiZ - 9.8, maxZ: tiZ + 9.8, y: wY + 2.36 });
+      this._addStylizedTree(grp, tiX + 4.5, wY + 2.35, tiZ - 4.2, 1.35, false);
+      this._addStylizedTree(grp, tiX + 5.2, wY + 2.35, tiZ + 4.6, 1.15, false);
+      // Zipline Landing Anchor Arch on Tiki Island
+      this._addBox(grp, 0.32, 3.8, 0.32, this.mats.darkMetal, 286, wY + 4.2, -1.6);
+      this._addBox(grp, 0.32, 3.8, 0.32, this.mats.darkMetal, 286, wY + 4.2, 1.6);
+      this._addBox(grp, 0.36, 0.32, 3.6, this.mats.ledCyan, 286, wY + 6.0, 0);
+      // 2 Tiki Island Beach Loungers
+      for (const lzT of [-4.2, 4.2]) {
+        this._addBox(grp, 2.0, 0.26, 0.9, this.mats.cedarSiding, tiX - 1.5, wY + 2.50, lzT);
+        this._addBox(grp, 1.85, 0.12, 0.80, this.mats.sofaCream, tiX - 1.5, wY + 2.66, lzT);
+        this.islandInteractables.push({
+          type: "seat", label: "Tiki Sandbar Lounger",
+          x: this.cfg.x + tiX - 1.5, y: this.baseH + wY + 2.74, z: this.cfg.z + lzT, yaw: -Math.PI * 0.5, radius: 2.2,
+          getLabel: () => `🏝️ [F] Lounge on Floating Tiki Island`
+        });
+      }
+      // Lagoon Fireworks Launch Box on Tiki Island!
+      this._addBox(grp, 1.2, 0.85, 1.2, this.resortMats.bucketRed, tiX + 3.2, wY + 2.75, 0);
+      this._addBox(grp, 0.9, 0.14, 0.9, this.mats.heliMark, tiX + 3.2, wY + 3.22, 0);
       this.islandInteractables.push({
         type: "launch_fireworks",
-        x: this.cfg.x + 268, y: this.baseH + 0.2, z: this.cfg.z, radius: 3.8,
-        getLabel: () => `🎆 [F] Launch Lagoon Beach Fireworks Show!`
+        x: this.cfg.x + tiX + 3.2, y: this.baseH + wY + 2.9, z: this.cfg.z, radius: 3.8,
+        getLabel: () => `🎆 [F] Launch Lagoon Tiki Island Fireworks Show!`
+      });
+
+      // FLOATING "WIPEOUT" INFLATABLE OBSTACLE COURSE (North of Pier, lz: -16, lx: 244..282!)
+      const woZ = -16, woY = wY + 0.38;
+      // Access ramp from North side of Pier (lx 244, lz -3.4 -> -12.5)
+      this._addBox(grp, 3.2, 0.24, 9.2, this.resortMats.slideYellow, 244, (woY - 0.45) * 0.5, -8.0);
+      this.islandFloorZones.push({ kind: "flat", minX: 242.4, maxX: 245.6, minZ: -12.8, maxZ: -3.2, y: woY + 0.18 });
+      // Start Floating Pontoon
+      this._addBox(grp, 5.2, 0.50, 5.2, this.resortMats.slideBlue, 244, woY, woZ);
+      this.islandFloorZones.push({ kind: "flat", minX: 241.3, maxX: 246.7, minZ: woZ - 2.7, maxZ: woZ + 2.7, y: woY + 0.26 });
+      // 4 Giant Bouncy Red Wipeout Balls (jump across!)
+      for (let bi = 0; bi < 4; bi++) {
+        const bxW = 250.5 + bi * 4.4;
+        const bzW = woZ + (bi % 2 === 0 ? -0.9 : 0.9);
+        const ball = new THREE.Mesh(new THREE.SphereGeometry(1.45, 14, 12), this.resortMats.bucketRed);
+        ball.position.set(bxW, woY + 0.45, bzW);
+        grp.add(ball);
+        this.islandFloorZones.push({ kind: "flat", minX: bxW - 1.35, maxX: bxW + 1.35, minZ: bzW - 1.35, maxZ: bzW + 1.35, y: woY + 1.75 });
+      }
+      // Yellow Inflatable Balance Beam (lx 267..275)
+      this._addBox(grp, 8.0, 0.48, 1.35, this.resortMats.slideYellow, 271, woY + 0.20, woZ);
+      this.islandFloorZones.push({ kind: "flat", minX: 266.8, maxX: 275.2, minZ: woZ - 0.85, maxZ: woZ + 0.85, y: woY + 0.46 });
+      // Victory Finish Pontoon + Golden Wipeout Trophy Bell!
+      this._addBox(grp, 5.6, 0.55, 5.6, this.resortMats.slidePink, 279, woY, woZ);
+      this.islandFloorZones.push({ kind: "flat", minX: 276.0, maxX: 282.0, minZ: woZ - 2.9, maxZ: woZ + 2.9, y: woY + 0.28 });
+      this._addBox(grp, 0.22, 2.8, 0.22, this.mats.goldTrim, 279, woY + 1.6, woZ);
+      const bell = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), this.mats.goldTrim);
+      bell.position.set(279, woY + 3.05, woZ);
+      grp.add(bell);
+      this.islandInteractables.push({
+        type: "wipeout_bell",
+        x: this.cfg.x + 279, y: this.baseH + woY + 1.1, z: this.cfg.z + woZ, radius: 3.4,
+        getLabel: () => `🏆 [F] Ring Wipeout Victory Bell! (+$1,500 & Fireworks!)`
       });
 
       if (KK.mergeStaticGroup) {
