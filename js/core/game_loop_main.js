@@ -1851,7 +1851,9 @@ Object.assign(KK.Game.prototype, {
     this._updateRemotePolicePatrols(dt);
     this._updateCashDropsAndHeist(dt, focusGx, focusGy, focusGz);
     const effRadioStation = this.radioStation > 0 ? this.radioStation : ((this.housingDistrict && this.housingDistrict.activePlotRadioStation) || 0);
-    if (this.audio && this.audio.stepRadioBeat && effRadioStation > 0) this.audio.stepRadioBeat(dt, effRadioStation);
+    if (this.audio && this.audio.stepRadioBeat && (effRadioStation > 0 || (this.audio._lastRadioStation || 0) > 0)) {
+      this.audio.stepRadioBeat(dt, effRadioStation);
+    }
     if (this.skinwalker) this.skinwalker.update(dt, this.vehicle, this.particles, this.audio, this.hazards, this);
     if (this.gasStations && runSlowPoi) this.gasStations.update(poiDt, this.vehicle, this.particles, focusGx, focusGz);
     if (this.apsFlashTimer > 0) this.apsFlashTimer = Math.max(0, this.apsFlashTimer - dt);

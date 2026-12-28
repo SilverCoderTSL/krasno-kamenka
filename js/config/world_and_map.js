@@ -732,11 +732,21 @@ KK.BUTTONS_MESA = {
 // ============================================================================
 // KAMENKA PINES RESIDENTIAL DISTRICT — 10-Plot Street Grid & 5 Walk-In Houses!
 // ============================================================================
+KK.RADIO_STATION_NAMES = [
+  "OFF",
+  "Daybreak - White Bat Audio",
+  "Icon - White Bat Audio",
+  "Scorched Earth - White Bat Audio",
+  "Second Chance - White Bat Audio",
+  "Sleepless - White Bat Audio",
+  "Solara - White Bat Audio"
+];
+
 KK.HOUSING_DISTRICT = {
   id: "kamenka_pines",
   name: "Ostrov Solnechny (Mini-Town Island)",
-  x: 2250,
-  z: 950,
+  x: 1160,
+  z: 1778,
   radius: 360,
   islandHalfX: 232,
   islandHalfZ: 118,

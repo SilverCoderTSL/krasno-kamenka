@@ -1618,6 +1618,35 @@ KK.World = class World {
                 }
               }
             }
+            // Ostrov Solnechny West Arch Bridge & East Wooden Lagoon Pier (solid drivable & walkable deck!)
+            if (KK.HOUSING_DISTRICT && KK.HOUSING_DISTRICT._baseH !== undefined) {
+              const hd = KK.HOUSING_DISTRICT;
+              const lxH = gx - hd.x, lzH = gz - hd.z;
+              const bStart = hd.bridgeStartX !== undefined ? hd.bridgeStartX : -352;
+              const bEnd = hd.bridgeEndX !== undefined ? hd.bridgeEndX : -224;
+              if (lxH >= bStart - 4 && lxH <= bEnd + 4 && Math.abs(lzH) < 7.8) {
+                const tB = Math.max(0, Math.min(1, (lxH - bStart) / Math.max(1, bEnd - bStart)));
+                const deckY = hd._baseH + 0.14 + Math.sin(tB * Math.PI) * (hd.bridgeArchH || 3.6);
+                if (refY >= deckY - 4.5 && deckY >= h - 0.5) {
+                  h = deckY;
+                  surface = Math.abs(lzH) < 0.28 ? "tarmac_line" : "asphalt";
+                  waterDepth = 0;
+                  mudDepth = 0;
+                  potholeDepth = 0;
+                  onBridge = true;
+                }
+              } else if (lxH >= 220 && lxH <= 272 && Math.abs(lzH) < 3.8) {
+                const pierY = hd._baseH - 0.35;
+                if (refY >= pierY - 3.0 && pierY >= h - 0.5) {
+                  h = pierY;
+                  surface = "wood";
+                  waterDepth = 0;
+                  mudDepth = 0;
+                  potholeDepth = 0;
+                  onBridge = true;
+                }
+              }
+            }
           }
 
           const b = chunk.biomeWeights;

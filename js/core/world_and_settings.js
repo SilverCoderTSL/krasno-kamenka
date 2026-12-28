@@ -600,8 +600,9 @@ Object.assign(KK.Game.prototype, {
     if (!this.housingDistrict) return;
     const plot = this.housingDistrict.plots.find((p) => p.id === plotId);
     if (!plot) return;
-    plot.radioStation = ((plot.radioStation || 0) + 1) % 7;
-    const names = ["OFF", "CH 1 • Retro Synth", "CH 2 • Oblast Bass", "CH 3 • Taiga Lo-Fi", "CH 4 • Midnight Phonk", "CH 5 • Solnechny Chill", "CH 6 • Eurobeat"];
+    const names = KK.RADIO_STATION_NAMES || ["OFF", "Daybreak - White Bat Audio", "Icon - White Bat Audio", "Scorched Earth - White Bat Audio", "Second Chance - White Bat Audio", "Sleepless - White Bat Audio", "Solara - White Bat Audio"];
+    plot.radioStation = ((plot.radioStation || 0) + 1) % names.length;
+    if (this.audio && this.audio.playThermalClick) this.audio.playThermalClick();
     this.ui.toast(`📻 Plot #${plot.id} Home Radio: ${names[plot.radioStation]}`);
     if (this.ui && this.ui.activeModal === "house_plot" && this.ui.renderHousePlotModal) this.ui.renderHousePlotModal();
   },

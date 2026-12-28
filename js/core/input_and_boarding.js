@@ -1185,6 +1185,10 @@ Object.assign(KK.Game.prototype, {
     if (best) return best;
     if (this.fatApeFarm && this.fatApeFarm.isNearFatApe(px, pz)) return { x: px + 4.5, z: pz + 4.5, name: "Farm Workshop" };
     if (this.buttonsMesa && this.buttonsMesa.isNearButtons(px, pz)) return { x: px + 4.5, z: pz + 4.5, name: "Mesa Outpost" };
+    if (this.housingDistrict && this.housingDistrict.cfg) {
+      const gxS = this.housingDistrict.cfg.x + 36, gzS = this.housingDistrict.cfg.z + 88;
+      if (Math.hypot(px - gxS, pz - gzS) < 26) return { x: gxS, z: gzS, name: "Solnechny Town Garage" };
+    }
     return null;
   },
 

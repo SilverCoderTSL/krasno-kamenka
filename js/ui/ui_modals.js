@@ -2272,7 +2272,7 @@ Object.assign(KK.UIManager.prototype, {
         </div>`;
     }).join("");
 
-    const radioNames = ["OFF", "CH 1 Retro", "CH 2 Bass", "CH 3 Lo-Fi", "CH 4 Phonk", "CH 5 Chill", "CH 6 Eurobeat"];
+    const radioNames = KK.RADIO_STATION_NAMES || ["OFF", "Daybreak - White Bat Audio", "Icon - White Bat Audio", "Scorched Earth - White Bat Audio", "Second Chance - White Bat Audio", "Sleepless - White Bat Audio", "Solara - White Bat Audio"];
     const curRadioName = radioNames[(plot.radioStation || 0) % radioNames.length];
 
     el.innerHTML = `

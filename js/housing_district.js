@@ -452,9 +452,8 @@ KK.HousingDistrict = class HousingDistrict {
 
     // Sleek Modern Cedar & Steel Plot Sign + Mailbox right by the front curb
     this._addBox(baseGrp, 0.16, 1.65, 0.16, this.mats.darkMetal, -4.4, 0.84, 21.8);
-    this._addBox(baseGrp, 1.65, 0.78, 0.12, this.mats.cedarSiding, -4.4, 1.38, 21.8);
-    this._addBox(baseGrp, 1.48, 0.56, 0.14, this.mats.signBoard, -4.4, 1.38, 21.8);
-    this._addBox(baseGrp, 1.50, 0.06, 0.16, this.mats.ledWarm, -4.4, 1.72, 21.8);
+    this._addBox(baseGrp, 1.68, 0.82, 0.10, this.mats.cedarSiding, -4.4, 1.38, 21.8);
+    this._addBox(baseGrp, 1.54, 0.06, 0.16, this.mats.ledWarm, -4.4, 1.78, 21.8);
     this._addBox(baseGrp, 0.32, 0.28, 0.52, this.mats.darkMetal, -2.6, 1.14, 21.8);
     const mpost = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1.12, 6), this.mats.darkMetal);
     mpost.position.set(-2.6, 0.56, 21.8);
@@ -466,14 +465,65 @@ KK.HousingDistrict = class HousingDistrict {
     plot.group.add(baseGrp);
     plot.baseGroup = baseGrp;
 
+    // Dedicated readable front/back CanvasTexture sign board (not merged so text updates live on claim/clear!)
+    const signGeo = new THREE.PlaneGeometry(1.52, 0.68);
+    const signMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const signFront = new THREE.Mesh(signGeo, signMat);
+    signFront.position.set(-4.4, 1.38, 21.86);
+    const signBack = new THREE.Mesh(signGeo, signMat);
+    signBack.position.set(-4.4, 1.38, 21.74);
+    signBack.rotation.y = Math.PI;
+    plot.group.add(signFront, signBack);
+    plot.signMat = signMat;
+    this._updatePlotSign(plot);
+
     // Register permanent plot sign interactable
     const signW = this._plotLocalToWorld(plot, -3.6, 1.0, 21.8);
     plot.signInteractable = {
       type: "plot_sign", plot, x: signW.x, y: signW.y, z: signW.z, radius: 4.0,
       getLabel: () => plot.variantId
         ? `🏡 [F] Manage Plot #${plot.id} (${KK.HOUSE_VARIANTS[plot.variantId].name} • ${plot.ownerName || "Owned"})`
-        : `🏡 [F] Claim & Build on Plot #${plot.id} (5 House Variants!)`
+        : `🏡 [F] Claim & Build on Plot #${plot.id} (7 House Variants!)`
     };
+  }
+
+  _updatePlotSign(plot) {
+    if (!plot || !plot.signMat) return;
+    const c = document.createElement("canvas");
+    c.width = 512; c.height = 224;
+    const ctx = c.getContext("2d");
+    const vDef = plot.variantId && KK.HOUSE_VARIANTS ? KK.HOUSE_VARIANTS[plot.variantId] : null;
+    ctx.fillStyle = vDef ? "#0f172a" : "#fef3c7";
+    ctx.fillRect(0, 0, 512, 224);
+    ctx.strokeStyle = vDef ? "#38bdf8" : "#b45309";
+    ctx.lineWidth = 10;
+    ctx.strokeRect(8, 8, 496, 208);
+    ctx.textAlign = "center";
+    if (vDef) {
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = "bold 36px sans-serif";
+      ctx.fillText(`PLOT #${plot.id}  •  ${(plot.ownerName || "OWNED").toUpperCase().slice(0, 14)}`, 256, 68);
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 32px sans-serif";
+      ctx.fillText(vDef.name.toUpperCase().slice(0, 24), 256, 128);
+      ctx.fillStyle = "#2de08b";
+      ctx.font = "bold 24px monospace";
+      ctx.fillText("PRESS [F] TO MANAGE", 256, 182);
+    } else {
+      ctx.fillStyle = "#78350f";
+      ctx.font = "bold 46px sans-serif";
+      ctx.fillText(`PLOT #${plot.id} — FOR SALE`, 256, 82);
+      ctx.fillStyle = "#0f766e";
+      ctx.font = "bold 30px sans-serif";
+      ctx.fillText("7 WALK-IN HOMES AVAILABLE", 256, 138);
+      ctx.fillStyle = "#b45309";
+      ctx.font = "bold 26px monospace";
+      ctx.fillText("PRESS [F] TO CLAIM & BUILD", 256, 188);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    if (plot.signMat.map) plot.signMat.map.dispose();
+    plot.signMat.map = tex;
+    plot.signMat.needsUpdate = true;
   }
 
   // ==========================================================================
@@ -837,14 +887,14 @@ KK.HousingDistrict = class HousingDistrict {
       }
     });
 
-    // Per-Home Radio Stereo ([F] Cycle 6 In-Game Radio Stations — heard by anyone on your plot!)
+    // Per-Home Radio Stereo ([F] Cycle 6 In-Game Radio Stations — heard inside your house!)
     const sx = x + Math.cos(ry) * 1.48, sz = z - Math.sin(ry) * 1.48;
     const sW = this._plotLocalToWorld(plot, sx, yFloor + 0.6, sz);
     plot.interactables.push({
       type: "home_radio", plot, x: sW.x, y: sW.y, z: sW.z, radius: 2.5,
       getLabel: () => {
-        const rNames = ["OFF", "FM-1 Oblast Synthwave", "FM-2 Taiga Lo-Fi", "FM-3 Kamaz Hardbass", "FM-4 Midnight Touge", "FM-5 Tropika Dub", "FM-6 Retro Soviet Pop"];
-        return `📻 [F] Home Radio: ${rNames[plot.radioStation || 0]} (Heard across your plot!)`;
+        const rNames = KK.RADIO_STATION_NAMES || ["OFF", "Daybreak - White Bat Audio", "Icon - White Bat Audio", "Scorched Earth - White Bat Audio", "Second Chance - White Bat Audio", "Sleepless - White Bat Audio", "Solara - White Bat Audio"];
+        return `📻 [F] Home Radio: ${rNames[plot.radioStation || 0]} (Plays inside house premises)`;
       }
     });
   }
@@ -973,6 +1023,7 @@ KK.HousingDistrict = class HousingDistrict {
       plot.ownerName = null;
       plot.ownerIsLocal = false;
       plot.partyOn = false;
+      this._updatePlotSign(plot);
       return plot;
     }
 
@@ -980,6 +1031,7 @@ KK.HousingDistrict = class HousingDistrict {
     plot.variantId = vid;
     plot.ownerName = opts.ownerName || plot.ownerName || "Player";
     plot.ownerIsLocal = opts.ownerIsLocal !== undefined ? !!opts.ownerIsLocal : plot.ownerIsLocal;
+    this._updatePlotSign(plot);
     plot.wallColor = opts.wallColor || vDef.wallColor;
     plot.accentColor = opts.accentColor || vDef.accentColor;
     plot.roofColor = opts.roofColor || vDef.roofColor;
@@ -1537,13 +1589,21 @@ KK.HousingDistrict = class HousingDistrict {
       if (this.beachPartyOn) {
         game.homeBuffs = game.homeBuffs || {};
         game.homeBuffs.partyHype = 720;
+        this.activePlotRadioStation = 2; // Icon - White Bat Audio
+        if (game.audio && game.audio.stepRadioBeat && !(game.radioStation > 0)) {
+          game.audio.stepRadioBeat(0, 2);
+        }
         if (this.launchFireworksSalvo) this.launchFireworksSalvo(76, 102, 5);
-        if (game.ui) game.ui.toast("🎉 ISLAND BEACH PARTY STARTED! Lights + Fireworks + +20% Delivery Pay (12m)!");
+        if (game.ui) game.ui.toast("🎉 ISLAND BEACH PARTY STARTED! Music + Lights + Fireworks + +20% Delivery Pay (12m)!");
         if (game.network && game.network.send) {
           game.network.send({ type: "chat_msg", sender: "OSTROV SOLNECHNY", text: `🎉 ${game.network.callsign || "A player"} started a BEACH PARTY at Solnechny Boardwalk Stage!`, system: true });
         }
-      } else if (game.ui) {
-        game.ui.toast("Island beach party ended.");
+      } else {
+        this.activePlotRadioStation = 0;
+        if (game.audio && game.audio.stepRadioBeat && !(game.radioStation > 0)) {
+          game.audio.stepRadioBeat(0, 0);
+        }
+        if (game.ui) game.ui.toast("Island beach party ended.");
       }
       return true;
     }
@@ -1657,10 +1717,13 @@ KK.HousingDistrict = class HousingDistrict {
       return true;
     }
     if (item.type === "home_radio") {
-      plot.radioStation = ((plot.radioStation || 0) + 1) % 7;
-      const rNames = ["OFF", "FM-1 Oblast Synthwave", "FM-2 Taiga Lo-Fi", "FM-3 Kamaz Hardbass", "FM-4 Midnight Touge", "FM-5 Tropika Dub", "FM-6 Retro Soviet Pop"];
+      const rNames = KK.RADIO_STATION_NAMES || ["OFF", "Daybreak - White Bat Audio", "Icon - White Bat Audio", "Scorched Earth - White Bat Audio", "Second Chance - White Bat Audio", "Sleepless - White Bat Audio", "Solara - White Bat Audio"];
+      plot.radioStation = ((plot.radioStation || 0) + 1) % rNames.length;
       if (game.audio && game.audio.playThermalClick) game.audio.playThermalClick();
-      if (game.ui) game.ui.toast(`📻 Home Radio → ${rNames[plot.radioStation]} (Anyone on your plot hears it!)`);
+      if (game.audio && game.audio.stepRadioBeat && !(game.radioStation > 0)) {
+        game.audio.stepRadioBeat(0, plot.radioStation);
+      }
+      if (game.ui) game.ui.toast(`📻 Home Radio → ${rNames[plot.radioStation]}`);
       return true;
     }
     if (item.type === "seat") {
@@ -1707,8 +1770,12 @@ KK.HousingDistrict = class HousingDistrict {
     if (plot.partyOn) {
       game.homeBuffs = game.homeBuffs || {};
       game.homeBuffs.partyHype = 600;
+      if (!(plot.radioStation > 0)) plot.radioStation = 6; // Solara - White Bat Audio
+      if (game.audio && game.audio.stepRadioBeat && !(game.radioStation > 0)) {
+        game.audio.stepRadioBeat(0, plot.radioStation);
+      }
       if (this.launchFireworksSalvo) this.launchFireworksSalvo(plot.lx, plot.lz, 4);
-      if (game.ui) game.ui.toast(`🎉 HOUSE PARTY STARTED AT ${plot.customName || ("PLOT #" + plot.id)}! (+20% Party Hype Buff!)`);
+      if (game.ui) game.ui.toast(`🎉 HOUSE PARTY STARTED AT ${plot.customName || ("PLOT #" + plot.id)}! Music + Lights + +20% Party Hype Buff!`);
       if (game.network && game.network.send) {
         game.network.send({ type: "chat_msg", sender: "OSTROV SOLNECHNY", text: `🎉 ${game.network.callsign || "A player"} is throwing a HOUSE PARTY at ${plot.customName || ("Plot #" + plot.id)}! Pull up!`, system: true });
       }
@@ -1738,14 +1805,32 @@ KK.HousingDistrict = class HousingDistrict {
     const pGy = (game && game.onFoot && game.playerFoot) ? game.playerFoot.y : this.baseH;
     const pGz = (game && game.onFoot && game.playerFoot) ? game.playerFoot.z : focusGz;
 
+    // Island Beach Party Stage Music (plays across Beach Stage & Boardwalk Plaza!)
+    if (this.beachPartyOn) {
+      const dStage = Math.hypot(pGx - (this.cfg.x + 76), pGz - (this.cfg.z + 90));
+      if (dStage < 80) plotRadio = 2; // Icon - White Bat Audio
+    }
+
     for (let i = 0; i < this.plots.length; i++) {
       const plot = this.plots[i];
       if (!plot.houseGroup) continue;
       const dPlot = Math.hypot(pGx - plot.gx, pGz - plot.gz);
 
-      // Per-Home Radio proximity check (anyone inside your plot hears your house music!)
-      if (dPlot < 22 && (plot.radioStation || 0) > 0) {
-        plotRadio = plot.radioStation;
+      // Per-Home Radio: strictly plays ONLY inside the house premises & cuts immediately when outside!
+      if (dPlot < 16 && (plot.radioStation || 0) > 0) {
+        const pl = this._worldToPlotLocal(plot, pGx, pGz);
+        const hw = plot.variantId === "palace" ? 11.4
+          : (plot.variantId === "mansion" ? 10.6
+          : (plot.variantId === "estate" ? 9.2
+          : (plot.variantId === "villa" ? 8.0
+          : (plot.variantId === "cottage" ? 7.2
+          : (plot.variantId === "townhouse" ? 6.8 : 5.2)))));
+        const hd = plot.variantId === "palace" ? 6.8
+          : (plot.variantId === "mansion" || plot.variantId === "estate" ? 6.4
+          : (plot.variantId === "villa" ? 5.8 : (plot.variantId === "dacha" ? 4.2 : 5.2)));
+        if (Math.abs(pl.x) <= hw + 1.2 && Math.abs(pl.z) <= hd + 1.2) {
+          plotRadio = plot.radioStation;
+        }
       }
 
       // 85m interior furniture LOD culling (60 FPS when driving down the street!)
