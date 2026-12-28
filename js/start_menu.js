@@ -519,14 +519,15 @@ KK.StartMenu = class StartMenu {
     document.querySelectorAll(".sm-cam-pill").forEach((b) => {
       b.classList.toggle("active", b.dataset.smcam === this._camPreset);
     });
-    const ax = this._stageAvatar ? this._stageAvatar.position.x : (this._avatarX || 2.35);
-    const az = this._stageAvatar ? this._stageAvatar.position.z : (this._avatarZ || 1.45);
+    const inStudio = (this._camPreset === "driver" || this.activeTab === "character");
+    const ax = inStudio ? 42.0 : (this._stageAvatar ? this._stageAvatar.position.x : (this._avatarX || 2.35));
+    const az = inStudio ? 0.0  : (this._stageAvatar ? this._stageAvatar.position.z : (this._avatarZ || 1.45));
     if (this._camPreset === "driver") {
-      // Close-up centered framing of the 3D avatar
-      this._targetYaw = 0.24;
+      // Dedicated 3D Avatar Studio Room framing — clean unobstructed 360° showcase!
+      this._targetYaw = 0.22;
       this._targetPitch = 0.10;
-      this._targetDist = 3.0;
-      this._lookTarget.set(ax, 1.06, az);
+      this._targetDist = 3.15;
+      this._lookTarget.set(ax, 1.14, az);
     } else if (this._camPreset === "low") {
       this._targetYaw = 0.56;
       this._targetPitch = 0.06;
@@ -547,15 +548,146 @@ KK.StartMenu = class StartMenu {
     this._applyStageViewOffset();
   }
 
+  _ensureStudioRoom() {
+    if (this._studioRoomBuilt || !this._stageScene || !window.THREE) return;
+    this._studioRoomBuilt = true;
+    const grp = new THREE.Group();
+    grp.position.set(42.0, 0, 0);
+
+    // Polished dark studio floor + glowing perimeter accent ring
+    const floor = new THREE.Mesh(
+      new THREE.CylinderGeometry(7.2, 7.2, 0.12, 36),
+      new THREE.MeshStandardMaterial({ color: 0x0b1120, roughness: 0.35, metalness: 0.45 })
+    );
+    floor.position.y = -0.06;
+    floor.receiveShadow = true;
+    grp.add(floor);
+
+    const floorRing = new THREE.Mesh(
+      new THREE.TorusGeometry(2.6, 0.024, 8, 48),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 })
+    );
+    floorRing.rotation.x = Math.PI * 0.5;
+    floorRing.position.y = 0.015;
+    grp.add(floorRing);
+
+    // Elevated illuminated Avatar Showcase Pedestal
+    const ped = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.92, 1.04, 0.14, 32),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.28, metalness: 0.65 })
+    );
+    ped.position.y = 0.07;
+    ped.receiveShadow = true;
+    grp.add(ped);
+
+    const pedGlow = new THREE.Mesh(
+      new THREE.TorusGeometry(0.96, 0.028, 8, 36),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+    );
+    pedGlow.rotation.x = Math.PI * 0.5;
+    pedGlow.position.y = 0.145;
+    grp.add(pedGlow);
+    this._studioPedGlow = pedGlow;
+
+    // Curved cyclorama backdrop wall behind avatar
+    const wall = new THREE.Mesh(
+      new THREE.CylinderGeometry(5.6, 5.6, 5.2, 32, 1, true, Math.PI * 0.55, Math.PI * 0.90),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85, metalness: 0.15, side: THREE.BackSide })
+    );
+    wall.position.y = 2.55;
+    grp.add(wall);
+
+    // 4 Sleek vertical studio neon light pillars (cyan + warm amber)
+    const barGeo = new THREE.BoxGeometry(0.08, 3.4, 0.08);
+    const cyanBarMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const goldBarMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
+    const pillarAngles = [-0.62, -0.26, 0.26, 0.62];
+    for (let i = 0; i < pillarAngles.length; i++) {
+      const a = pillarAngles[i];
+      const bar = new THREE.Mesh(barGeo, (i === 0 || i === 3) ? goldBarMat : cyanBarMat);
+      bar.position.set(Math.sin(a) * 4.4, 1.85, -Math.cos(a) * 4.4);
+      grp.add(bar);
+    }
+
+    // Glowing overhead studio softbox ring light
+    const ringLight = new THREE.Mesh(
+      new THREE.TorusGeometry(1.15, 0.035, 8, 32),
+      new THREE.MeshBasicMaterial({ color: 0xe0f2fe })
+    );
+    ringLight.rotation.x = Math.PI * 0.5;
+    ringLight.position.set(0, 3.25, 0.25);
+    grp.add(ringLight);
+
+    // Dedicated warm key + cool rim studio lights
+    const keyLt = new THREE.PointLight(0xfff4e0, 1.85, 14, 1.4);
+    keyLt.position.set(2.2, 2.8, 3.2);
+    const rimLt = new THREE.PointLight(0x38bdf8, 1.35, 12, 1.5);
+    rimLt.position.set(-2.4, 2.2, -2.6);
+    grp.add(keyLt, rimLt);
+
+    this._stageScene.add(grp);
+    this._studioRoomGrp = grp;
+  }
+
+  _triggerStudioTransition(enteringStudio, onMidpoint) {
+    let veil = document.getElementById("sm-studio-veil");
+    if (!veil) {
+      veil = document.createElement("div");
+      veil.id = "sm-studio-veil";
+      veil.style.cssText = "position:fixed;inset:0;z-index:9999;pointer-events:none;background:radial-gradient(circle at 50% 50%, rgba(15,23,42,0.92), rgba(2,6,23,0.98));opacity:0;transition:opacity 0.14s ease;display:flex;align-items:center;justify-content:center;font-weight:800;letter-spacing:2.4px;font-size:13px;color:#38bdf8;text-shadow:0 0 18px rgba(56,189,248,0.65);";
+      document.body.appendChild(veil);
+    }
+    veil.textContent = enteringStudio ? "✨ ENTERING OBLAST AVATAR STUDIO..." : "🚗 RETURNING TO GARAGE...";
+    veil.style.opacity = "1";
+    clearTimeout(this._studioTransT1);
+    clearTimeout(this._studioTransT2);
+    this._studioTransT1 = setTimeout(() => {
+      if (onMidpoint) onMidpoint();
+      this._studioTransT2 = setTimeout(() => { veil.style.opacity = "0"; }, 45);
+    }, 135);
+  }
+
   goToTab(tabName) {
+    const prevTab = this.activeTab;
     this.activeTab = tabName || "deploy";
     if (this.activeTab === "deploy") this.deployStep = "rig";
     document.querySelectorAll(".sm-tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.smtab === this.activeTab));
-    if (this.activeTab === "character") this.setStageCamera("driver");
-    else if (this.activeTab === "settings") this.setStageCamera("top");
-    else if (this.activeTab === "identity") this.setStageCamera("low");
-    else this.setStageCamera("hero");
+    const enteringStudio = (this.activeTab === "character" && prevTab !== "character");
+    const leavingStudio  = (prevTab === "character" && this.activeTab !== "character");
+    if (enteringStudio || leavingStudio) {
+      this._triggerStudioTransition(enteringStudio, () => {
+        if (enteringStudio) this._ensureStudioRoom();
+        this._syncAvatarStagePlacement();
+        if (this.activeTab === "character") this.setStageCamera("driver");
+        else if (this.activeTab === "settings") this.setStageCamera("top");
+        else if (this.activeTab === "identity") this.setStageCamera("low");
+        else this.setStageCamera("hero");
+        // Snap camera cleanly inside the new room so it never flies through walls, then gently settle zoom!
+        if (this._curLookTarget && this._lookTarget) this._curLookTarget.copy(this._lookTarget);
+        this._curDist = (this._targetDist || 3.15) + 0.65;
+        this._curYaw = (this._targetYaw || 0.22) - 0.18;
+      });
+    } else {
+      if (this.activeTab === "character") {
+        this._ensureStudioRoom();
+        this._syncAvatarStagePlacement();
+        this.setStageCamera("driver");
+      } else if (this.activeTab === "settings") this.setStageCamera("top");
+      else if (this.activeTab === "identity") this.setStageCamera("low");
+      else this.setStageCamera("hero");
+    }
     this.renderTab();
+  }
+
+  _syncAvatarStagePlacement() {
+    if (!this._stageAvatar) return;
+    if (this.activeTab === "character") {
+      this._stageAvatar.position.set(42.0, 0.14, 0.0);
+      this._stageAvatar.rotation.y = 0.0;
+    } else {
+      this._stageAvatar.position.set(this._avatarX || 2.65, 0.03, this._avatarZ || 1.95);
+      this._stageAvatar.rotation.y = -0.35;
+    }
   }
 
   // =========================================================================
@@ -1275,10 +1407,27 @@ KK.StartMenu = class StartMenu {
     const cs = (g.network && g.network.callsign) ? g.network.callsign : "";
     const av = KK.VehicleBuilder.buildHumanAvatar(cs, null, prof);
     av.children.forEach((c) => { if (c.isSprite) c.visible = false; });
-    av.position.set(this._avatarX || 2.65, 0.03, this._avatarZ || 1.95);
-    av.rotation.y = -0.35;
     this._stageScene.add(av);
     this._stageAvatar = av;
+    if (this._syncAvatarStagePlacement) this._syncAvatarStagePlacement();
+    else {
+      av.position.set(this._avatarX || 2.65, 0.03, this._avatarZ || 1.95);
+      av.rotation.y = -0.35;
+    }
+  }
+
+  _scheduleStageAvatarRefresh(immediate = false) {
+    if (immediate) {
+      clearTimeout(this._stageAvTimer);
+      this._stageAvTimer = null;
+      this._refreshStageAvatar();
+      return;
+    }
+    if (this._stageAvTimer) return;
+    this._stageAvTimer = setTimeout(() => {
+      this._stageAvTimer = null;
+      this._refreshStageAvatar();
+    }, 85);
   }
 
   // =========================================================================
@@ -1527,9 +1676,25 @@ KK.StartMenu = class StartMenu {
       if (bots.length) patch.pantsPattern = bots[0].id;
     }
     this.game.applyCharacterProfile(patch);
-    this._refreshStageAvatar();
+    this._scheduleStageAvatarRefresh(!!rerenderUi);
     if (rerenderUi) {
-      this.renderTab();
+      if (field === "gender" || field === "skinColor") {
+        const scEl = document.getElementById("sm-char-scroll");
+        const savedScroll = scEl ? scEl.scrollTop : 0;
+        this.renderTab();
+        const scAfter = document.getElementById("sm-char-scroll");
+        if (scAfter) scAfter.scrollTop = savedScroll;
+      } else {
+        // Update active chip/tile highlight IN-PLACE — zero DOM rebuild, zero scroll jump, zero flicker!
+        document.querySelectorAll(`[data-cfield="${field}"]`).forEach((el) => {
+          const isMatch = (el.dataset.cval === String(value));
+          if (el.classList.contains("sm-face-tile") || el.classList.contains("sm-gender-btn")) {
+            el.classList.toggle("active", isMatch);
+          } else {
+            el.classList.toggle("primary", isMatch);
+          }
+        });
+      }
     } else {
       const hLbl = document.getElementById("sm-char-height-val");
       const wLbl = document.getElementById("sm-char-width-val");
@@ -2541,7 +2706,7 @@ KK.StartMenu = class StartMenu {
           const cur = p[field] || fallback;
           const act = (cur === it.id);
           const devStyle = it.devOnly ? 'style="border-color:#facc15;color:#fde047;box-shadow:0 0 8px rgba(250,204,21,0.35);"' : "";
-          return `<button class="btn small ${act ? "primary" : ""}" ${devStyle} onclick="window.__GAME__.startMenu.updateCharField('${field}','${it.id}',true)">${it.icon ? it.icon + " " : ""}${it.name}${it.devOnly ? " [DEV]" : ""}</button>`;
+          return `<button class="btn small ${act ? "primary" : ""}" data-cfield="${field}" data-cval="${it.id}" ${devStyle} onclick="window.__GAME__.startMenu.updateCharField('${field}','${it.id}',true)">${it.icon ? it.icon + " " : ""}${it.name}${it.devOnly ? " [DEV]" : ""}</button>`;
         }).join("");
 
       let tabBody = "";
@@ -2551,8 +2716,8 @@ KK.StartMenu = class StartMenu {
           <div class="sm-chip-wrap" style="margin-bottom:8px;">${renderChips("bodyType", cat.bodyTypes, "standard")}</div>
           <label class="sm-lbl">FRAME</label>
           <div class="sm-gender-row" style="margin-bottom:10px;">
-            <button class="sm-gender-btn ${gender === "male" ? "active" : ""}" onclick="window.__GAME__.startMenu.updateCharField('gender','male',true)">MASCULINE</button>
-            <button class="sm-gender-btn ${gender === "female" ? "active" : ""}" onclick="window.__GAME__.startMenu.updateCharField('gender','female',true)">FEMININE</button>
+            <button class="sm-gender-btn ${gender === "male" ? "active" : ""}" data-cfield="gender" data-cval="male" onclick="window.__GAME__.startMenu.updateCharField('gender','male',true)">MASCULINE</button>
+            <button class="sm-gender-btn ${gender === "female" ? "active" : ""}" data-cfield="gender" data-cval="female" onclick="window.__GAME__.startMenu.updateCharField('gender','female',true)">FEMININE</button>
           </div>
           <div class="sm-slider-row">
             <div class="sm-slider-box">
@@ -2570,14 +2735,14 @@ KK.StartMenu = class StartMenu {
           const url = this._getFaceThumbUrl(f.id, p.skinColor);
           const act = (p.faceId === f.id);
           return `
-            <div class="sm-face-tile ${act ? "active" : ""}" onclick="window.__GAME__.startMenu.updateCharField('faceId','${f.id}',true)">
+            <div class="sm-face-tile ${act ? "active" : ""}" data-cfield="faceId" data-cval="${f.id}" onclick="window.__GAME__.startMenu.updateCharField('faceId','${f.id}',true)">
               <img src="${url}" alt="${f.name}" />
               <span>${f.name}</span>
             </div>`;
         }).join("");
         tabBody = `
           <label class="sm-lbl">EXPRESSION (${genderFaces.length})</label>
-          <div class="sm-face-grid" style="max-height:290px;overflow-y:auto;padding-right:4px;">${faceTiles}</div>`;
+          <div id="sm-char-scroll" class="sm-face-grid" style="max-height:290px;overflow-y:auto;padding-right:4px;">${faceTiles}</div>`;
       } else if (subTab === "hair") {
         tabBody = `
           <label class="sm-lbl">SCULPTED 3D HAIRSTYLES (10)</label>
@@ -2591,15 +2756,17 @@ KK.StartMenu = class StartMenu {
         const tops = (KK.SHIRT_PATTERNS && KK.SHIRT_PATTERNS[gender]) || [];
         const bots = (KK.PANTS_PATTERNS && KK.PANTS_PATTERNS[gender]) || [];
         tabBody = `
-          <label class="sm-lbl">3D LAYERED OUTERWEAR</label>
-          <div class="sm-chip-wrap" style="margin-bottom:8px;">${renderChips("outerwear", cat.outerwear, "hoodie")}</div>
-          <label class="sm-lbl">TOP PATTERNS (${tops.length})</label>
-          <div class="sm-chip-wrap" style="margin-bottom:8px;">${renderChips("shirtPattern", tops, gender === "female" ? "f_top_wave" : "m_top_racer")}</div>
-          <label class="sm-lbl">BOTTOM PATTERNS (${bots.length})</label>
-          <div class="sm-chip-wrap">${renderChips("pantsPattern", bots, gender === "female" ? "f_bot_denim" : "m_bot_cargo")}</div>`;
+          <div id="sm-char-scroll" style="max-height:275px;overflow-y:auto;padding-right:4px;">
+            <label class="sm-lbl">3D LAYERED OUTERWEAR</label>
+            <div class="sm-chip-wrap" style="margin-bottom:8px;">${renderChips("outerwear", cat.outerwear, "hoodie")}</div>
+            <label class="sm-lbl">TOP PATTERNS (${tops.length})</label>
+            <div class="sm-chip-wrap" style="margin-bottom:8px;">${renderChips("shirtPattern", tops, gender === "female" ? "f_top_wave" : "m_top_racer")}</div>
+            <label class="sm-lbl">BOTTOM PATTERNS (${bots.length})</label>
+            <div class="sm-chip-wrap">${renderChips("pantsPattern", bots, gender === "female" ? "f_bot_denim" : "m_bot_cargo")}</div>
+          </div>`;
       } else if (subTab === "gear") {
         tabBody = `
-          <div style="max-height:245px;overflow-y:auto;padding-right:4px;">
+          <div id="sm-char-scroll" style="max-height:275px;overflow-y:auto;padding-right:4px;">
             <label class="sm-lbl">HATS &amp; HEADWEAR</label>
             <div class="sm-chip-wrap" style="margin-bottom:8px;">${renderChips("hatStyle", cat.hats, "none")}</div>
             <label class="sm-lbl">EYEWEAR &amp; FACE GEAR</label>
