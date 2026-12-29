@@ -601,10 +601,11 @@
               dMesh.visible = true;
             }
             this.repairDrones.push({
+              id: "rd_" + (this._rdSeq = (this._rdSeq || 0) + 1),
               mesh: dMesh,
               gx: fnd.gx, gy: fnd.gy + 12, gz: fnd.gz,
               targetInst: deadInst,
-              hp: 40,
+              hp: 40, maxHp: 40,
               repairProg: 0,
               dead: false
             });

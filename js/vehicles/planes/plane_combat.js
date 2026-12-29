@@ -800,7 +800,7 @@ Object.assign(KK.PlaneManager.prototype, {
 
     // v21.2 Bastion-140 Rogue AI Fortress Installations (15) & Patrol Drones (4) — Individually Targetable!
     if (game && game.aiFortress && game.aiFortress.appendRadarTargets) {
-      game.aiFortress.appendRadarTargets(out, originX, originY, originZ, maxRange, airOnly, passSector);
+      game.aiFortress.appendRadarTargets(out, originX, originY, originZ, maxRange, airOnly, passSector, game);
     }
 
     // v32.24.0 Naval Fleet Surface Contacts (Enemy Warships, Spawned Boats, Remote Player Ships)
@@ -883,7 +883,9 @@ Object.assign(KK.PlaneManager.prototype, {
     const ox = ap ? ap.gx : (onFoot ? game.playerFoot.x : (game && game.vehicle ? game.vehicle.pos.x : 0));
     const oy = ap ? ap.gy : (onFoot ? (game.playerFoot.y + 1.65) : (game && game.vehicle ? game.vehicle.pos.y + 2.2 : 0));
     const oz = ap ? ap.gz : (onFoot ? game.playerFoot.z : (game && game.vehicle ? game.vehicle.pos.z : 0));
-    const list = this._collectRadarTargets(game, ox, oy, oz, airOnly ? 2800 : 5400, airOnly);
+    const _vCapsC = (!ap && !onFoot && game && game.vehicle && game.vehicle.vState && KK.getVehicleCapabilities) ? KK.getVehicleCapabilities(game.vehicle.vState.vehicleId) : null;
+    const _cycleRange = airOnly ? Math.max(2800, (_vCapsC && _vCapsC.samRange) ? _vCapsC.samRange : 3600) : 5400;
+    const list = this._collectRadarTargets(game, ox, oy, oz, _cycleRange, airOnly);
     if (list.length === 0) {
       this.lockedTargetId = null;
       this.lockProgress = 0;
@@ -1000,7 +1002,10 @@ Object.assign(KK.PlaneManager.prototype, {
     const oz = ap ? ap.gz : (onFoot ? game.playerFoot.z : game.vehicle.pos.z);
     const cftRdrHp = (ap && ap.modules && ap.modules.cftRadar) ? ap.modules.cftRadar.hp : 100;
     const rdrRangeScale = cftRdrHp <= 0 ? 0.25 : (cftRdrHp < 40 ? 0.50 : 1.0);
-    const maxR = (isShilka || isManpads) ? 2800 : (((ap && ap.spec && ap.spec.radarRange) || 4800) * rdrRangeScale);
+    const _vCapsR = (isShilka && game && game.vehicle && game.vehicle.vState && KK.getVehicleCapabilities) ? KK.getVehicleCapabilities(game.vehicle.vState.vehicleId) : null;
+    const maxR = isShilka
+      ? Math.max(2800, (_vCapsR && _vCapsR.samRange) ? _vCapsR.samRange : 4200)
+      : (isManpads ? 3800 : (((ap && ap.spec && ap.spec.radarRange) || 4800) * rdrRangeScale));
     let headRad = null, blindspots = null;
     if (!isShilka && !isManpads && ap && ap.quat) {
       this._tmpFwd.set(0, 0, 1).applyQuaternion(ap.quat);
@@ -1012,7 +1017,7 @@ Object.assign(KK.PlaneManager.prototype, {
     if (this._radarScanAccum >= 0.10 || this._lastRadarMode !== mode || !this.radarTargets.length) {
       this._radarScanAccum = 0;
       this._lastRadarMode = mode;
-      this._collectRadarTargets(game, ox, oy, oz, maxR, isShilka, headRad, blindspots);
+      this._collectRadarTargets(game, ox, oy, oz, maxR, isShilka || isManpads, headRad, blindspots);
     }
     const list = this.radarTargets;
 
@@ -2193,6 +2198,17 @@ Object.assign(KK.PlaneManager.prototype, {
     const vx = this._tmpFwd.x * initSpd, vy = this._tmpFwd.y * initSpd, vz = this._tmpFwd.z * initSpd;
 
     let guideTarget = (locked && (locked.kind === "KAIJU" || (kind === "AAM" && locked.kind === "AIR") || (kind === "AGM" && (locked.kind === "GND" || locked.kind === "SURF")))) ? locked : null;
+    if (!guideTarget && kind === "AAM" && Array.isArray(this.radarTargets)) {
+      let bestDot = 0.70;
+      for (let i = 0; i < this.radarTargets.length; i++) {
+        const t = this.radarTargets[i];
+        if (!t || t.kind !== "AIR" || t.isGhost) continue;
+        const dx = t.gx - ox, dy = t.gy - oy, dz = t.gz - oz;
+        const dl = Math.hypot(dx, dy, dz) || 1;
+        const dot = (dx * this._tmpFwd.x + dy * this._tmpFwd.y + dz * this._tmpFwd.z) / dl;
+        if (dot > bestDot) { bestDot = dot; guideTarget = t; }
+      }
+    }
     if (isSead && game && game.datalink && game.datalink.findBestSeadEmitter) {
       const em = game.datalink.findBestSeadEmitter(plane.gx, plane.gy, plane.gz, game);
       if (em) guideTarget = em;
@@ -2261,7 +2277,7 @@ Object.assign(KK.PlaneManager.prototype, {
       targetRef: targetObj || null,
       fromLocal,
       fromPlayer: !!fromLocal,
-      life: isAam ? 12.5 : 14.0,
+      life: isAam ? 15.5 : 14.0,
       smokeCd: 0,
       spoofedByFlare: false
     });
@@ -2305,7 +2321,7 @@ Object.assign(KK.PlaneManager.prototype, {
           tz = ref.gz || 0;
           ty = (ref.gy !== undefined ? ref.gy : this.world.getTerrainInfo(tx, tz, false).height) + 1.5;
           tgtValid = true;
-        } else if ((m.targetRef.source === "fortress_inst" || m.targetRef.source === "fortress_drone" || m.targetRef.source === "fortress_interceptor") && ref && !ref.dead) {
+        } else if ((m.targetRef.source === "fortress_inst" || m.targetRef.source === "fortress_drone" || m.targetRef.source === "fortress_interceptor" || m.targetRef.source === "fortress_kamikaze" || m.targetRef.source === "fortress_repair_drone") && ref && !ref.dead) {
           tx = ref.gx || 0;
           ty = (ref.gy || 0) + (m.targetRef.source === "fortress_inst" ? 3.0 : 0);
           tz = ref.gz || 0;
@@ -2381,8 +2397,10 @@ Object.assign(KK.PlaneManager.prototype, {
         } else if (m.kind === "AGM") {
           dirY -= 0.045 * dt;
         }
+        const prevGx = m.gx, prevGy = m.gy, prevGz = m.gz;
         m.vx = dirX * newSpd; m.vy = dirY * newSpd; m.vz = dirZ * newSpd;
         m.gx += m.vx * dt; m.gy += m.vy * dt; m.gz += m.vz * dt;
+        m._prevGx = prevGx; m._prevGy = prevGy; m._prevGz = prevGz;
         this.world.toLocal(m.gx, m.gy, m.gz, m.mesh.position);
         m.mesh.lookAt(m.mesh.position.x + m.vx, m.mesh.position.y + m.vy, m.mesh.position.z + m.vz);
       }
@@ -2403,8 +2421,18 @@ Object.assign(KK.PlaneManager.prototype, {
           ? 32.0
           : ((m.targetRef && m.targetRef.kind === "SURF")
             ? 22.0
-            : ((m.targetRef && m.targetRef.source === "mecha") ? 22.0 : (m.kind === "AAM" ? 16.5 : 12.5)));
-        if (Math.hypot(tx - m.gx, ty - m.gy, tz - m.gz) < prox) {
+            : ((m.targetRef && m.targetRef.source === "mecha") ? 22.0 : (m.kind === "AAM" ? 18.0 : 12.5)));
+        let minDist = Math.hypot(tx - m.gx, ty - m.gy, tz - m.gz);
+        if (minDist >= prox && m._prevGx !== undefined) {
+          const sx = m.gx - m._prevGx, sy = m.gy - m._prevGy, sz = m.gz - m._prevGz;
+          const sLenSq = sx * sx + sy * sy + sz * sz;
+          if (sLenSq > 0.01) {
+            const tSeg = Math.max(0, Math.min(1, ((tx - m._prevGx) * sx + (ty - m._prevGy) * sy + (tz - m._prevGz) * sz) / sLenSq));
+            const cx = m._prevGx + sx * tSeg, cy = m._prevGy + sy * tSeg, cz = m._prevGz + sz * tSeg;
+            minDist = Math.hypot(tx - cx, ty - cy, tz - cz);
+          }
+        }
+        if (minDist < prox) {
           detonated = true;
           directTarget = m.targetRef;
         }
@@ -2490,6 +2518,26 @@ Object.assign(KK.PlaneManager.prototype, {
               if (game.progression && game.progression.addXp) game.progression.addXp(320, "Destroyed UCAV Drone");
               if (game.showCombatHitmarker) game.showCombatHitmarker("kill", "DRONE SPLASHED!");
               this.showCritBanner("💥 TARGET DESTROYED", "kill", "UCAV DRONE  •  +$12,000  •  +320 XP");
+            }
+          } else if (directTarget && directTarget.source === "fortress_kamikaze" && directTarget.ref) {
+            const km = directTarget.ref;
+            if (!km.dead) {
+              km.hp = 0;
+              km.dead = true;
+              game.money = (game.money || 0) + 4500;
+              if (game.progression && game.progression.addXp) game.progression.addXp(160, "Intercepted Geran-140 Kamikaze Drone");
+              if (game.showCombatHitmarker) game.showCombatHitmarker("kill", "KAMIKAZE DRONE SPLASHED!");
+              this.showCritBanner("💥 INTERCEPTED", "kill", "GERAN-140 KAMIKAZE  •  +$4,500  •  +160 XP");
+            }
+          } else if (directTarget && directTarget.source === "fortress_repair_drone" && directTarget.ref) {
+            const rd = directTarget.ref;
+            if (!rd.dead) {
+              rd.hp = 0;
+              rd.dead = true;
+              game.money = (game.money || 0) + 3500;
+              if (game.progression && game.progression.addXp) game.progression.addXp(140, "Destroyed Bastion Repair Drone");
+              if (game.showCombatHitmarker) game.showCombatHitmarker("kill", "REPAIR DRONE DESTROYED!");
+              this.showCritBanner("💥 TARGET DESTROYED", "kill", "BASTION REPAIR DRONE  •  +$3,500  •  +140 XP");
             }
           } else if (directTarget && directTarget.source === "local_spawned_plane" && directTarget.ref) {
             this.damageLocalPlane(directTarget.ref, 85, m.kind === "AAM" ? "MANPADS / AAM" : "AGM", game);

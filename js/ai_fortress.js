@@ -190,7 +190,7 @@ KK.AiFortressSystem = class AiFortressSystem {
     return c;
   }
 
-  appendRadarTargets(out, originX, originY, originZ, maxRange, airOnly = false, passSector = null) {
+  appendRadarTargets(out, originX, originY, originZ, maxRange, airOnly = false, passSector = null, game = null) {
     const jammed = this.isRadarJammed ? this.isRadarJammed(originX, originZ) : false;
     if (!airOnly) {
       for (let i = 0; i < this.installations.length; i++) {
@@ -285,19 +285,37 @@ KK.AiFortressSystem = class AiFortressSystem {
         const d = Math.hypot(km.gx - originX, km.gy - originY, km.gz - originZ);
         if (d <= Math.max(maxRange, 7200) && (!passSector || passSector(km.gx, km.gz))) {
           out.push({
-            id: "fort:km_" + i,
+            id: "fort:" + (km.id || ("km_" + i)),
             kind: "AIR",
             source: "fortress_kamikaze",
             name: "GERAN-140 KAMIKAZE",
             gx: km.gx, gy: km.gy, gz: km.gz,
             vx: km.vx || 0, vy: km.vy || 0, vz: km.vz || 0,
-            dist: d, hp: km.hp, maxHp: km.maxHp, ref: km
+            dist: d, hp: km.hp, maxHp: km.maxHp || 55, ref: km
+          });
+        }
+      }
+    }
+    if (Array.isArray(this.repairDrones) && this.repairDrones.length > 0) {
+      for (let i = 0; i < this.repairDrones.length; i++) {
+        const rd = this.repairDrones[i];
+        if (!rd || rd.dead) continue;
+        const d = Math.hypot(rd.gx - originX, rd.gy - originY, rd.gz - originZ);
+        if (d <= Math.max(maxRange, 5600) && (!passSector || passSector(rd.gx, rd.gz))) {
+          out.push({
+            id: "fort:" + (rd.id || ("rd_" + i)),
+            kind: "AIR",
+            source: "fortress_repair_drone",
+            name: "BASTION REPAIR DRONE",
+            gx: rd.gx, gy: rd.gy, gz: rd.gz,
+            vx: 0, vy: 0, vz: 0,
+            dist: d, hp: rd.hp, maxHp: rd.maxHp || 40, ref: rd
           });
         }
       }
     }
     if (this.appendEwRadarGhosts) {
-      this.appendEwRadarGhosts(out, originX, originY, originZ, maxRange, null);
+      this.appendEwRadarGhosts(out, originX, originY, originZ, maxRange, game);
     }
   }
 
@@ -430,6 +448,40 @@ KK.AiFortressSystem = class AiFortressSystem {
         const d = Math.hypot(jet.gx - gx, jet.gy - gy, jet.gz - gz);
         if (d <= radius + 15.0) {
           this.damageInterceptor(jet, dmg * 0.72, game);
+          anyHit = true;
+        }
+      }
+    }
+    if (this.brain && Array.isArray(this.brain.kamikazes)) {
+      for (let i = 0; i < this.brain.kamikazes.length; i++) {
+        const km = this.brain.kamikazes[i];
+        if (!km || km.dead) continue;
+        const d = Math.hypot(km.gx - gx, km.gy - gy, km.gz - gz);
+        if (d <= radius + 11.0) {
+          km.hp -= dmg;
+          if (km.hp <= 0) {
+            km.dead = true;
+            if (game && game.particles) game.particles.emitCrashBurst(km.gx, km.gy, km.gz, 2.2, "rock", game.weather ? game.weather.weather : "clear");
+            if (game && game.showCombatHitmarker) game.showCombatHitmarker("kill", "KAMIKAZE DRONE SPLASHED!");
+            if (game && game.ui) game.ui.toast("💥 GERAN-140 KAMIKAZE DRONE SHOT DOWN!");
+          }
+          anyHit = true;
+        }
+      }
+    }
+    if (Array.isArray(this.repairDrones)) {
+      for (let i = 0; i < this.repairDrones.length; i++) {
+        const rd = this.repairDrones[i];
+        if (!rd || rd.dead) continue;
+        const d = Math.hypot(rd.gx - gx, rd.gy - gy, rd.gz - gz);
+        if (d <= radius + 9.0) {
+          rd.hp -= dmg;
+          if (rd.hp <= 0) {
+            rd.dead = true;
+            if (game && game.particles) game.particles.emitCrashBurst(rd.gx, rd.gy, rd.gz, 2.0, "rock", game.weather ? game.weather.weather : "clear");
+            if (game && game.showCombatHitmarker) game.showCombatHitmarker("kill", "REPAIR DRONE DESTROYED!");
+            if (game && game.ui) game.ui.toast("💥 BASTION REPAIR DRONE DESTROYED!");
+          }
           anyHit = true;
         }
       }

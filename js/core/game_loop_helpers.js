@@ -376,6 +376,14 @@ Object.assign(KK.Game.prototype, {
         } else {
           const vx = this.vehicle.pos.x, vy = this.vehicle.pos.y + 6.2, vz = this.vehicle.pos.z;
           let bestAir = null, bestD = 2400;
+          if (this.aiFortress && this.aiFortress.brain && Array.isArray(this.aiFortress.brain.kamikazes)) {
+            for (let ki = 0; ki < this.aiFortress.brain.kamikazes.length; ki++) {
+              const km = this.aiFortress.brain.kamikazes[ki];
+              if (!km || km.dead) continue;
+              const d = Math.hypot(km.gx - vx, km.gy - vy, km.gz - vz);
+              if (d < bestD) { bestD = d; bestAir = { kind: "kamikaze", obj: km, gx: km.gx, gy: km.gy, gz: km.gz }; }
+            }
+          }
           if (this.aiFortress && this.aiFortress.drones) {
             for (let di = 0; di < this.aiFortress.drones.length; di++) {
               const dr = this.aiFortress.drones[di];
@@ -423,7 +431,14 @@ Object.assign(KK.Game.prototype, {
               if (this._spawnTracerBeam) this._spawnTracerBeam(ox, oy, oz, bestAir.gx, bestAir.gy, bestAir.gz, 0xffb703, 0.09);
               if (this.particles) this.particles.emitCrashBurst(bestAir.gx, bestAir.gy, bestAir.gz, 1.8, "rock", "clear");
               if (this.audio && this.audio.playPlaneCannon) this.audio.playPlaneCannon(37, false, 0, 0.45, false);
-              if (bestAir.kind === "drone" && this.aiFortress && this.aiFortress.damageTarget) {
+              if (bestAir.kind === "kamikaze") {
+                bestAir.obj.hp -= 46;
+                if (bestAir.obj.hp <= 0) {
+                  bestAir.obj.dead = true;
+                  if (this.showCombatHitmarker) this.showCombatHitmarker("kill", "KAMIKAZE DRONE SPLASHED!");
+                  if (this.ui) this.ui.toast("💥 RATTE 37mm FLAK SHOT DOWN GERAN-140 KAMIKAZE!");
+                }
+              } else if (bestAir.kind === "drone" && this.aiFortress && this.aiFortress.damageTarget) {
                 this.aiFortress.damageTarget(bestAir.obj.id, 46, this, false);
               } else if (bestAir.kind === "interceptor" && this.aiFortress && this.aiFortress.damageInterceptor) {
                 this.aiFortress.damageInterceptor(bestAir.obj, 42, this);

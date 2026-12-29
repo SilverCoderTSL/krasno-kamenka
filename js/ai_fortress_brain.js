@@ -511,6 +511,7 @@
         }
         f.world.toLocal(sx, sy, sz, mesh.position);
         this.kamikazes.push({
+          id: "km_" + (this._kmSeq = (this._kmSeq || 0) + 1),
           mesh,
           gx: sx, gy: sy, gz: sz,
           vx: Math.sin(ang) * 145, vy: 18, vz: Math.cos(ang) * 145,

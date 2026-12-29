@@ -571,13 +571,21 @@ KK.VostokFobSystem = class VostokFobSystem {
       if (f.kind === "sam" && fort) {
         f.fireCd -= stepDt;
         if (f.fireCd <= 0) {
-          let airTgt = null, isJet = false, bestD = f.range;
-          if (Array.isArray(fort.interceptors)) {
+          let airTgt = null, tgtSource = "fortress_drone", bestD = f.range;
+          if (fort.brain && Array.isArray(fort.brain.kamikazes)) {
+            for (let k = 0; k < fort.brain.kamikazes.length; k++) {
+              const km = fort.brain.kamikazes[k];
+              if (km.dead) continue;
+              const d = Math.hypot(km.gx - f.gx, km.gy - f.gy, km.gz - f.gz);
+              if (d < bestD) { bestD = d; airTgt = km; tgtSource = "fortress_kamikaze"; }
+            }
+          }
+          if (!airTgt && Array.isArray(fort.interceptors)) {
             for (let j = 0; j < fort.interceptors.length; j++) {
               const jet = fort.interceptors[j];
               if (jet.dead) continue;
               const d = Math.hypot(jet.gx - f.gx, jet.gy - f.gy, jet.gz - f.gz);
-              if (d < bestD) { bestD = d; airTgt = jet; isJet = true; }
+              if (d < bestD) { bestD = d; airTgt = jet; tgtSource = "fortress_interceptor"; }
             }
           }
           if (!airTgt && Array.isArray(fort.drones)) {
@@ -585,7 +593,7 @@ KK.VostokFobSystem = class VostokFobSystem {
               const dObj = fort.drones[dr];
               if (dObj.dead || dObj._standby) continue;
               const d = Math.hypot(dObj.gx - f.gx, dObj.gy - f.gy, dObj.gz - f.gz);
-              if (d < bestD) { bestD = d; airTgt = dObj; isJet = false; }
+              if (d < bestD) { bestD = d; airTgt = dObj; tgtSource = "fortress_drone"; }
             }
           }
           if (airTgt) {
@@ -595,10 +603,10 @@ KK.VostokFobSystem = class VostokFobSystem {
             if (f.turret) f.turret.rotation.y = f.yaw;
             if (game.planes && game.planes._spawnGuidedMissile) {
               const l = Math.hypot(dx, dy, dz) || 1;
-              const tgtObj = { id: "fort:" + airTgt.id, source: isJet ? "fortress_interceptor" : "fortress_drone", ref: airTgt };
+              const tgtObj = { id: "fort:" + (airTgt.id || "air"), source: tgtSource, ref: airTgt };
               game.planes._spawnGuidedMissile(f.gx, f.gy + 5.2, f.gz, (dx / l) * 260, Math.max(45, (dy / l) * 260), (dz / l) * 260, "AAM", tgtObj, true, game);
               if (game.audio && game.audio.playMissileLaunch) game.audio.playMissileLaunch(true);
-              if (game.ui) game.ui.toast(`🛡️ VOSTOK TOR-M2 SAM ENGAGING ${airTgt.label || "HOSTILE AIRCRAFT"}!`);
+              if (game.ui) game.ui.toast(`🛡️ VOSTOK TOR-M2 SAM ENGAGING ${airTgt.label || (tgtSource === "fortress_kamikaze" ? "GERAN-140 KAMIKAZE" : "HOSTILE AIRCRAFT")}!`);
             }
           }
         }

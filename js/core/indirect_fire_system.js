@@ -309,13 +309,22 @@ KK.IndirectFireSystem = class IndirectFireSystem {
       if (ab.spec.hasNavalSam && game.planes && game.planes._spawnGuidedMissile) {
         this.cruiserSamCd -= stepDt;
         if (this.cruiserSamCd <= 0) {
-          let airTgt = null, isJet = false, bestD = 2850;
-          if (Array.isArray(fort.interceptors)) {
+          let airTgt = null, tgtSource = "fortress_drone", bestD = 2850;
+          if (fort.brain && Array.isArray(fort.brain.kamikazes)) {
+            for (let k = 0; k < fort.brain.kamikazes.length; k++) {
+              const km = fort.brain.kamikazes[k];
+              if (!km.dead) {
+                const d = Math.hypot(km.gx - ab.gx, km.gy - ab.gy, km.gz - ab.gz);
+                if (d < bestD) { bestD = d; airTgt = km; tgtSource = "fortress_kamikaze"; }
+              }
+            }
+          }
+          if (!airTgt && Array.isArray(fort.interceptors)) {
             for (let j = 0; j < fort.interceptors.length; j++) {
               const jet = fort.interceptors[j];
               if (!jet.dead) {
                 const d = Math.hypot(jet.gx - ab.gx, jet.gy - ab.gy, jet.gz - ab.gz);
-                if (d < bestD) { bestD = d; airTgt = jet; isJet = true; }
+                if (d < bestD) { bestD = d; airTgt = jet; tgtSource = "fortress_interceptor"; }
               }
             }
           }
@@ -324,7 +333,7 @@ KK.IndirectFireSystem = class IndirectFireSystem {
               const dObj = fort.drones[dr];
               if (!dObj.dead && !dObj._standby) {
                 const d = Math.hypot(dObj.gx - ab.gx, dObj.gy - ab.gy, dObj.gz - ab.gz);
-                if (d < bestD) { bestD = d; airTgt = dObj; isJet = false; }
+                if (d < bestD) { bestD = d; airTgt = dObj; tgtSource = "fortress_drone"; }
               }
             }
           }
@@ -332,10 +341,10 @@ KK.IndirectFireSystem = class IndirectFireSystem {
             this.cruiserSamCd = 4.6;
             const dx = airTgt.gx - ab.gx, dy = airTgt.gy - (ab.gy + 10), dz = airTgt.gz - ab.gz;
             const l = Math.hypot(dx, dy, dz) || 1;
-            const tgtObj = { id: "fort:" + airTgt.id, source: isJet ? "fortress_interceptor" : "fortress_drone", ref: airTgt };
+            const tgtObj = { id: "fort:" + (airTgt.id || "air"), source: tgtSource, ref: airTgt };
             game.planes._spawnGuidedMissile(ab.gx, ab.gy + 10, ab.gz, (dx / l) * 280, Math.max(60, (dy / l) * 280), (dz / l) * 280, "AAM", tgtObj, true, game);
             if (game.audio && game.audio.playMissileLaunch) game.audio.playMissileLaunch(true);
-            if (game.ui) game.ui.toast(`🛡️ ATLANT-140 FORT-M SAM ENGAGING ${airTgt.label || "HOSTILE AIRCRAFT"}!`);
+            if (game.ui) game.ui.toast(`🛡️ ATLANT-140 FORT-M SAM ENGAGING ${airTgt.label || (tgtSource === "fortress_kamikaze" ? "GERAN-140 KAMIKAZE" : "HOSTILE AIRCRAFT")}!`);
           }
         }
       }

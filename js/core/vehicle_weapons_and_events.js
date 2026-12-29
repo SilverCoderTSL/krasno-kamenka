@@ -1125,18 +1125,26 @@ Object.assign(KK.Game.prototype, {
       this.vehicleRig.shilkaSamMissiles[tubeIdx].visible = false;
     }
 
-    let guideTgt = this.planes.getLockedTarget ? this.planes.getLockedTarget() : null;
     const samRng = caps.samRange || 4200;
-    if ((!guideTgt || guideTgt.kind !== "AIR") && Array.isArray(this.planes.radarTargets)) {
-      let bestDot = 0.25;
+    if ((!Array.isArray(this.planes.radarTargets) || this.planes.radarTargets.length === 0) && this.planes._collectRadarTargets) {
+      this.planes._collectRadarTargets(this, muzzleG.x, muzzleG.y, muzzleG.z, samRng, true);
+    }
+    let guideTgt = this.planes.getLockedTarget ? this.planes.getLockedTarget() : null;
+    if (guideTgt && (guideTgt.kind !== "AIR" || guideTgt.dist > samRng)) guideTgt = null;
+    if ((!guideTgt || guideTgt.isGhost) && Array.isArray(this.planes.radarTargets)) {
+      let bestDot = 0.20, bestCone = null;
+      let bestNear = null, bestNearD = samRng;
       for (const t of this.planes.radarTargets) {
-        if (t.kind !== "AIR") continue;
+        if (t.kind !== "AIR" || t.isGhost) continue;
         const dx = t.gx - muzzleG.x, dy = t.gy - muzzleG.y, dz = t.gz - muzzleG.z;
         const dl = Math.hypot(dx, dy, dz) || 1;
         if (dl > samRng) continue;
         const dot = (dx * aimDir.x + dy * aimDir.y + dz * aimDir.z) / dl;
-        if (dot > bestDot) { bestDot = dot; guideTgt = t; }
+        if (dot > bestDot) { bestDot = dot; bestCone = t; }
+        if (dl < bestNearD) { bestNearD = dl; bestNear = t; }
       }
+      if (bestCone) guideTgt = bestCone;
+      else if (!guideTgt && caps.hasAaRadar && this.shilkaRadarOn && bestNear) guideTgt = bestNear;
     }
     const mSpd = caps.samSpeed || 215;
     const mvx = aimDir.x * mSpd, mvy = aimDir.y * mSpd, mvz = aimDir.z * mSpd;
