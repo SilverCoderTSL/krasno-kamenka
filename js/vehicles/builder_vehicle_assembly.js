@@ -3259,6 +3259,7 @@ Object.assign(KK.VehicleBuilder, {
       }
     };
     rig.armorTurretPivot = tankTurretPivot || btrTurretPivot || shilkaTurretPivot || gradTurretPivot || null;
+    if (_ctx.spgSpades) rig.spgSpades = _ctx.spgSpades;
     rig.tankTurretPivot = tankTurretPivot || null;
     rig.armorChassis = chassis;
     rig.cockpitGrp = (cockpit && cockpit.cockpitGrp) ? cockpit.cockpitGrp : null;

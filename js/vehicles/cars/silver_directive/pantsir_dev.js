@@ -48,7 +48,7 @@ KK.VehicleBuilder.registerCar("pantsir_dev", function (ctx) {
       isLocal: false,
       isStaticProp: true
     });
-    KK.VehicleBuilder._carBuilders.kamaz(kCtx);
+    KK.VehicleBuilder._carBuilders.kamaz.call(this, kCtx);
     // Keep only the detailed forward-control Kamaz cab (z >= 1.12); strip the 6x6 cargo flatbed
     for (let i = kamazCabGrp.children.length - 1; i >= 0; i--) {
       const ch = kamazCabGrp.children[i];

@@ -10,7 +10,7 @@
 KK.VehicleBuilder.registerCar("spg_koalitsiya", function (ctx) {
   // 1. Build full blueprint-grade T-72B tracked hull, tracks, cockpit & X-Ray first!
   if (KK.VehicleBuilder && KK.VehicleBuilder._carBuilders && KK.VehicleBuilder._carBuilders.t72) {
-    KK.VehicleBuilder._carBuilders.t72(ctx);
+    KK.VehicleBuilder._carBuilders.t72.call(this, ctx);
   }
   const { chassis, matPaint, matTrim, matMetal, matDark, matSteel: _ms } = ctx;
   const matSteel = _ms || matMetal || new THREE.MeshStandardMaterial({ color: 0x3b444e, roughness: 0.42, metalness: 0.74 });
