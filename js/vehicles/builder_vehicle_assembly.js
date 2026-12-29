@@ -2735,19 +2735,22 @@ Object.assign(KK.VehicleBuilder, {
             }
           }
         }
-        if (tankTurretPivot) {
-          if (typeof state.turretYaw === "number") tankTurretPivot.rotation.y = state.turretYaw;
-          if (state.turretPopY !== undefined && tankTurretPivot) {
-            if (tankTurretPivot.userData._baseY === undefined) {
-              tankTurretPivot.userData._baseX = tankTurretPivot.position.x;
-              tankTurretPivot.userData._baseY = tankTurretPivot.position.y;
-              tankTurretPivot.userData._baseZ = tankTurretPivot.position.z;
+        const popPivot = tankTurretPivot || gradTurretPivot;
+        if (tankTurretPivot && typeof state.turretYaw === "number") {
+          tankTurretPivot.rotation.y = state.turretYaw;
+        }
+        if (popPivot) {
+          if (state.turretPopY !== undefined) {
+            if (popPivot.userData._baseY === undefined) {
+              popPivot.userData._baseX = popPivot.position.x;
+              popPivot.userData._baseY = popPivot.position.y;
+              popPivot.userData._baseZ = popPivot.position.z;
             }
-            tankTurretPivot.position.x = tankTurretPivot.userData._baseX + (state.turretPopX || 0);
-            tankTurretPivot.position.y = tankTurretPivot.userData._baseY + (state.turretPopY || 0);
-            tankTurretPivot.position.z = tankTurretPivot.userData._baseZ + (state.turretPopZ || 0);
-            tankTurretPivot.rotation.x = state.turretPopPitch || 0;
-            tankTurretPivot.rotation.z = state.turretPopRoll || 0;
+            popPivot.position.x = popPivot.userData._baseX + (state.turretPopX || 0);
+            popPivot.position.y = popPivot.userData._baseY + (state.turretPopY || 0);
+            popPivot.position.z = popPivot.userData._baseZ + (state.turretPopZ || 0);
+            popPivot.rotation.x = state.turretPopPitch || 0;
+            popPivot.rotation.z = state.turretPopRoll || 0;
           }
           // Visibly char/blacken gutted hull & turret when burnedOut (restored cleanly on repair!)
           const isCharredNow = !!state.burnedOut;

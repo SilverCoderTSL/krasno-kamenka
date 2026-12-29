@@ -1602,7 +1602,7 @@ KK.LanNetwork = class LanNetwork {
         charProfile: pkt.cp || null, _cpSig: pkt.cp ? JSON.stringify(pkt.cp) : "", _cpDirty: !!pkt.cp, eqWeapon: pkt.ew || null, footReloadFrac: pkt.fr || 0, footBoltFrac: pkt.fb || 0, footAiming: !!pkt.fa, footAimPitch: pkt.fp || 0, footEmote: pkt.em || null, parachuting: !!pkt.pa, chuteOpen: !!pkt.po, wantedStars: pkt.wst || 0, playerHp: pkt.php !== undefined ? pkt.php : 100, bounty: pkt.bnt || 0, playerDead: (pkt.rag === 1), isRagdoll: !!pkt.rag,
         wheelOffsets: pkt.wo || [], wheelSpins: pkt.ws || [], blownTires: pkt.bt || [], steerAngle: pkt.st || 0,
         headlights: !!pkt.hl, lightbar: !!pkt.lb, hasLightbar: !!pkt.ulb, headlightL: pkt.hll !== undefined ? pkt.hll : 100, headlightR: pkt.hlr !== undefined ? pkt.hlr : 100, engOn: pkt.eng !== undefined ? !!pkt.eng : true, rpm: pkt.rpm || 800, engineId: pkt.eid || null, throttle: pkt.thr || 0, hornActive: !!pkt.hrn, rwsYaw: pkt.rwsy !== undefined ? pkt.rwsy : (pkt.tyaw || 0), rwsPitch: pkt.rwsp || 0, gunPitch: pkt.gp || 0, autoBarrelHeat: pkt.abh || 0, wipersOn: !!pkt.wp, repairing: !!pkt.rep, hasBtrTurret: !!pkt.btur, turretYaw: pkt.tyaw || 0, carriedByPeerId: pkt.cbp || null, ridingWithPeerId: pkt.rwp || null, ridingPlanePeerId: pkt.rpp || null, braking: !!pkt.br,
-        smokeLevel: pkt.smk || 0, trackL: pkt.tl !== undefined ? pkt.tl : 100, trackR: pkt.trh !== undefined ? pkt.trh : 100, turretPopY: pkt.tpy || 0, turretPopPitch: pkt.tpp || 0, turretPopRoll: pkt.tpr || 0, cookoff: !!pkt.cof, burnedOut: !!pkt.brn, reloadFrac: pkt.rf || 0, dirtLevel: pkt.dirt || 0, snowLevel: pkt.snw || 0, backfireTimer: pkt.bf || 0, coolantTemp: pkt.etmp !== undefined ? pkt.etmp : 82, egtTemp: pkt.egt !== undefined ? pkt.egt : 320, barrelHeat: pkt.bh || 0,
+        smokeLevel: pkt.smk || 0, trackL: pkt.tl !== undefined ? pkt.tl : 100, trackR: pkt.trh !== undefined ? pkt.trh : 100, turretPopX: pkt.tpx || 0, turretPopY: pkt.tpy || 0, turretPopZ: pkt.tpz || 0, turretPopPitch: pkt.tpp || 0, turretPopRoll: pkt.tpr || 0, cookoff: !!pkt.cof, burnedOut: !!pkt.brn, reloadFrac: pkt.rf || 0, dirtLevel: pkt.dirt || 0, snowLevel: pkt.snw || 0, backfireTimer: pkt.bf || 0, coolantTemp: pkt.etmp !== undefined ? pkt.etmp : 82, egtTemp: pkt.egt !== undefined ? pkt.egt : 320, barrelHeat: pkt.bh || 0,
         cargoCount: pkt.cc || 0, cargoType: pkt.ct || "standard",
         rideHeight: pkt.rh || 0, camberDeg: pkt.cb || 0, lastSeen: performance.now(), rig: null, avatar: null
       };
@@ -1695,7 +1695,7 @@ KK.LanNetwork = class LanNetwork {
       else if (pkt.smk !== undefined) entry.smokeLevel = pkt.smk;
       if (pkt.tl !== undefined) entry.trackL = pkt.tl;
       if (pkt.trh !== undefined) entry.trackR = pkt.trh;
-      entry.turretPopY = pkt.tpy || 0; entry.turretPopPitch = pkt.tpp || 0; entry.turretPopRoll = pkt.tpr || 0;
+      entry.turretPopX = pkt.tpx || 0; entry.turretPopY = pkt.tpy || 0; entry.turretPopZ = pkt.tpz || 0; entry.turretPopPitch = pkt.tpp || 0; entry.turretPopRoll = pkt.tpr || 0;
       entry.cookoff = !!pkt.cof;
       if (hasDriveBlock) entry.burnedOut = !!pkt.brn;
       else if (pkt.brn !== undefined) entry.burnedOut = !!pkt.brn;
@@ -1922,8 +1922,10 @@ KK.LanNetwork = class LanNetwork {
     if (combatSync?.cookoff) pkt.cof = 1;
     if (combatSync?.inTutorial) pkt.tut = 1;
     if (combatSync?.reloadFrac > 0) pkt.rf = +combatSync.reloadFrac.toFixed(2);
-    if (combatSync?.turretPopY) {
-      pkt.tpy = +combatSync.turretPopY.toFixed(2);
+    if (combatSync && (combatSync.turretPopY || combatSync.turretPopX || combatSync.turretPopZ || combatSync.turretPopPitch || combatSync.turretPopRoll)) {
+      pkt.tpx = +(combatSync.turretPopX || 0).toFixed(2);
+      pkt.tpy = +(combatSync.turretPopY || 0).toFixed(2);
+      pkt.tpz = +(combatSync.turretPopZ || 0).toFixed(2);
       pkt.tpp = +(combatSync.turretPopPitch || 0).toFixed(2);
       pkt.tpr = +(combatSync.turretPopRoll || 0).toFixed(2);
     }

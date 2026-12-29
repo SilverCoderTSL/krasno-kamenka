@@ -1581,12 +1581,12 @@ Object.assign(KK.Game.prototype, {
           veh.vel.x *= Math.exp(-4.5 * dt);
           veh.vel.z *= Math.exp(-4.5 * dt);
         }
-        // Compact bottom-left Tank Crew Mini-HUD (dirty-checked, zero toast spam!)
+        // Compact bottom-right Tank Crew Mini-HUD right above the speedometer (dirty-checked, zero toast spam!)
         let crewHud = this._elTankCrewHud || (this._elTankCrewHud = document.getElementById("tank-crew-hud"));
         if (!crewHud) {
           crewHud = document.createElement("div");
           crewHud.id = "tank-crew-hud";
-          crewHud.style.cssText = "position:fixed;left:14px;bottom:148px;z-index:26;display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:8px;background:rgba(10,15,24,0.78);border:1px solid rgba(148,163,184,0.28);font:700 10px/1 monospace;color:#e2e8f0;pointer-events:none;backdrop-filter:blur(4px);";
+          crewHud.style.cssText = "position:fixed;right:14px;bottom:186px;z-index:26;display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:8px;background:rgba(10,15,24,0.78);border:1px solid rgba(148,163,184,0.28);font:700 10px/1 monospace;color:#e2e8f0;pointer-events:none;backdrop-filter:blur(4px);";
           document.body.appendChild(crewHud);
           this._elTankCrewHud = crewHud;
         }
@@ -2742,9 +2742,11 @@ Object.assign(KK.Game.prototype, {
     const isOnlineNet = !!(this.network && this.network.mode && this.network.mode !== "offline");
     let netExtra = this._netExtraState;
     if (!netExtra) netExtra = this._netExtraState = {};
-    netExtra.turretPopY = this.turretPopY;
-    netExtra.turretPopPitch = this.turretPopPitch;
-    netExtra.turretPopRoll = this.turretPopRoll;
+    netExtra.turretPopX = this.turretPopX || 0;
+    netExtra.turretPopY = this.turretPopY || 0;
+    netExtra.turretPopZ = this.turretPopZ || 0;
+    netExtra.turretPopPitch = this.turretPopPitch || 0;
+    netExtra.turretPopRoll = this.turretPopRoll || 0;
     netExtra.cookoff = this.cookoffJetTimer > 0;
     netExtra.reloadFrac = rFracNet;
     netExtra.ridingWithPeerId = this.ridingWithPeerId || null;
@@ -2882,7 +2884,7 @@ Object.assign(KK.Game.prototype, {
           wheelOffsets: rp.wheelOffsets, wheelSpins: rp.wheelSpins, blownTires: rp.blownTires, steerAngle: rp.steerAngle,
           camberDeg: rp.camberDeg, toeDeg: 0, headlights: rp.headlights, glassHp: rp.glassHp !== undefined ? rp.glassHp : 100, lightbar: rp.lightbar, hasLightbar: rp.hasLightbar, headlightL: rp.headlightL, headlightR: rp.headlightR, wipersOn: rp.wipersOn, inCockpitCam: false, isEmpty: !!(rp.onFoot || rp.plane || rp.boat || rp.ridingWithPeerId || rp.ridingPlanePeerId), hasPassenger: rpPasCnt > 0, passengerCount: rpPasCnt, hasBtrTurret: !!rp.hasBtrTurret, turretYaw: rp.turretYaw || 0, gunPitch: rp.gunPitch || 0, rwsYaw: rp.rwsYaw !== undefined ? rp.rwsYaw : (rp.turretYaw || 0), rwsPitch: rp.rwsPitch || 0, autoBarrelHeat: rp.autoBarrelHeat || 0, t72Upgrades: { sturmKit: false }, isSchreckensfurst: !!(KK.VEHICLES && KK.VEHICLES[rp.vehicleId] && KK.VEHICLES[rp.vehicleId].isSchreckensfurst),
           braking: rp.braking, reversing: false, hazards: false, hoodOpen: false,
-          trackL: rp.trackL !== undefined ? rp.trackL : 100, trackR: rp.trackR !== undefined ? rp.trackR : 100, turretPopY: rp.turretPopY || 0, turretPopPitch: rp.turretPopPitch || 0, turretPopRoll: rp.turretPopRoll || 0, reloadFrac: rp.reloadFrac || 0, smokeLevel: (rp.smokeLevel && rp.smokeLevel > 0.15) ? rp.smokeLevel : 0, dirtLevel: rp.dirtLevel, snowLevel: rp.snowLevel || 0, backfireTimer: rp.backfireTimer,
+          trackL: rp.trackL !== undefined ? rp.trackL : 100, trackR: rp.trackR !== undefined ? rp.trackR : 100, turretPopX: rp.turretPopX || 0, turretPopY: rp.turretPopY || 0, turretPopZ: rp.turretPopZ || 0, turretPopPitch: rp.turretPopPitch || 0, turretPopRoll: rp.turretPopRoll || 0, reloadFrac: rp.reloadFrac || 0, smokeLevel: (rp.smokeLevel && rp.smokeLevel > 0.15) ? rp.smokeLevel : 0, dirtLevel: rp.dirtLevel, snowLevel: rp.snowLevel || 0, backfireTimer: rp.backfireTimer,
           cargoTilt: 0, rideHeight: rp.rideHeight, thermalMode: this.thermalMode || 0, coolantTemp: rp.coolantTemp !== undefined ? rp.coolantTemp : 82, egtTemp: rp.egtTemp !== undefined ? rp.egtTemp : 320, barrelHeat: rp.barrelHeat || 0, speedKmh: Math.hypot(rp.vx || 0, rp.vz || 0) * 3.6
           });
           if (Array.isArray(rp.rig.ratteRearTurrets)) {

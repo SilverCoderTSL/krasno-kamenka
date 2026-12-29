@@ -192,21 +192,21 @@ KK.VehicleBuilder.registerCar("tm_centurion_mk13", function(ctx) {
   // Signature Twin Split Wedged Turret-Side Stowage Bins + Center Circular Ring + Rolled Camo Netting!
   for (const sx of [-1, 1]) {
     const binF = TM.makeBox(0.32, 0.44, 0.94, matHull, sx * 1.24, 0.62, 0.36);
-    binF.rotation.z = sx * -0.14;
-    binF.rotation.y = sx * 0.14;
+    binF.rotation.z = sx * 0.14;
+    binF.rotation.y = sx * -0.14;
     tankTurretPivot.add(binF);
-    const binFLid = TM.makeBox(0.35, 0.04, 0.96, matSteelDk, sx * 1.25, 0.84, 0.36);
-    binFLid.rotation.z = sx * -0.14;
-    binFLid.rotation.y = sx * 0.14;
+    const binFLid = TM.makeBox(0.35, 0.04, 0.96, matSteelDk, sx * 1.22, 0.84, 0.36);
+    binFLid.rotation.z = sx * 0.14;
+    binFLid.rotation.y = sx * -0.14;
     tankTurretPivot.add(binFLid);
 
     const binR = TM.makeBox(0.32, 0.44, 1.06, matHull, sx * 1.18, 0.62, -1.24);
-    binR.rotation.z = sx * -0.14;
-    binR.rotation.y = sx * -0.16;
+    binR.rotation.z = sx * 0.14;
+    binR.rotation.y = sx * 0.16;
     tankTurretPivot.add(binR);
-    const binRLid = TM.makeBox(0.35, 0.04, 1.08, matSteelDk, sx * 1.19, 0.84, -1.24);
-    binRLid.rotation.z = sx * -0.14;
-    binRLid.rotation.y = sx * -0.16;
+    const binRLid = TM.makeBox(0.35, 0.04, 1.08, matSteelDk, sx * 1.16, 0.84, -1.24);
+    binRLid.rotation.z = sx * 0.14;
+    binRLid.rotation.y = sx * 0.16;
     tankTurretPivot.add(binRLid);
 
     // Exposed circular side turret lifting ring between front & rear bins

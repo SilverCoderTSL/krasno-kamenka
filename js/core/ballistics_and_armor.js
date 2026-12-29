@@ -99,6 +99,8 @@ Object.assign(KK.Game.prototype, {
       if (tSt.upgrades && tSt.upgrades.t72SeismicFcs) tSt.t72ThermAmmo = 10;
     }
     if (this.ownedVehicles.bm21) this.ownedVehicles.bm21.bm21Rockets = 40;
+    if (this.ownedVehicles.tos1a) this.ownedVehicles.tos1a.bm21Rockets = 24;
+    if (this.ownedVehicles.spg_koalitsiya) this.ownedVehicles.spg_koalitsiya.spgShells = 32;
     if (this.ownedVehicles.shilka) { this.ownedVehicles.shilka.shilkaAmmo = 800; this.ownedVehicles.shilka.shilkaSamAmmo = 4; }
     if (this.ownedVehicles.btr80) this.ownedVehicles.btr80.btrAmmo = 300;
     if (this.ownedVehicles.komodo_std) this.ownedVehicles.komodo_std.btrAmmo = 400;
@@ -166,6 +168,12 @@ Object.assign(KK.Game.prototype, {
     } else if (curVs.vehicleId === "bm21") {
       curVs.bm21Rockets = 40;
       toastMsg = "BM-21 GRAD Reloaded: 40x 122mm Rockets (-$1,800)!";
+    } else if (curVs.vehicleId === "tos1a") {
+      curVs.bm21Rockets = 24;
+      toastMsg = "TOS-1A SOLNTSEPYOK Reloaded: 24x 220mm Thermobaric Rockets (-$1,800)!";
+    } else if (curVs.vehicleId === "spg_koalitsiya") {
+      curVs.spgShells = 32;
+      toastMsg = "2S35 KOALITSIYA-SV Reloaded: 32x 152mm Artillery Shells (-$1,800)!";
     } else if (curVs.vehicleId === "pzkpfw_140a4") {
       curVs.p140ApAmmo = 14; curVs.p140HeshAmmo = 10; curVs.p140ThermAmmo = 8; curVs.p140RlgAmmo = 8; curVs.p140AutoAmmo = 240;
       toastMsg = "PzKpfw 140A4 FULL RESUPPLY: 14x APFSDS, 10x HESH, 8x Thermo, 8x RLG-140K & 240x 40mm (FREE)!";
@@ -1827,19 +1835,51 @@ Object.assign(KK.Game.prototype, {
             if (this.audio && this.audio.playCookoffJet) this.audio.playCookoffJet();
             if (this.ui) this.ui.toast("🔥 RIGHT BLOW-OUT RACK COOK-OFF! 50% ammo lost — Left rack still operational!", true);
           }
-        } else if ((spec.id === "bm21" || spec.id === "tos1a") && (vs.bm21Rockets || 0) > 0 && hitLocalPt.z < 0.8 && hitLocalPt.y > 1.15 && Math.random() < autoIgniteScale) {
+        } else if ((spec.id === "bm21" || spec.id === "tos1a") && ((typeof vs.bm21Rockets === "number" ? vs.bm21Rockets : (spec.id === "tos1a" ? 24 : 40)) > 0) && (zone === "TURRET" || (hitLocalPt.z < 1.2 && hitLocalPt.y > 1.15)) && Math.random() < autoIgniteScale) {
           vs.bm21Rockets = 0;
           vs.burnedOut = true;
-          this.cookoffJetTimer = 4.5; cookoffKind = "grad";
-          if (this.particles) this.particles.emitCrashBurst(vx, vy + 1.8, vz, spec.id === "tos1a" ? 4.2 : 3.2, "rock", this.weather.weather);
+          this.cookoffJetTimer = 5.5; cookoffKind = "grad";
+          if (spec.id === "tos1a" && !this.turretPopActive) {
+            this.turretPopActive = true;
+            const popAng = Math.random() * Math.PI * 2;
+            const latSpd = 3.2 + Math.random() * 3.0;
+            this.turretPopX = 0; this.turretPopY = 0; this.turretPopZ = 0;
+            this.turretPopVx = Math.cos(popAng) * latSpd;
+            this.turretPopVy = 16.5 + Math.random() * 5.0;
+            this.turretPopVz = Math.sin(popAng) * latSpd;
+            this.turretPopSpinX = (Math.random() < 0.5 ? -1 : 1) * (1.5 + Math.random() * 1.4);
+            this.turretPopSpinZ = (Math.random() < 0.5 ? -1 : 1) * (1.3 + Math.random() * 1.4);
+            this.turretPopBounced = false;
+            this.cameraShake = Math.max(this.cameraShake || 0, 3.0);
+            if (this._spawnTankCatastrophicExplosion) this._spawnTankCatastrophicExplosion(vx, vy, vz, { ripApart: true, isPlayer: true });
+          }
+          if (this.particles) this.particles.emitCrashBurst(vx, vy + 1.8, vz, spec.id === "tos1a" ? 5.2 : 3.2, "rock", this.weather.weather);
           if (this.audio && this.audio.playTank125mmBlast) this.audio.playTank125mmBlast(155);
+          if (this.audio && this.audio.playArtilleryExplosion) this.audio.playArtilleryExplosion(1.0);
           if (this.audio && this.audio.playCookoffJet) this.audio.playCookoffJet();
           if (this.ui) this.ui.toast(spec.id === "tos1a" ? "💥 TOS-1A THERMOBARIC POD DETONATED!! CATASTROPHIC COOK-OFF!" : "💥 BM-21 GRAD ROCKET RACK DETONATED!! MASSIVE SECONDARY EXPLOSION!", true);
-        } else if (spec.id === "spg_koalitsiya" && (vs.spgShells || 0) > 0 && zone === "TURRET" && tLocZ < -0.2 && Math.random() < autoIgniteScale) {
+        } else if (spec.id === "spg_koalitsiya" && ((typeof vs.spgShells === "number" ? vs.spgShells : 32) > 0) && ((zone === "TURRET" && tLocZ < 0.25) || (hitLocalPt.y < 1.85 && Math.abs(hitLocalPt.z) < 1.6)) && Math.random() < autoIgniteScale) {
           vs.spgShells = 0;
-          this.cookoffJetTimer = 3.8; cookoffKind = "blowout";
+          vs.burnedOut = true;
+          this.cookoffJetTimer = 5.8; cookoffKind = "cosmonaut";
+          if (!this.turretPopActive) {
+            this.turretPopActive = true;
+            const popAng = Math.random() * Math.PI * 2;
+            const latSpd = 2.8 + Math.random() * 3.0;
+            this.turretPopX = 0; this.turretPopY = 0; this.turretPopZ = 0;
+            this.turretPopVx = Math.cos(popAng) * latSpd;
+            this.turretPopVy = 15.5 + Math.random() * 4.5;
+            this.turretPopVz = Math.sin(popAng) * latSpd;
+            this.turretPopSpinX = (Math.random() < 0.5 ? -1 : 1) * (1.4 + Math.random() * 1.3);
+            this.turretPopSpinZ = (Math.random() < 0.5 ? -1 : 1) * (1.2 + Math.random() * 1.3);
+            this.turretPopBounced = false;
+            this.cameraShake = Math.max(this.cameraShake || 0, 2.8);
+            if (this._spawnTankCatastrophicExplosion) this._spawnTankCatastrophicExplosion(vx, vy, vz, { ripApart: false, isPlayer: true });
+          }
+          if (this.audio && this.audio.playTank125mmBlast) this.audio.playTank125mmBlast(155);
+          if (this.audio && this.audio.playArtilleryExplosion) this.audio.playArtilleryExplosion(1.0);
           if (this.audio && this.audio.playCookoffJet) this.audio.playCookoffJet();
-          if (this.ui) this.ui.toast("🔥 2S35 BUSTLE BLOW-OUT PANELS VENTED! Front hull crew safe — 152mm ammo lost!", true);
+          if (this.ui) this.ui.toast("💥 2S35 152mm AMMO RACK DETONATION!! Turret blown clear!", true);
         } else if (spec.isAaVehicle && aaAmmoLeft > 0 && (zone === "TURRET" || zone === "ROOF" || hitLocalPt.z < -0.4) && Math.random() < autoIgniteScale) {
           vs.shilkaAmmo = 0; vs.shilkaSamAmmo = 0;
           if (this.vehicleRig && this.vehicleRig.shilkaSamMissiles) {
