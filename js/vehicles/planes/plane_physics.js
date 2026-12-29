@@ -1403,6 +1403,9 @@ Object.assign(KK.PlaneManager.prototype, {
           an225:        [["engine1", 30.04, 1.33, -2.20], ["engine2", 21.25, 1.72, 1.10], ["engine3", 12.46, 2.13, 4.40], ["engine4", -12.46, 2.13, 4.40], ["engine5", -21.25, 1.72, 1.10], ["engine6", -30.04, 1.33, -2.20]],
           an225_mil:    [["engine1", 30.04, 1.33, -2.20], ["engine2", 21.25, 1.72, 1.10], ["engine3", 12.46, 2.13, 4.40], ["engine4", -12.46, 2.13, 4.40], ["engine5", -21.25, 1.72, 1.10], ["engine6", -30.04, 1.33, -2.20]],
           il76:         [["engine1", 14.50, 0.86, -1.42], ["engine2", 8.11, 1.11, 0.98], ["engine3", -8.11, 1.11, 0.98], ["engine4", -14.50, 0.86, -1.42]],
+          a140_awacs:   [["engine1", 20.01, 1.19, -1.96], ["engine2", 11.19, 1.53, 1.35], ["engine3", -11.19, 1.53, 1.35], ["engine4", -20.01, 1.19, -1.96]],
+          k160_bomber:  [["engine1", 5.71, 1.18, -12.81], ["engine2", 3.67, 1.18, -12.81], ["engine3", -3.67, 1.18, -12.81], ["engine4", -5.71, 1.18, -12.81]],
+          k95_bomber:   [["engine1", 13.18, 2.30, -3.11], ["engine2", 6.34, 2.30, 0.06], ["engine3", -6.34, 2.30, 0.06], ["engine4", -13.18, 2.30, -3.11]],
           sokol700:     [["engineL", 1.88, 0.96, -7.75], ["engineR", -1.88, 0.96, -7.75]],
           su25:         [["engineL", 1.12, 0.38, -5.55], ["engineR", -1.12, 0.38, -5.55]],
           f15e:         [["engineL", 0.86, 0.42, -8.50], ["engineR", -0.86, 0.42, -8.50]],
@@ -2048,16 +2051,16 @@ Object.assign(KK.PlaneManager.prototype, {
   _updatePlaneContrails(p, engOffsets, mods, stepDt, game) {
     if (!p || !p.spec || !this.scene || !this.world) return;
     const sp = p.spec;
-    // Only jet / afterburner aircraft form high-altitude engine contrails
-    if (sp.engineType !== "jet" && sp.engineType !== "afterburner") return;
+    // Jet, afterburner & heavy high-altitude turboprop (K-95 Bear) aircraft form engine contrails
+    if (sp.engineType !== "jet" && sp.engineType !== "afterburner" && p.id !== "k95_bomber") return;
 
     const isAn225 = (p.id === "an225" || p.id === "an225_mil");
-    const isHeavy = (isAn225 || p.id === "il76");
-    // Heavy multi-engine airlifters form visible vapor trails lower (200m+ MSL, full at 460m+ MSL); fighters start at 340m MSL
-    const altStart = isHeavy ? 200 : 340;
-    const altSpan  = isHeavy ? 260 : 340;
+    const isHeavy = (isAn225 || p.id === "il76" || p.id === "a140_awacs" || p.id === "k160_bomber" || p.id === "k95_bomber");
+    // Heavy multi-engine airlifters/bombers/AWACS form visible vapor trails lower (150m+ MSL, full at 360m+ MSL); jets start at 220m MSL
+    const altStart = isHeavy ? 150 : 220;
+    const altSpan  = isHeavy ? 210 : 240;
     const altFrac = Math.max(0, Math.min(1, ((p.gy || 0) - altStart) / altSpan));
-    const minSpd = isHeavy ? 160 : 190;
+    const minSpd = isHeavy ? 155 : 185;
     const speedOk = !p.onGround && !p.crashed && (p.speedKmh || 0) > minSpd && (p.fuel || 0) > 0 && (p.throttle || 0) > 0.10;
     // Lazy-allocate contrail ribbons ONLY when aircraft climbs into contrail altitude!
     if (!p._contrailRibbons) {

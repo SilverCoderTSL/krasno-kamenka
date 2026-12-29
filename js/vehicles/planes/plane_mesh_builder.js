@@ -135,25 +135,28 @@ Object.assign(KK.PlaneManager.prototype, {
       const wellGrp = new THREE.Group();
       wellGrp.position.set(x, yTop, z);
 
-      // 1. Hinged Wheel-Well Bay Door (swings open before leg extends; closes flush when retracted!)
-      const doorPivot = new THREE.Group();
-      const doorW = Math.min(0.95, Math.max(0.42, wheelR * (bogieCount >= 4 ? 1.85 : 1.35)));
-      const doorL = Math.min(2.6, Math.max(0.75, h * 0.62));
-      doorPivot.position.set(side * (doorW * 0.5), -0.02, 0);
-      const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(doorW, 0.055, doorL), matBodyAlt);
-      doorLeaf.position.set(-side * (doorW * 0.5), 0, 0);
-      doorPivot.add(doorLeaf);
-      const doorInner = new THREE.Mesh(new THREE.BoxGeometry(doorW * 0.88, 0.03, doorL * 0.90), matDark);
-      doorInner.position.set(-side * (doorW * 0.5), 0.035, 0);
-      doorPivot.add(doorInner);
-      wellGrp.add(doorPivot);
+      // 1. Hinged Wheel-Well Bay Door (only on retractable gear — never on fixed bush gear!)
+      let doorPivot = null;
+      if (sp.retractableGear) {
+        doorPivot = new THREE.Group();
+        const doorW = Math.min(0.95, Math.max(0.42, wheelR * (bogieCount >= 4 ? 1.85 : 1.35)));
+        const doorL = Math.min(2.6, Math.max(0.75, h * 0.62));
+        doorPivot.position.set(side * (doorW * 0.5), -0.02, 0);
+        const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(doorW, 0.055, doorL), matBodyAlt);
+        doorLeaf.position.set(-side * (doorW * 0.5), 0, 0);
+        doorPivot.add(doorLeaf);
+        const doorInner = new THREE.Mesh(new THREE.BoxGeometry(doorW * 0.88, 0.03, doorL * 0.90), matDark);
+        doorInner.position.set(-side * (doorW * 0.5), 0.035, 0);
+        doorPivot.add(doorInner);
+        wellGrp.add(doorPivot);
+      }
 
-      // 2. Kinematic Swinging Strut Pivot (folds 90° into fuselage/wing well!)
+      // 2. Kinematic Swinging Strut Pivot (always right-side-up: dark upper cylinder on top, chrome oleo piston below!)
       const legPivot = new THREE.Group();
-      const upper = new THREE.Mesh(new THREE.CylinderGeometry(invertStrut ? 0.095 : 0.115, invertStrut ? 0.115 : 0.095, h * 0.56, 8), matDark);
-      upper.position.y = invertStrut ? -h * 0.72 : -h * 0.28; legPivot.add(upper);
+      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.095, h * 0.56, 8), matDark);
+      upper.position.y = -h * 0.28; legPivot.add(upper);
       const brace = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, h * 0.65, 6), matTi);
-      brace.position.set(0, invertStrut ? -h * 0.68 : -h * 0.32, -0.28); brace.rotation.x = invertStrut ? -0.42 : 0.42; legPivot.add(brace);
+      brace.position.set(0, -h * 0.32, -0.28); brace.rotation.x = 0.42; legPivot.add(brace);
       const actuator = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, h * 0.46, 6), matChrome);
       actuator.position.set(-side * 0.16, -h * 0.20, 0.14); actuator.rotation.z = side * 0.48; legPivot.add(actuator);
 
@@ -173,7 +176,7 @@ Object.assign(KK.PlaneManager.prototype, {
       // 4. Spring-Damper Lower Oleo Piston + Folding V-Scissor Torque Links
       const lowerGrp = new THREE.Group();
       const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, h * 0.52, 8), matChrome);
-      piston.position.y = invertStrut ? -h * 0.28 : -h * 0.72; lowerGrp.add(piston);
+      piston.position.y = -h * 0.72; lowerGrp.add(piston);
 
       const scissorTop = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.24, 0.055), matTi);
       scissorTop.position.set(0, -h * 0.52, -0.13); scissorTop.rotation.x = 0.52;
