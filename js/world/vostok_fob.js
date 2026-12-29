@@ -534,7 +534,13 @@ KK.VostokFobSystem = class VostokFobSystem {
             }
           }
           if (target) {
-            f.fireCd = 0.14;
+            f._burstCount = (f._burstCount || 0) + 1;
+            if (f._burstCount >= 10) {
+              f._burstCount = 0;
+              f.fireCd = 2.4; // Realistic AK-630M barrel cooling / belt cycle pause (can be saturated by Overmind salvos!)
+            } else {
+              f.fireCd = 0.24;
+            }
             const dx = target.gx - f.gx, dy = target.gy - (f.gy + 4.4), dz = target.gz - f.gz;
             f.yaw = Math.atan2(dx, dz);
             if (f.turret) f.turret.rotation.y = f.yaw;
@@ -548,8 +554,9 @@ KK.VostokFobSystem = class VostokFobSystem {
                 target.dead = true;
                 if (game.particles) game.particles.emitCrashBurst(target.gx, target.gy, target.gz, 2.2, "rock", "clear");
                 if (game.ui) game.ui.toast("🛡️ VOSTOK CIWS SHOT DOWN INCOMING GERAN-140 KAMIKAZE!");
+                if (fort.brain && fort.brain.recordVostokIntercept) fort.brain.recordVostokIntercept("ciws", game);
               }
-            } else if (tgtKind === "shell" && Math.random() < 0.42) {
+            } else if (tgtKind === "shell" && Math.random() < 0.38) {
               // Mid-air shell intercept! Return mesh to Bastion shell pool
               const idx = fort.activeShells.indexOf(target);
               if (idx !== -1) {
@@ -561,6 +568,7 @@ KK.VostokFobSystem = class VostokFobSystem {
                 }
                 fort.activeShells.splice(idx, 1);
                 if (game.particles) game.particles.emitCrashBurst(target.gx, target.gy, target.gz, 1.8, "rock", "clear");
+                if (fort.brain && fort.brain.recordVostokIntercept) fort.brain.recordVostokIntercept("ciws_shell", game);
               }
             }
           }
@@ -597,7 +605,7 @@ KK.VostokFobSystem = class VostokFobSystem {
             }
           }
           if (airTgt) {
-            f.fireCd = 4.2;
+            f.fireCd = 5.8;
             const dx = airTgt.gx - f.gx, dy = airTgt.gy - (f.gy + 4.8), dz = airTgt.gz - f.gz;
             f.yaw = Math.atan2(dx, dz);
             if (f.turret) f.turret.rotation.y = f.yaw;
@@ -607,6 +615,7 @@ KK.VostokFobSystem = class VostokFobSystem {
               game.planes._spawnGuidedMissile(f.gx, f.gy + 5.2, f.gz, (dx / l) * 260, Math.max(45, (dy / l) * 260), (dz / l) * 260, "AAM", tgtObj, true, game);
               if (game.audio && game.audio.playMissileLaunch) game.audio.playMissileLaunch(true);
               if (game.ui) game.ui.toast(`🛡️ VOSTOK TOR-M2 SAM ENGAGING ${airTgt.label || (tgtSource === "fortress_kamikaze" ? "GERAN-140 KAMIKAZE" : "HOSTILE AIRCRAFT")}!`);
+              if (fort.brain && fort.brain.recordVostokIntercept) fort.brain.recordVostokIntercept("sam", game);
             }
           }
         }

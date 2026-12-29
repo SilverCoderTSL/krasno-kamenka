@@ -427,6 +427,35 @@
       });
     }
 
+    // Overmind Learning: tracks Vostok CIWS/SAM intercepts and adapts to SEAD saturation strikes!
+    recordVostokIntercept(kind, game) {
+      this._vostokIntercepts = (this._vostokIntercepts || 0) + 1;
+      if (this._vostokIntercepts >= 2 && !this._vostokSeadAdapted) {
+        this._vostokSeadAdapted = true;
+        if (this.memory) {
+          this.memory.adaptationTier = Math.min(5, Math.max(this.memory.adaptationTier || 0, 1));
+        }
+        // Trigger an immediate coordinated SEAD saturation strike on Vostok CIWS/SAM!
+        this._vostokStrikeCd = Math.min(this._vostokStrikeCd || 10, 5.0);
+        if (game && game.ui) {
+          game.ui.toast("🧠 BASTION-140 OVERMIND ADAPTED: VOSTOK AIR-DEFENSE DETECTED — SWITCHING TO SEAD SATURATION STRIKES ON VOSTOK CIWS/SAM!", true);
+        }
+      }
+    }
+
+    _pickVostokDefenseTarget(game) {
+      const fob = game && game.vostokFob;
+      if (!fob || !Array.isArray(fob.facilities)) return null;
+      const prio = ["ciws", "sam", "radar", "rearm"];
+      for (const k of prio) {
+        const fac = fob.facilities.find((x) => x && !x.dead && x.kind === k);
+        if (fac) {
+          return { id: "vostok_fac_" + fac.kind, gx: fac.gx, gy: fac.gy + 2.5, gz: fac.gz, vx: 0, vy: 0, vz: 0, isVostokFac: true, facRef: fac, label: fac.label };
+        }
+      }
+      return null;
+    }
+
     // Preemptive strike on Outpost Vostok launch island (-3400, -65700)!
     _triggerVostokPreemptiveStrike(game) {
       const f = this.fortress;
@@ -435,8 +464,27 @@
       const hasBay = !f._phase1Built || !f.hasAliveKind || f.hasAliveKind("drone_bay");
       if (!hasHow && !hasBay) return; // Both Howitzer Field & Drone Bays destroyed -> Vostok strikes silenced!
 
-      const vTgt = this.pickTargetForRole("vostok_strike", VOSTOK_X, 6, VOSTOK_Z, 0, 0, 0);
-      this._vostokTarget = { x: vTgt ? vTgt.gx : VOSTOK_X, z: vTgt ? vTgt.gz : VOSTOK_Z };
+      const facTgt = this._vostokSeadAdapted ? this._pickVostokDefenseTarget(game) : null;
+      const vTgt = facTgt || this.pickTargetForRole("vostok_strike", VOSTOK_X, 6, VOSTOK_Z, 0, 0, 0);
+      this._vostokTarget = {
+        x: vTgt ? vTgt.gx : VOSTOK_X,
+        z: vTgt ? vTgt.gz : VOSTOK_Z,
+        isPrecisionSead: !!facTgt
+      };
+
+      // Once Overmind has learned Vostok has active CIWS/SAM, launch synchronized saturation salvos directly onto the defense pad!
+      if (facTgt) {
+        if (hasBay) this._launchKamikazeSwarm(3, facTgt, game);
+        if (hasHow) {
+          this._vostokBarrageLeft = 6 + (this.memory.adaptationTier >= 2 ? 2 : 0);
+          this._vostokBarrageCd = 0.25;
+        }
+        if (game.ui) {
+          game.ui.toast(`🧠 BASTION SEAD SATURATION STRIKE TARGETING ${facTgt.label}! COMBINED HOWITZERS + SWARM INBOUND!`, true);
+        }
+        return;
+      }
+
       const roll = Math.random();
       if (hasHow && (!hasBay || roll < 0.40)) {
         // 1. Long-Range Rolling 152mm Howitzer Barrage across Vostok Staging!
@@ -516,10 +564,11 @@
           gx: sx, gy: sy, gz: sz,
           vx: Math.sin(ang) * 145, vy: 18, vz: Math.cos(ang) * 145,
           yaw: ang, pitch: -0.1,
-          hp: 55, maxHp: 55,
+          hp: tgt.isVostokFac ? 75 : 55, maxHp: tgt.isVostokFac ? 75 : 55,
           dead: false,
           phase: "cruise", // cruise -> terminal_dive
           targetId: tgt.id,
+          fixedTarget: tgt.isVostokFac ? tgt : null,
           cruiseAlt: Math.max(f.plateauY + 185, (tgt.gy || 20) + 160 + k * 22),
           life: 48.0,
           smokeCd: 0
@@ -577,12 +626,16 @@
           continue;
         }
 
-        // Resolve assigned raider (fallback to nearest raider)
+        // Resolve assigned target: fixed Vostok defense pad (SEAD saturation) OR assigned raider
         let tgt = null;
-        for (let ri = 0; ri < this.raiders.length; ri++) {
-          if (this.raiders[ri].id === km.targetId) { tgt = this.raiders[ri]; break; }
+        if (km.fixedTarget && km.fixedTarget.facRef && !km.fixedTarget.facRef.dead) {
+          tgt = km.fixedTarget;
+        } else {
+          for (let ri = 0; ri < this.raiders.length; ri++) {
+            if (this.raiders[ri].id === km.targetId) { tgt = this.raiders[ri]; break; }
+          }
+          if (!tgt) tgt = this.raiders[0];
         }
-        if (!tgt) tgt = this.raiders[0];
         if (!tgt) { km.life = 0; continue; }
 
         const d2D = Math.hypot(tgt.gx - km.gx, tgt.gz - km.gz);
@@ -597,7 +650,7 @@
         const spd = km.phase === "terminal_dive" ? 205 : 155;
         let goalX, goalY, goalZ;
         if (km.phase === "terminal_dive") {
-          const lead = this.computePredictiveLead(tgt, km.gx, km.gy, km.gz, spd, 1.6);
+          const lead = tgt.isVostokFac ? { tx: tgt.gx, ty: tgt.gy, tz: tgt.gz } : this.computePredictiveLead(tgt, km.gx, km.gy, km.gz, spd, 1.6);
           goalX = lead.tx; goalY = lead.ty; goalZ = lead.tz;
         } else {
           goalX = tgt.gx; goalY = km.cruiseAlt; goalZ = tgt.gz;
@@ -648,7 +701,7 @@
           if (game.particles) game.particles.emitCrashBurst(km.gx, Math.max(gh + 1, km.gy), km.gz, 4.4, "rock", game.weather ? game.weather.weather : "clear");
           if (game.audio && game.audio.playArtilleryExplosion) game.audio.playArtilleryExplosion(1.0);
           if (game.vostokFob && game.vostokFob.applyBastionImpact) {
-            game.vostokFob.applyBastionImpact(km.gx, km.gy, km.gz, 110, game);
+            game.vostokFob.applyBastionImpact(km.gx, km.gy, km.gz, tgt.isVostokFac ? 220 : 120, game);
           }
 
           // Apply damage if local player is within blast radius
@@ -751,8 +804,9 @@
             this._vostokBarrageLeft--;
             this._vostokBarrageCd = 0.85 + Math.random() * 0.55;
             const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
-            const tx = this._vostokTarget.x + (Math.random() - 0.5) * 140;
-            const tz = this._vostokTarget.z + (Math.random() - 0.5) * 140;
+            const scBox = (this._vostokTarget && this._vostokTarget.isPrecisionSead) ? 32 : 140;
+            const tx = this._vostokTarget.x + (Math.random() - 0.5) * scBox;
+            const tz = this._vostokTarget.z + (Math.random() - 0.5) * scBox;
             const ty = Math.max(seaL, f._groundY(tx, tz));
             if (aliveHows && aliveHows.length > 0) {
               const hw = aliveHows[this._vostokBarrageLeft % aliveHows.length];

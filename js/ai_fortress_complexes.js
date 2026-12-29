@@ -529,9 +529,10 @@
       }
     },
 
-    // 4. TACTICAL MISSILE SILOS (Animated Blast Doors + Anti-Ship / Vostok Cruise Strikes!)
+    // 4. TACTICAL MISSILE SILOS (Animated Blast Doors + Coordinated Anti-Ship / Vostok SEAD Strikes!)
     _updateMissileSilos(stepDt, game) {
       if (!this.brain) return;
+      this._siloCoordCd = Math.max(0, (this._siloCoordCd || 0) - stepDt);
       for (let i = 0; i < this.installations.length; i++) {
         const s = this.installations[i];
         if (!s || s.dead || s.kind !== "tel_silo") continue;
@@ -543,27 +544,29 @@
         if (s._launchPrep > 0) {
           s._launchPrep -= stepDt;
           if (s._launchPrep <= 0) {
-            s.fireCd = s.fireCdMin + Math.random() * (s.fireCdMax - s.fireCdMin);
-            const tgt = s._launchTarget || this.brain.pickTargetForRole("anti_ship", 0, 0, 0, 0, 0, 0);
+            s.fireCd = 38.0 + Math.random() * 16.0;
+            const seadFac = this.brain._vostokSeadAdapted ? this.brain._pickVostokDefenseTarget(game) : null;
+            const tgt = seadFac || s._launchTarget || this.brain.pickTargetForRole("anti_ship", 0, 0, 0, 0, 0, 0);
             if (tgt && this.brain._launchKamikazeSwarm) {
-              // Launch fast low-altitude cruise/anti-ship munition from the silo!
-              this.brain._launchKamikazeSwarm(1, tgt, game, { fromInst: s });
+              // Once Overmind adapts to Vostok CIWS/SAM, silos fire 2-munition saturation salvos directly onto the defense pad!
+              this.brain._launchKamikazeSwarm(seadFac ? 2 : 1, tgt, game, { fromInst: s });
             }
           }
           continue;
         }
 
         s.fireCd -= stepDt;
-        if (s.fireCd <= 0 && !(this.brain && this.brain.emconActive)) {
+        if (s.fireCd <= 0 && this._siloCoordCd <= 0 && !(this.brain && this.brain.emconActive)) {
           const tgt = this.brain.pickTargetForRole("anti_ship", 0, 0, 0, 0, 0, 0);
-          if (tgt && (tgt.domain === "SHIP_BOMBARD" || tgt.domain === "STAGING_VOSTOK" || tgt.distFort < 4800)) {
+          if (tgt && (tgt.domain === "SHIP_BOMBARD" || tgt.domain === "STAGING_VOSTOK" || tgt.distFort < 4200)) {
             s._launchPrep = 2.5;
             s._launchTarget = tgt;
+            this._siloCoordCd = 18.0; // Stagger silo launches so all 3 silos don't spam back-to-back!
             if (tgt.isLocal && game.ui) {
               game.ui.toast(`🚀 ${s.label} BLAST DOORS OPENING — CRUISE STRIKE IMMINENT!`, true);
             }
           } else {
-            s.fireCd = 4.0;
+            s.fireCd = 6.0;
           }
         }
       }
