@@ -1263,7 +1263,8 @@ Object.assign(KK.Game.prototype, {
 
       p.fireCd -= dt;
       const zolShootRange = p.isZolotoyUnit ? 85 : 56;
-      const canShoot = !this.playerDead && !p.dead && !p.ammoRacked && p.hp > 0 && ((p.isTank && dist < 195 && Math.abs(tDiff) < 0.22) || (p.isHeavy && dist < 145 && Math.abs(tDiff) < 0.25) || (!p.isHeavy && !p.isTank && this.wantedStars >= 2 && dist < zolShootRange));
+      const smokeHidden = !!(this.isConcealedBySmoke && this.isConcealedBySmoke(focusGx, focusGy + 1.2, focusGz, p.gx, p.gy + 2.0, p.gz));
+      const canShoot = !smokeHidden && !this.playerDead && !p.dead && !p.ammoRacked && p.hp > 0 && ((p.isTank && dist < 195 && Math.abs(tDiff) < 0.22) || (p.isHeavy && dist < 145 && Math.abs(tDiff) < 0.25) || (!p.isHeavy && !p.isTank && this.wantedStars >= 2 && dist < zolShootRange));
       if (canShoot && p.fireCd <= 0) {
         if (p.isTank) {
           p.fireCd = 4.4 + Math.random() * 1.4;

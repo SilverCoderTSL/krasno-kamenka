@@ -2336,16 +2336,104 @@ Object.assign(KK.Game.prototype, {
       }
     }
 
-    // Update 81mm Tucha Smoke Screen clouds!
+    // Update 81mm Tucha Thermal Aerosol Smoke Grenades (Ballistic Arc -> Airburst Pop -> Fuzzy Rolling Billows!)
     for (let i = this.smokeClouds.length - 1; i >= 0; i--) {
       const sc = this.smokeClouds[i];
+      if (!sc.popped) {
+        sc.fuse -= dt;
+        sc.vy -= 22.0 * dt;
+        sc.gx += sc.vx * dt;
+        sc.gy += sc.vy * dt;
+        sc.gz += sc.vz * dt;
+        const ghSm = this.world.getTerrainInfo(sc.gx, sc.gz, false).height;
+        if (sc.canisterMesh) {
+          this.world.toLocal(sc.gx, sc.gy, sc.gz, sc.canisterMesh.position);
+          sc.canisterMesh.rotation.x += dt * 9.0;
+          sc.canisterMesh.rotation.z += dt * 5.0;
+        }
+        sc.trailCd = (sc.trailCd || 0) - dt;
+        if (sc.trailCd <= 0 && this.particles) {
+          sc.trailCd = 0.045;
+          this.particles.emitRGB(sc.gx, sc.gy, sc.gz, (Math.random() - 0.5) * 1.2, 0.8, (Math.random() - 0.5) * 1.2, 0.82, 0.85, 0.88, 1.3, 0.2, 0.55);
+        }
+        if (sc.fuse <= 0 || sc.gy <= ghSm + 0.5) {
+          sc.popped = true;
+          sc.gy = Math.max(ghSm + 1.8, sc.gy);
+          if (sc.canisterMesh) { this.scene.remove(sc.canisterMesh); sc.canisterMesh = null; }
+          if (this.particles) {
+            // Brief white-phosphorus airburst pop flash!
+            this.particles.emitRGB(sc.gx, sc.gy, sc.gz, 0, 2.2, 0, 1.0, 0.94, 0.78, 3.2, -2.0, 0.28);
+          }
+          const puffTex = this._getSmokePuffTexture ? this._getSmokePuffTexture() : null;
+          const puffCount = KK.LOW_END_LOD ? 4 : 6;
+          const shades = [0xe4e9ee, 0xd4dbe2, 0xc6cfd8, 0xdbe0e5, 0xbec7d0, 0xe8ecee];
+          sc.puffs = [];
+          for (let p = 0; p < puffCount; p++) {
+            const pa = (p / puffCount) * Math.PI * 2 + Math.random() * 0.6;
+            const pr = (p === 0) ? 0.5 : (1.8 + Math.random() * 2.6);
+            const mat = new THREE.SpriteMaterial({
+              map: puffTex,
+              color: shades[p % shades.length],
+              transparent: true,
+              opacity: 0.0,
+              depthWrite: false,
+              fog: true
+            });
+            mat.rotation = Math.random() * Math.PI * 2;
+            const spr = new THREE.Sprite(mat);
+            this.scene.add(spr);
+            sc.puffs.push({
+              spr,
+              ox: Math.cos(pa) * pr,
+              oy: (p === 0 ? 1.8 : (0.4 + Math.random() * 2.4)),
+              oz: Math.sin(pa) * pr,
+              baseSize: 9.2 + Math.random() * 3.8,
+              peakAlpha: 0.58 + Math.random() * 0.18,
+              rotSpd: (p % 2 === 0 ? 1 : -1) * (0.14 + Math.random() * 0.18),
+              riseSpd: 0.14 + Math.random() * 0.16
+            });
+          }
+        }
+        continue;
+      }
+
+      sc.age = (sc.age || 0) + dt;
       sc.life -= dt;
-      sc.scale = Math.min(3.4, sc.scale + dt * 1.25);
-      sc.gy += dt * 0.32;
-      this.world.toLocal(sc.gx, sc.gy, sc.gz, sc.mesh.position);
-      sc.mesh.scale.set(sc.scale, sc.scale * 0.85, sc.scale);
-      sc.mesh.material.opacity = Math.max(0, (sc.life / sc.maxLife) * 0.72);
-      if (sc.life <= 0) { this.scene.remove(sc.mesh); if (sc.mesh.material) sc.mesh.material.dispose(); this.smokeClouds.splice(i, 1); }
+      sc.gx += (sc.windX || 0) * dt;
+      sc.gz += (sc.windZ || 0) * dt;
+      // Fast organic bloom (0 -> 1.4s), then slow billow expansion over the remaining 18s
+      const bloomFrac = Math.min(1.0, sc.age / 1.35);
+      const easeBloom = 1.0 - Math.pow(1.0 - bloomFrac, 3);
+      const slowGrow = 1.0 + Math.min(0.45, Math.max(0, sc.age - 1.35) * 0.028);
+      sc.radius = Math.max(2.0, easeBloom * 8.2 * slowGrow);
+      sc.scale = sc.radius / 2.6;
+      const fadeIn = Math.min(1.0, sc.age / 0.45);
+      const fadeOut = Math.min(1.0, Math.max(0, sc.life / 5.5));
+      const alphaEnv = fadeIn * fadeOut;
+
+      if (sc.puffs) {
+        for (let p = 0; p < sc.puffs.length; p++) {
+          const pf = sc.puffs[p];
+          pf.oy += pf.riseSpd * dt;
+          const sz = (1.4 + (pf.baseSize - 1.4) * easeBloom) * slowGrow;
+          const spreadM = 0.35 + 0.65 * easeBloom * slowGrow;
+          this.world.toLocal(sc.gx + pf.ox * spreadM, sc.gy + pf.oy, sc.gz + pf.oz * spreadM, pf.spr.position);
+          pf.spr.scale.set(sz, sz * 0.86, 1);
+          pf.spr.material.rotation += pf.rotSpd * dt;
+          pf.spr.material.opacity = alphaEnv * pf.peakAlpha;
+        }
+      }
+
+      if (sc.life <= 0) {
+        if (sc.puffs) {
+          for (let p = 0; p < sc.puffs.length; p++) {
+            this.scene.remove(sc.puffs[p].spr);
+            if (sc.puffs[p].spr.material) sc.puffs[p].spr.material.dispose();
+          }
+        }
+        if (sc.mesh) { this.scene.remove(sc.mesh); if (sc.mesh.material) sc.mesh.material.dispose(); }
+        this.smokeClouds.splice(i, 1);
+      }
     }
 
     const sightEl = this._elSight || (this._elSight = document.getElementById("gunner-sight-overlay"));

@@ -179,6 +179,8 @@ KK.AiFortressSystem = class AiFortressSystem {
       if (this._groundY(sx, sz) > sy + 0.6) return false;
     }
     if (this._checkCoverSegmentHit(x0, y0, z0, x1, y1, z1)) return false;
+    const gRef = (typeof window !== "undefined") ? window.__GAME__ : null;
+    if (gRef && gRef.isConcealedBySmoke && gRef.isConcealedBySmoke(x1, y1, z1, x0, y0, z0)) return false;
     return true;
   }
 

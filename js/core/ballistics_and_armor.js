@@ -323,17 +323,74 @@ Object.assign(KK.Game.prototype, {
     if (this.planes && this.planes.setThermalMode) this.planes.setThermalMode(mode === 1);
   },
 
+  _getSmokePuffTexture() {
+    if (this._smokePuffTex) return this._smokePuffTex;
+    if (typeof document === "undefined") return null;
+    const cv = document.createElement("canvas");
+    cv.width = 128; cv.height = 128;
+    const ctx = cv.getContext("2d");
+    if (!ctx) return null;
+    ctx.clearRect(0, 0, 128, 128);
+    // Layered offset soft cloud lobes for an organic, fuzzy billow with zero hard sphere edge!
+    const lobes = [
+      [64, 64, 54, 0.42], [48, 54, 38, 0.36], [80, 56, 36, 0.34],
+      [56, 78, 38, 0.32], [76, 74, 34, 0.30], [64, 46, 32, 0.28],
+      [42, 68, 30, 0.25], [84, 66, 28, 0.24], [64, 64, 28, 0.38]
+    ];
+    for (let i = 0; i < lobes.length; i++) {
+      const [lx, ly, r, a] = lobes[i];
+      const g = ctx.createRadialGradient(lx, ly, r * 0.08, lx, ly, r);
+      g.addColorStop(0.0, `rgba(255,255,255,${a})`);
+      g.addColorStop(0.45, `rgba(240,244,248,${(a * 0.58).toFixed(3)})`);
+      g.addColorStop(0.78, `rgba(220,226,234,${(a * 0.16).toFixed(3)})`);
+      g.addColorStop(1.0, "rgba(210,218,226,0.0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(lx, ly, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    this._smokePuffTex = tex;
+    return tex;
+  },
+
   _spawnSmokeScreenAt(gx, gy, gz, yaw) {
-    const geo = this._smokeCloudGeo || (this._smokeCloudGeo = new THREE.SphereGeometry(2.6, 8, 7));
-    for (let i = -2; i <= 2; i++) {
-      const ang = yaw + i * 0.24;
-      const dist = 10 + Math.abs(i) * 2.5;
-      const sx = gx + Math.sin(ang) * dist, sz = gz + Math.cos(ang) * dist;
-      const sy = this.world.getTerrainInfo(sx, sz, false).height + 2.4;
-      const mat = new THREE.MeshLambertMaterial({ color: 0xdce4eb, transparent: true, opacity: 0.72, depthWrite: false });
-      const m = new THREE.Mesh(geo, mat);
-      this.scene.add(m);
-      this.smokeClouds.push({ gx: sx, gy: sy, gz: sz, scale: 0.6, life: 16.0, maxLife: 16.0, mesh: m });
+    const canGeo = this._smokeCanGeo || (this._smokeCanGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.28, 6));
+    const canMat = this._smokeCanMat || (this._smokeCanMat = new THREE.MeshBasicMaterial({ color: 0x3b4238 }));
+    const windAng = yaw + Math.PI * 0.35;
+    const windX = Math.sin(windAng) * 0.55;
+    const windZ = Math.cos(windAng) * 0.55;
+    // Fan 6x 81mm thermal aerosol smoke canisters in a ~75° protective arc in front of the turret!
+    for (let k = 0; k < 6; k++) {
+      const frac = (k / 5) * 2 - 1; // -1 .. +1
+      const ang = yaw + frac * 0.64 + (Math.random() - 0.5) * 0.05;
+      const tgtDist = 17.5 + Math.abs(frac) * 3.5 + Math.random() * 2.5;
+      const fuse = 0.34 + Math.abs(frac) * 0.08 + Math.random() * 0.05;
+      const hSpd = tgtDist / fuse;
+      const sy0 = gy + 2.35;
+      const canMesh = new THREE.Mesh(canGeo, canMat);
+      canMesh.rotation.x = Math.PI * 0.35;
+      this.world.toLocal(gx, sy0, gz, canMesh.position);
+      this.scene.add(canMesh);
+      this.smokeClouds.push({
+        popped: false,
+        fuse,
+        age: 0,
+        gx: gx + Math.sin(ang) * 1.4,
+        gy: sy0,
+        gz: gz + Math.cos(ang) * 1.4,
+        vx: Math.sin(ang) * hSpd,
+        vy: 8.5 + Math.random() * 2.2,
+        vz: Math.cos(ang) * hSpd,
+        windX, windZ,
+        trailCd: 0,
+        canisterMesh: canMesh,
+        puffs: null,
+        radius: 0,
+        scale: 0.2,
+        life: 20.0 + Math.random() * 2.0,
+        maxLife: 20.0
+      });
     }
   },
 
@@ -350,15 +407,43 @@ Object.assign(KK.Game.prototype, {
     vs.t72SmokeCharges--;
     const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(this.vehicle.quat);
     const yaw = Math.atan2(fwd.x, fwd.z) + (this.btrTurretYaw || 0);
-    this._spawnSmokeScreenAt(this.vehicle.pos.x, this.vehicle.pos.y, this.vehicle.pos.z, yaw);
+    const px = this.vehicle.pos.x, py = this.vehicle.pos.y, pz = this.vehicle.pos.z;
+    this._spawnSmokeScreenAt(px, py, pz, yaw);
     if (this.audio && this.audio.playSmokePop) this.audio.playSmokePop();
+    // Tactical thermal-aerosol countermeasures: spoof incoming enemy guided missiles & kamikaze optical locks!
+    let spoofedCount = 0;
+    if (this.planes && Array.isArray(this.planes.activeMissiles)) {
+      for (let i = 0; i < this.planes.activeMissiles.length; i++) {
+        const m = this.planes.activeMissiles[i];
+        if (!m || m.fromLocal || m.fromPlayer || m.spoofedByFlare) continue;
+        if (Math.hypot(m.gx - px, m.gy - py, m.gz - pz) < 340) {
+          m.spoofedByFlare = true;
+          m.targetRef = null;
+          spoofedCount++;
+        }
+      }
+    }
+    if (this.aiFortress && this.aiFortress.brain && Array.isArray(this.aiFortress.brain.kamikazes)) {
+      for (let k = 0; k < this.aiFortress.brain.kamikazes.length; k++) {
+        const km = this.aiFortress.brain.kamikazes[k];
+        if (!km || km.dead || km.fixedTarget) continue;
+        if (Math.hypot(km.gx - px, km.gy - py, km.gz - pz) < 360) {
+          km.yaw += (Math.random() < 0.5 ? -1 : 1) * (0.75 + Math.random() * 0.45);
+          km.phase = "cruise";
+          spoofedCount++;
+        }
+      }
+    }
     // Smoke screen masks you from Klaxon Stalker, Yeti & T-Rex!
     if (this.cryptids) {
       for (const k of ["sirenhead", "yeti", "trex"]) this.cryptids.applyRemoteCounter(k, 2.5);
       if (this.skinwalker) this.skinwalker.repel(this.audio);
     }
-    if (this.network) this.network.send({ type: "smoke_pop", x: +this.vehicle.pos.x.toFixed(1), y: +this.vehicle.pos.y.toFixed(1), z: +this.vehicle.pos.z.toFixed(1), yaw: +yaw.toFixed(2) });
-    if (this.ui) this.ui.toast(`81mm SMOKE GRENADES DEPLOYED! (${vs.t72SmokeCharges} salvos left)`);
+    if (this.network) this.network.send({ type: "smoke_pop", x: +px.toFixed(1), y: +py.toFixed(1), z: +pz.toFixed(1), yaw: +yaw.toFixed(2) });
+    if (this.ui) {
+      const extra = spoofedCount > 0 ? ` — ${spoofedCount} LOCK(S) BROKEN!` : "";
+      this.ui.toast(`💨 81mm THERMAL SMOKE DEPLOYED (${vs.t72SmokeCharges} salvos left)${extra}`);
+    }
   },
 
   // PRIMARY: 125mm 2A46M SMOOTHBORE CANNON + 6.5s MECHANICAL CAROUSEL AUTOLOADER!
@@ -833,12 +918,31 @@ Object.assign(KK.Game.prototype, {
     if (!this.smokeClouds || !this.smokeClouds.length) return false;
     for (let i = 0; i < this.smokeClouds.length; i++) {
       const sc = this.smokeClouds[i];
-      const rad = Math.max(4.5, (sc.scale || 1.0) * 6.5);
-      const sx = sc.gx - ox, sy = (sc.gy + 2.2) - oy, sz = sc.gz - oz;
+      if (!sc || !sc.popped || sc.life <= 2.2) continue;
+      const rad = Math.max(5.0, sc.radius || ((sc.scale || 1.0) * 6.5));
+      const sx = sc.gx - ox, sy = (sc.gy + 2.4) - oy, sz = sc.gz - oz;
       const t = sx * dx + sy * dy + sz * dz;
       if (t < 0 || t > maxDist) continue;
-      const px = ox + dx * t - sc.gx, py = oy + dy * t - (sc.gy + 2.2), pz = oz + dz * t - sc.gz;
+      const px = ox + dx * t - sc.gx, py = oy + dy * t - (sc.gy + 2.4), pz = oz + dz * t - sc.gz;
       if (px * px + py * py + pz * pz <= rad * rad) return true;
+    }
+    return false;
+  },
+
+  // Returns true if target (tx,ty,tz) is inside any dense smoke cloud OR if LOS from (ox,oy,oz) passes through one
+  isConcealedBySmoke(tx, ty, tz, ox = null, oy = null, oz = null) {
+    if (!this.smokeClouds || !this.smokeClouds.length) return false;
+    for (let i = 0; i < this.smokeClouds.length; i++) {
+      const sc = this.smokeClouds[i];
+      if (!sc || !sc.popped || sc.life <= 2.2) continue;
+      const rad = Math.max(5.0, sc.radius || 7.5);
+      const dxC = tx - sc.gx, dyC = ty - (sc.gy + 2.4), dzC = tz - sc.gz;
+      if (dxC * dxC + dyC * dyC + dzC * dzC <= (rad + 2.0) * (rad + 2.0)) return true;
+    }
+    if (ox !== null && oy !== null && oz !== null) {
+      const rx = tx - ox, ry = ty - oy, rz = tz - oz;
+      const d = Math.hypot(rx, ry, rz);
+      if (d > 2.0 && this._isBeamBlockedBySmoke(ox, oy, oz, rx / d, ry / d, rz / d, d)) return true;
     }
     return false;
   },
