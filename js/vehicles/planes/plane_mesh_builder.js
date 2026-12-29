@@ -16,6 +16,10 @@ Object.assign(KK.PlaneManager.prototype, {
       else _skip.add(a);
     };
     _addAll(ud.props); _addAll(ud.afterburners); _addAll(ud.vtolNozzles); _addAll(ud.vtolDoors);
+    if (ud.bombBayDoors) {
+      for (let i = 0; i < ud.bombBayDoors.length; i++) if (ud.bombBayDoors[i] && ud.bombBayDoors[i].pivot) _skip.add(ud.bombBayDoors[i].pivot);
+    }
+    _addAll(ud.bombBayRotary);
     _addAll(ud.ailerons); _addAll(ud.elevators); _addAll(ud.rudders); _addAll(ud.airbrakes);
     _addAll(ud.wingMeshesL); _addAll(ud.wingMeshesR); _addAll(ud.wingOutMeshesL); _addAll(ud.wingOutMeshesR);
     _addAll(ud.tailMeshes); _addAll(ud.gearLegs); _addAll(ud.pilotBodyMeshes);
@@ -93,6 +97,8 @@ Object.assign(KK.PlaneManager.prototype, {
     const afterburners = [];
     const vtolNozzles = [];
     const vtolDoors = [];
+    const bombBayDoors = [];  // { pivot, side } animated ventral bomb bay doors
+    const bombBayRotary = []; // spinning rotary bomb launcher drums inside bomb bay
     const ailerons = [];
     const elevators = [];
     const rudders = [];
@@ -667,11 +673,16 @@ Object.assign(KK.PlaneManager.prototype, {
         xrayRotors.push(shaftGrp);
       } else {
         const hasAB = (engType === "afterburner" || engType === "vtol");
-        const engDefs = cfg.twinEng
-          ? [[cfg.engX, mCompL, mEngHotL, mAfterbL, "engineL"], [-cfg.engX, mCompR, mEngHotR, mAfterbR, "engineR"]]
-          : [[0, mCompL, mEngHotL, mAfterbL, "engineL"]];
-        for (const [ex, mC, mH, mA, mKey] of engDefs) {
-          const r = cfg.engR, L = cfg.engLen, ey = cfg.engY, ez = cfg.engZ;
+        const engDefs = Array.isArray(cfg.quadEngines) && cfg.quadEngines.length > 0
+          ? cfg.quadEngines.map((qe) => {
+              const mk = qe.modKey || "engineL";
+              return [qe.x, qe.y, qe.z, regModMat(mk, 0x38bdf8, 0x0369a1, 1.0, 0.72, 0.34), regModMat(mk, 0xff7b24, 0xc2410c, 1.0, 0.75, 0.25), regModMat(mk, 0xf97316, 0x9a3412, 1.0, 0.70, 0.30), mk];
+            })
+          : (cfg.twinEng
+              ? [[cfg.engX, cfg.engY, cfg.engZ, mCompL, mEngHotL, mAfterbL, "engineL"], [-cfg.engX, cfg.engY, cfg.engZ, mCompR, mEngHotR, mAfterbR, "engineR"]]
+              : [[0, cfg.engY, cfg.engZ, mCompL, mEngHotL, mAfterbL, "engineL"]]);
+        for (const [ex, ey, ez, mC, mH, mA, mKey] of engDefs) {
+          const r = cfg.engR, L = cfg.engLen;
           const zFront = ez + L * 0.5;
           // Intake duct sleeve
           const ductLen = L * 0.26;
@@ -1003,6 +1014,72 @@ Object.assign(KK.PlaneManager.prototype, {
         reactor.position.set(0, 0.96, -0.65); internalGroup.add(reactor);
         const spine = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.24, 8.2), mSpec);
         spine.position.set(0, 1.06, -3.45); internalGroup.add(spine);
+      } else if (planeId === "k160_bomber") {
+        // K-160 "Belyy Lebed": Twin MKU-6-5U Rotary Bomb Bays + Titanium Wing-Sweep Carry-Through Box + 4-Crew Capsule + EW Racks!
+        const mOrd = regModMat("fuelTank", 0xf59e0b, 0x92400e, 0.96, 0.72, 0.30);
+        const mTiBox = regModMat("wingL", 0x94a3b8, 0x334155, 0.92, 0.65, 0.45);
+        const mAv = regModMat("pilot", 0x38bdf8, 0x0369a1, 0.95, 0.68, 0.35);
+        // Massive titanium variable-sweep wing carry-through box & hydraulic pivot rams
+        const wingBox = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.72, 3.6), mTiBox);
+        wingBox.position.set(0, 1.72, -0.2); internalGroup.add(wingBox);
+        for (const sx of [-1, 1]) {
+          const pivPin = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 1.25, 14), mAv);
+          pivPin.position.set(sx * 5.2, 1.72, -0.2); internalGroup.add(pivPin);
+          const sweepRam = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 3.4, 8), mOrd);
+          sweepRam.rotation.z = sx * 1.18; sweepRam.position.set(sx * 3.4, 1.72, 1.85); internalGroup.add(sweepRam);
+        }
+        // Twin Tandem MKU-6-5U Rotary Launchers loaded with 12× internal FAB-500 / Kh-101 missiles!
+        const xBombGeo = new THREE.CylinderGeometry(0.19, 0.14, 2.6, 8);
+        xBombGeo.rotateX(Math.PI * 0.5);
+        for (const bz of [1.8, -4.2]) {
+          const bayFrame = new THREE.Mesh(new THREE.BoxGeometry(2.08, 1.12, 4.9), mFrame);
+          bayFrame.position.set(0, 0.92, bz); internalGroup.add(bayFrame);
+          const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 4.5, 10), mAv);
+          drum.rotation.x = Math.PI * 0.5; drum.position.set(0, 0.94, bz); internalGroup.add(drum);
+          for (let bi = 0; bi < 6; bi++) {
+            const ang = (bi / 6) * Math.PI * 2;
+            const ord = new THREE.Mesh(xBombGeo, mOrd);
+            ord.position.set(Math.cos(ang) * 0.58, 0.94 + Math.sin(ang) * 0.48, bz);
+            internalGroup.add(ord);
+          }
+        }
+        // 4-Crew Pressurized Armored Flight Deck + Dorsal EW Avionics Spine
+        const crewPod = new THREE.Mesh(new THREE.BoxGeometry(2.15, 1.15, 4.2), mAv);
+        crewPod.position.set(0, 2.05, 11.8); internalGroup.add(crewPod);
+        const ewSpine = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.45, 9.5), mAv);
+        ewSpine.position.set(0, 2.75, 4.2); internalGroup.add(ewSpine);
+      } else if (planeId === "k95_bomber") {
+        // K-95 "Medved": Central Rotary Bomb Bay + Stacked FAB-500/Kh-55 + Pressurized Crew & Aft Tail-Gunner Station!
+        const mOrd = regModMat("fuelTank", 0xf59e0b, 0x92400e, 0.96, 0.72, 0.30);
+        const mAv = regModMat("pilot", 0x38bdf8, 0x0369a1, 0.95, 0.68, 0.35);
+        const mTailGun = regModMat("tail", 0xf97316, 0x9a3412, 0.96, 0.70, 0.30);
+        // Central Bomb Bay Frame + Rotary Drum + 10× Stacked FAB-500 / Kh-55 Munitions
+        const bayFrame = new THREE.Mesh(new THREE.BoxGeometry(1.96, 1.15, 8.2), mFrame);
+        bayFrame.position.set(0, 0.98, 0.2); internalGroup.add(bayFrame);
+        const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 7.6, 10), mAv);
+        drum.rotation.x = Math.PI * 0.5; drum.position.set(0, 1.02, 0.2); internalGroup.add(drum);
+        const xBombGeo = new THREE.CylinderGeometry(0.18, 0.13, 2.35, 8);
+        xBombGeo.rotateX(Math.PI * 0.5);
+        for (const bz of [-2.0, 2.2]) {
+          for (let bi = 0; bi < 6; bi++) {
+            const ang = (bi / 6) * Math.PI * 2;
+            const ord = new THREE.Mesh(xBombGeo, mOrd);
+            ord.position.set(Math.cos(ang) * 0.54, 1.02 + Math.sin(ang) * 0.46, bz);
+            internalGroup.add(ord);
+          }
+        }
+        // Forward Pressurized Flight Deck + Chin Obzor-MS Maritime Radar Array
+        const crewDeck = new THREE.Mesh(new THREE.BoxGeometry(2.15, 1.25, 4.4), mAv);
+        crewDeck.position.set(0, 2.10, 12.8); internalGroup.add(crewDeck);
+        const chinDish = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.28, 16), mAv);
+        chinDish.position.set(0, 0.72, 15.8); internalGroup.add(chinDish);
+        // Aft Pressurized Tail-Gunner Compartment + Twin 23mm AM-23 Ammo Drums
+        const gunnerCab = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.05, 2.6), mTailGun);
+        gunnerCab.position.set(0, 2.08, -16.8); internalGroup.add(gunnerCab);
+        for (const sx of [-0.36, 0.36]) {
+          const ammoDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.32, 12), mOrd);
+          ammoDrum.rotation.z = Math.PI * 0.5; ammoDrum.position.set(sx, 2.05, -17.9); internalGroup.add(ammoDrum);
+        }
       }
     };
 
@@ -1142,7 +1219,7 @@ Object.assign(KK.PlaneManager.prototype, {
     const planeBuilderFn = KK.PlaneModels && KK.PlaneModels.get ? KK.PlaneModels.get(planeId) : null;
     if (planeBuilderFn) {
       planeBuilderFn.call(this, {
-        sp, root, exteriorGroup, internalGroup, matBody, matBodyAlt, matAcc, matDark, matChrome, matTi, matGlass, matHud, matMfd, matMfdGrn, matTire, matRedL, matGrnL, matWhtL, matGlowWin, matMisWht, matMisGrey, matRoundel, matBeam, props, afterburners, vtolNozzles, vtolDoors, ailerons, elevators, rudders, airbrakes, gearLegs, fuelVisuals, xrayRotors, xrayLiftFans, xrayHotCores, xrayWingL, xrayWingR, xrayTail, moduleXrayMats, pilotBodyMeshes, cockpitTier, gearGroup, navLightsGroup, addOleoGear, addNavLights, addDetailedCockpit, gunMuzzles, cannonRecoilMeshes, cannonMuzzleFlashes, addInternalXrayModules, addPropeller, addJetNozzle, addWingTrailingSurface, addFinTrailingRudder, addUnderwingMissile, addDorsalAirbrake
+        sp, root, exteriorGroup, internalGroup, matBody, matBodyAlt, matAcc, matDark, matChrome, matTi, matGlass, matHud, matMfd, matMfdGrn, matTire, matRedL, matGrnL, matWhtL, matGlowWin, matMisWht, matMisGrey, matRoundel, matBeam, props, afterburners, vtolNozzles, vtolDoors, bombBayDoors, bombBayRotary, ailerons, elevators, rudders, airbrakes, gearLegs, fuelVisuals, xrayRotors, xrayLiftFans, xrayHotCores, xrayWingL, xrayWingR, xrayTail, moduleXrayMats, pilotBodyMeshes, cockpitTier, gearGroup, navLightsGroup, addOleoGear, addNavLights, addDetailedCockpit, gunMuzzles, cannonRecoilMeshes, cannonMuzzleFlashes, addInternalXrayModules, addPropeller, addJetNozzle, addWingTrailingSurface, addFinTrailingRudder, addUnderwingMissile, addDorsalAirbrake
       });
     }
 
@@ -1155,7 +1232,7 @@ Object.assign(KK.PlaneManager.prototype, {
     exteriorGroup.updateMatrixWorld(true);
     const tmpBox = new THREE.Box3();
     const tmpCtr = new THREE.Vector3();
-    const excludeSet = new Set([gearGroup, ...vtolNozzles, ...vtolDoors]);
+    const excludeSet = new Set([gearGroup, ...vtolNozzles, ...vtolDoors, ...bombBayDoors.map((d) => d.pivot), ...bombBayRotary]);
 
     // Pass 1: Explicit main wings & ailerons
     exteriorGroup.traverse((o) => {
@@ -1327,7 +1404,7 @@ Object.assign(KK.PlaneManager.prototype, {
     };
 
     root.userData = {
-      exteriorGroup, internalGroup, props, afterburners, vtolNozzles, vtolDoors,
+      exteriorGroup, internalGroup, props, afterburners, vtolNozzles, vtolDoors, bombBayDoors, bombBayRotary,
       ailerons, elevators, rudders, airbrakes, gearLegs, fuelVisuals,
       xrayRotors, xrayLiftFans, xrayHotCores, gearGroup, navLightsGroup,
       pilotBodyMeshes, cockpitRig, cockpitEye, cockpitTier, moduleXrayMats,

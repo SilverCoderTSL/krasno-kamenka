@@ -19,7 +19,7 @@
   KK.PlaneModels.register("k160_bomber", function build_k160_bomber(ctx) {
     const {
       exteriorGroup, matBodyAlt, matAcc, matDark, matChrome, matTi, matGlass, matRoundel,
-      ailerons, elevators, rudders, airbrakes,
+      ailerons, elevators, rudders, airbrakes, bombBayDoors, bombBayRotary,
       addOleoGear, addNavLights, addDetailedCockpit, addInternalXrayModules,
       addJetNozzle, addWingTrailingSurface, addFinTrailingRudder
     } = ctx;
@@ -81,11 +81,44 @@
     exteriorGroup.add(this._makeSculptedCanopy(14.0, 10.2, 2.48, 1.26, 0.80, matGlass, matDark, 3));
     addDetailedCockpit(12.1, 2.22, true, "side");
 
-    // Dorsal avionics spine & twin ventral rotary bomb-bay doors
+    // Dorsal avionics spine & ANIMATED OPENING TWIN VENTRAL ROTARY BOMB BAYS (Swings open in BOMB/AGM mode!)
     const spine = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.48, 18.5), matSwan);
     spine.position.set(0, 3.12, -1.8); exteriorGroup.add(spine);
-    const bayDoor = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.16, 12.2), matBodyAlt);
-    bayDoor.position.set(0, 0.22, -1.2); exteriorGroup.add(bayDoor);
+    const bayCavity = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.52, 11.4), matDark);
+    bayCavity.position.set(0, 0.46, -1.2); exteriorGroup.add(bayCavity);
+    // Visible internal rotary bomb drum loaded with 6× FAB-500M bombs inside the open bay!
+    if (bombBayRotary) {
+      const rotGrp = new THREE.Group();
+      rotGrp.position.set(0, 0.56, -1.2);
+      const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 9.8, 8), matTi);
+      axle.rotation.x = Math.PI * 0.5; rotGrp.add(axle);
+      const bGeo = new THREE.CylinderGeometry(0.18, 0.14, 2.3, 8);
+      bGeo.rotateX(Math.PI * 0.5);
+      for (let bi = 0; bi < 6; bi++) {
+        const ang = (bi / 6) * Math.PI * 2;
+        for (const bz of [-2.8, 2.4]) {
+          const bm = new THREE.Mesh(bGeo, matBodyAlt);
+          bm.position.set(Math.cos(ang) * 0.56, Math.sin(ang) * 0.56, bz);
+          rotGrp.add(bm);
+        }
+      }
+      exteriorGroup.add(rotGrp);
+      bombBayRotary.push(rotGrp);
+    }
+    if (bombBayDoors) {
+      for (const side of [-1, 1]) {
+        const piv = new THREE.Group();
+        piv.position.set(side * 1.12, 0.24, -1.2);
+        const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(1.10, 0.12, 11.6), matSwan);
+        doorLeaf.position.set(-side * 0.55, 0, 0);
+        piv.add(doorLeaf);
+        const innerRib = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.06, 11.2), matDark);
+        innerRib.position.set(-side * 0.55, 0.07, 0);
+        piv.add(innerRib);
+        exteriorGroup.add(piv);
+        bombBayDoors.push({ pivot: piv, side });
+      }
+    }
 
     // 2. Blended Wing-Glove Chines + Dramatic Swept Variable-Geometry Outer Wings (38m span)
     for (const s of [-1, 1]) {
@@ -143,18 +176,24 @@
       elevators.push({ mesh: elev, isCanard: false });
     }
 
-    // 4. Retractable Gear + Nav Lights + X-Ray
+    // 4. Retractable Gear + Nav Lights + Museum-Grade 4-Engine NK-32 + Rotary Bomb Bay X-Ray
     addOleoGear(0, 0.35, 11.8, 3.1, 0.54, true, "nose");
     addOleoGear(-3.3, 0.38, -2.4, 3.15, 0.64, true, "left");
     addOleoGear( 3.3, 0.38, -2.4, 3.15, 0.64, true, "right");
     addNavLights(19.6, 1.72, -9.4, -19.6, 9.8, 19.6, 1.0);
     addInternalXrayModules({
-      engType: "jet", twinEng: true, engX: 3.35, engR: 0.78, engLen: 6.4, engY: 0.84, engZ: -5.4,
-      fuelW: 3.6, fuelH: 0.95, fuelL: 12.2, fuelY: 1.5, fuelZ: 0.8, wingFuelSpan: 12.2,
+      engType: "afterburner", twinEng: true, engX: 3.35, engR: 0.62, engLen: 8.6, engY: 0.84, engZ: -4.2,
+      quadEngines: [
+        { x:  4.08, y: 0.84, z: -4.2, modKey: "engine1" },
+        { x:  2.62, y: 0.84, z: -4.2, modKey: "engine2" },
+        { x: -2.62, y: 0.84, z: -4.2, modKey: "engine3" },
+        { x: -4.08, y: 0.84, z: -4.2, modKey: "engine4" }
+      ],
+      fuelW: 3.4, fuelH: 0.88, fuelL: 12.6, fuelY: 2.05, fuelZ: 0.8, wingFuelSpan: 13.5,
       wing: { x0: 1.6, y: 1.7, z: 2.0, rootChord: 7.0, tipChord: 1.68, span: 19.2, sweep: 8.8 },
       tailFin: { twin: false, x: 0, y: 2.1, z: -14.8, h: 7.8, sweep: 4.6 },
-      sensorType: "aesa", radarZ: 17.8, radarY: 1.3, noseZ: 19.0, tailZ: -18.5,
-      bulkW: 1.85, bulkH: 1.45, bulkY: 1.58
+      sensorType: "aesa", radarZ: 17.8, radarY: 1.35, noseZ: 19.0, tailZ: -18.5,
+      bulkW: 2.15, bulkH: 1.48, bulkY: 1.68
     });
   });
 })();

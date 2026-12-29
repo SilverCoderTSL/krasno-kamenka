@@ -1257,6 +1257,18 @@ Object.assign(KK.PlaneManager.prototype, {
           const dRot = p.vtolMode ? -0.92 : 0;
           for (let k = 0; k < ud.vtolDoors.length; k++) ud.vtolDoors[k].rotation.x += (dRot - ud.vtolDoors[k].rotation.x) * Math.min(1, stepDt * 5.0);
         }
+        if (ud.bombBayDoors && ud.bombBayDoors.length > 0) {
+          if (p._bombBayTimer > 0) p._bombBayTimer = Math.max(0, p._bombBayTimer - stepDt);
+          const bayOpen = (p.weaponMode === "BOMB" || p.weaponMode === "AGM" || (p._bombBayTimer || 0) > 0);
+          for (let k = 0; k < ud.bombBayDoors.length; k++) {
+            const bd = ud.bombBayDoors[k];
+            const wantZ = bayOpen ? (bd.side * 1.48) : 0;
+            bd.pivot.rotation.z += (wantZ - bd.pivot.rotation.z) * Math.min(1, stepDt * 6.5);
+          }
+          if (ud.bombBayRotary && ud.bombBayRotary.length > 0 && bayOpen) {
+            for (let k = 0; k < ud.bombBayRotary.length; k++) ud.bombBayRotary[k].rotation.z += stepDt * 1.4;
+          }
+        }
         if (p.xrayOn) {
           // Bottom-anchored fuel drain (drops cleanly toward floor of center & swept wing bladders!)
           if (ud.fuelVisuals) {

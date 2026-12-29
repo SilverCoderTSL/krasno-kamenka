@@ -20,7 +20,7 @@
   KK.PlaneModels.register("k95_bomber", function build_k95_bomber(ctx) {
     const {
       exteriorGroup, matBodyAlt, matAcc, matDark, matChrome, matTi, matGlass, matRoundel,
-      ailerons, elevators, rudders, airbrakes,
+      ailerons, elevators, rudders, airbrakes, bombBayDoors, bombBayRotary,
       addOleoGear, addNavLights, addDetailedCockpit, addInternalXrayModules,
       addPropeller, addWingTrailingSurface, addFinTrailingRudder
     } = ctx;
@@ -141,18 +141,60 @@
       elevators.push({ mesh: elev, isCanard: false });
     }
 
-    // 4. Retractable Gear + Nav Lights + X-Ray
+    // 4. Animated Opening Ventral Bomb Bay Doors + Internal Rotary FAB-500 Drum (Opens in BOMB/AGM mode!)
+    const bayCavity = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.56, 8.8), matDark);
+    bayCavity.position.set(0, 0.44, 0.2); exteriorGroup.add(bayCavity);
+    if (bombBayRotary) {
+      const rotGrp = new THREE.Group();
+      rotGrp.position.set(0, 0.54, 0.2);
+      const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 7.6, 8), matTi);
+      axle.rotation.x = Math.PI * 0.5; rotGrp.add(axle);
+      const bGeo = new THREE.CylinderGeometry(0.17, 0.13, 2.2, 8);
+      bGeo.rotateX(Math.PI * 0.5);
+      for (let bi = 0; bi < 6; bi++) {
+        const ang = (bi / 6) * Math.PI * 2;
+        for (const bz of [-2.0, 2.0]) {
+          const bm = new THREE.Mesh(bGeo, matBodyAlt);
+          bm.position.set(Math.cos(ang) * 0.52, Math.sin(ang) * 0.52, bz);
+          rotGrp.add(bm);
+        }
+      }
+      exteriorGroup.add(rotGrp);
+      bombBayRotary.push(rotGrp);
+    }
+    if (bombBayDoors) {
+      for (const side of [-1, 1]) {
+        const piv = new THREE.Group();
+        piv.position.set(side * 1.06, 0.22, 0.2);
+        const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.11, 9.0), matBear);
+        doorLeaf.position.set(-side * 0.52, 0, 0);
+        piv.add(doorLeaf);
+        const innerRib = new THREE.Mesh(new THREE.BoxGeometry(0.90, 0.06, 8.6), matDark);
+        innerRib.position.set(-side * 0.52, 0.06, 0);
+        piv.add(innerRib);
+        exteriorGroup.add(piv);
+        bombBayDoors.push({ pivot: piv, side });
+      }
+    }
+
+    // 5. Retractable Gear + Nav Lights + Museum-Grade 4-Engine NK-12 Turboprop + Bomb Bay X-Ray
     addOleoGear(0, 0.35, 13.4, 3.05, 0.52, true, "nose");
     addOleoGear(-5.2, 0.40, 0.6, 3.15, 0.62, true, "left");
     addOleoGear( 5.2, 0.40, 0.6, 3.15, 0.62, true, "right");
     addNavLights(20.9, 2.22, -5.8, -19.0, 9.6, 18.6, 1.0);
     addInternalXrayModules({
-      engType: "radial", twinEng: true, engX: 5.2, engR: 0.66, engLen: 4.2, engY: 1.92, engZ: 2.8,
-      fuelW: 2.8, fuelH: 0.9, fuelL: 11.5, fuelY: 1.5, fuelZ: 0.2, wingFuelSpan: 14.0,
+      engType: "turboprop", twinEng: true, engX: 5.2, engR: 0.62, engLen: 6.2, engY: 1.92, engZ: 3.5,
+      quadEngines: [
+        { x:  10.8, y: 1.92, z:  0.9, modKey: "engine1" },
+        { x:   5.2, y: 1.92, z:  3.5, modKey: "engine2" },
+        { x:  -5.2, y: 1.92, z:  3.5, modKey: "engine3" },
+        { x: -10.8, y: 1.92, z:  0.9, modKey: "engine4" }
+      ],
+      fuelW: 2.6, fuelH: 0.85, fuelL: 11.8, fuelY: 2.15, fuelZ: 0.2, wingFuelSpan: 15.2,
       wing: { x0: 1.5, y: 2.2, z: 2.6, rootChord: 5.3, tipChord: 1.65, span: 20.8, sweep: 8.6 },
       tailFin: { twin: false, x: 0, y: 2.4, z: -14.6, h: 7.4, sweep: 3.9 },
-      sensorType: "aesa", radarZ: 15.9, radarY: 0.8, noseZ: 18.4, tailZ: -18.4,
-      bulkW: 1.45, bulkH: 1.45, bulkY: 1.75
+      sensorType: "aesa", radarZ: 15.9, radarY: 0.85, noseZ: 18.4, tailZ: -18.4,
+      bulkW: 1.52, bulkH: 1.52, bulkY: 1.76
     });
   });
 })();
