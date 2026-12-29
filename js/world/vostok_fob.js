@@ -54,21 +54,48 @@ KK.VostokFobSystem = class VostokFobSystem {
   _getMats() {
     if (this._mats) return this._mats;
     this._mats = {
-      conc:   new THREE.MeshStandardMaterial({ color: 0x6b747d, roughness: 0.90 }),
-      olive:  new THREE.MeshStandardMaterial({ color: 0x3b4d38, roughness: 0.78, metalness: 0.25 }),
-      steel:  new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.50, metalness: 0.65 }),
-      white:  new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.45, metalness: 0.30 }),
-      char:   new THREE.MeshStandardMaterial({ color: 0x16171a, roughness: 0.96, metalness: 0.08 }),
-      green:  new THREE.MeshBasicMaterial({ color: 0x22c55e }),
-      cyan:   new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
-      amber:  new THREE.MeshBasicMaterial({ color: 0xf59e0b }),
-      tracer: new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
+      conc:    new THREE.MeshStandardMaterial({ color: 0x6b747d, roughness: 0.90 }),
+      concDk:  new THREE.MeshStandardMaterial({ color: 0x47505a, roughness: 0.92 }),
+      olive:   new THREE.MeshStandardMaterial({ color: 0x3b4d38, roughness: 0.76, metalness: 0.28 }),
+      oliveDk: new THREE.MeshStandardMaterial({ color: 0x263324, roughness: 0.80, metalness: 0.32 }),
+      steel:   new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.46, metalness: 0.72 }),
+      gun:     new THREE.MeshStandardMaterial({ color: 0x1f252c, roughness: 0.36, metalness: 0.82 }),
+      chrome:  new THREE.MeshStandardMaterial({ color: 0xd0d8e0, roughness: 0.20, metalness: 0.92 }),
+      white:   new THREE.MeshStandardMaterial({ color: 0xe2eaf2, roughness: 0.42, metalness: 0.24 }),
+      sand:    new THREE.MeshStandardMaterial({ color: 0x8c7b5c, roughness: 0.94, metalness: 0.04 }),
+      hazard:  new THREE.MeshStandardMaterial({ color: 0xd99b26, roughness: 0.65, metalness: 0.15 }),
+      optic:   new THREE.MeshStandardMaterial({ color: 0x0b241c, emissive: 0x0e4d3a, emissiveIntensity: 0.55, roughness: 0.12, metalness: 0.88 }),
+      char:    new THREE.MeshStandardMaterial({ color: 0x16171a, roughness: 0.96, metalness: 0.08 }),
+      green:   new THREE.MeshBasicMaterial({ color: 0x22c55e }),
+      cyan:    new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
+      amber:   new THREE.MeshBasicMaterial({ color: 0xf59e0b }),
+      redL:    new THREE.MeshBasicMaterial({ color: 0xef4444 }),
+      tracer:  new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
     };
     return this._mats;
   }
 
   _buildFob() {
     const m = this._getMats();
+    const addBox = (p, w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
+      const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      o.position.set(x, y, z);
+      if (rx) o.rotation.x = rx;
+      if (ry) o.rotation.y = ry;
+      if (rz) o.rotation.z = rz;
+      p.add(o);
+      return o;
+    };
+    const addCyl = (p, rt, rb, h, seg, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
+      const o = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat);
+      o.position.set(x, y, z);
+      if (rx) o.rotation.x = rx;
+      if (ry) o.rotation.y = ry;
+      if (rz) o.rotation.z = rz;
+      p.add(o);
+      return o;
+    };
+
     const addFac = (cfg) => {
       const gx = this.cx + cfg.dx;
       const gz = this.cz + cfg.dz;
@@ -77,13 +104,28 @@ KK.VostokFobSystem = class VostokFobSystem {
       grp.position.set(gx - this.cx, gy, gz - this.cz);
       const skip = new Set();
 
-      // Reinforced concrete revetment pad
-      const pad = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 8.2, 2.2, 10), m.conc);
-      pad.position.y = 0.6;
-      grp.add(pad);
+      // Reinforced Octagonal Concrete Revetment Pad + Blast Walls + Sandbag Berm + Hazard Trim
+      addCyl(grp, 7.6, 8.6, 1.8, 8, m.conc,   0, 0.5, 0);
+      addCyl(grp, 7.2, 7.4, 0.25, 8, m.concDk, 0, 1.48, 0);
+      addCyl(grp, 2.7, 3.0, 0.45, 12, m.steel, 0, 1.72, 0);
+      // 6 perimeter concrete blast-wall segments (leaving entry gap at rear)
+      for (let w = 0; w < 6; w++) {
+        const a = (w - 2.5) * 0.88;
+        const wx = Math.sin(a) * 7.1, wz = Math.cos(a) * 7.1;
+        addBox(grp, 3.8, 1.65, 0.62, m.conc,   wx, 2.15, wz, 0, a, 0);
+        addBox(grp, 3.85, 0.16, 0.70, m.hazard, wx, 3.02, wz, 0, a, 0);
+        addBox(grp, 3.2, 0.75, 0.78, m.sand,   Math.sin(a) * 7.85, 1.72, Math.cos(a) * 7.85, 0, a, 0);
+      }
+      // Side ammo / power generator cabinet + corner floodlight posts
+      addBox(grp, 1.6, 1.2, 1.1, m.oliveDk, -4.6, 2.1, -3.2);
+      addBox(grp, 1.2, 0.85, 0.9, m.olive,   4.4, 1.9, -3.4);
+      for (const sx of [-5.2, 5.2]) {
+        addCyl(grp, 0.08, 0.10, 4.2, 6, m.steel, sx, 3.5, -4.2);
+        addBox(grp, 0.55, 0.28, 0.32, m.white, sx, 5.6, -4.1, 0.35, 0, 0);
+      }
 
       const turret = new THREE.Group();
-      turret.position.y = 1.8;
+      turret.position.y = 1.85;
       grp.add(turret);
       skip.add(turret);
 
@@ -91,55 +133,140 @@ KK.VostokFobSystem = class VostokFobSystem {
       let radarDish = null;
 
       if (cfg.kind === "ciws") {
-        // AK-630M / Phalanx Allied Point-Defense CIWS
-        const base = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 2.1, 2.4, 10), m.olive);
-        base.position.y = 1.2; turret.add(base);
-        const dome = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.25, 2.6, 10), m.white);
-        dome.position.set(0, 3.4, -0.2); turret.add(dome);
-        const cap = new THREE.Mesh(new THREE.SphereGeometry(1.15, 10, 8), m.white);
-        cap.position.set(0, 4.7, -0.2); turret.add(cap);
+        // Detailed AK-630M / Centurion C-RAM Point-Defense CIWS:
+        // Armored pedestal + cylindrical ammo feed drum + Ku-band tracking radome + EO/IR ball + 6-barrel 30mm gatling!
+        addCyl(turret, 1.95, 2.35, 0.55, 14, m.steel,   0, 0.28, 0);
+        addCyl(turret, 1.65, 1.85, 1.95, 14, m.olive,   0, 1.48, 0);
+        // Side armored gun trunnion cheeks + heavy cylindrical 30mm ammo drum under-mount
+        for (const sx of [-1.25, 1.25]) {
+          addBox(turret, 0.42, 1.65, 1.55, m.oliveDk, sx, 2.05, 0.15);
+        }
+        addCyl(turret, 0.92, 0.92, 1.45, 12, m.oliveDk, 0, 1.45, -1.15, 0, 0, Math.PI * 0.5);
+        addBox(turret, 0.65, 0.55, 0.95, m.steel,       0, 2.05, -0.55); // Ammo feed chute
+        // Iconic White Tall Ku-Band Search/Track Radome (stepped collar + dome + dark nose cap)
+        addCyl(turret, 1.28, 1.42, 0.42, 14, m.steel, 0, 2.58, -0.22);
+        addCyl(turret, 1.12, 1.22, 2.35, 14, m.white, 0, 3.92, -0.22);
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(1.12, 14, 10), m.white);
+        cap.position.set(0, 5.10, -0.22); turret.add(cap);
+        addCyl(turret, 1.18, 1.18, 0.14, 14, m.steel, 0, 4.95, -0.22);
+        // Side FLIR / Optical Tracking Sensor Ball
+        addBox(turret, 0.55, 0.24, 0.55, m.steel, 1.52, 2.85, 0.45);
+        const eoBall = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), m.gun);
+        eoBall.position.set(1.62, 3.22, 0.52); turret.add(eoBall);
+        addBox(turret, 0.24, 0.20, 0.12, m.optic, 1.62, 3.22, 0.92);
 
+        // Elevating 6-Barrel 30mm AO-18 Rotary Gatling Cluster + Binder Rings + Armored Cradle
         barrelPiv = new THREE.Group();
-        barrelPiv.position.set(0, 2.6, 0.9);
+        barrelPiv.position.set(0, 2.55, 0.92);
         turret.add(barrelPiv);
-        const gun = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 4.2, 8), m.steel);
-        gun.rotation.x = Math.PI * 0.5;
-        gun.position.z = 2.1;
-        barrelPiv.add(gun);
+        addBox(barrelPiv, 1.15, 0.96, 1.45, m.gun, 0, 0, 0.35);
+        addCyl(barrelPiv, 0.44, 0.48, 0.55, 12, m.steel, 0, 0, 1.25, Math.PI * 0.5, 0, 0);
+        // 6 individual rotary barrels arranged in a tight ring
+        for (let b = 0; b < 6; b++) {
+          const ba = (b / 6) * Math.PI * 2;
+          addCyl(barrelPiv, 0.055, 0.062, 3.85, 6, m.gun, Math.cos(ba) * 0.19, Math.sin(ba) * 0.19, 3.15, Math.PI * 0.5, 0, 0);
+        }
+        // 3 barrel clamping binder rings + flared muzzle collar
+        for (const bz of [2.15, 3.45, 4.65]) {
+          addCyl(barrelPiv, 0.29, 0.29, 0.14, 12, m.steel, 0, 0, bz, Math.PI * 0.5, 0, 0);
+        }
+        addCyl(barrelPiv, 0.33, 0.29, 0.26, 12, m.gun, 0, 0, 4.98, Math.PI * 0.5, 0, 0);
       } else if (cfg.kind === "ew_radar") {
-        // Allied Early-Warning Phased-Array Radar Tower
-        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.8, 12.5, 8), m.steel);
-        mast.position.y = 6.2; grp.add(mast);
-        const cab = new THREE.Mesh(new THREE.BoxGeometry(5.2, 2.8, 4.4), m.olive);
-        cab.position.set(0, 1.8, -1.5); grp.add(cab);
+        // Detailed Allied Nebo-M / 55Zh6U Early-Warning Phased-Array Radar Complex:
+        // Equipment shelter bunker + AC louvers + 4-legged steel lattice mast + rotating 3D AESA array!
+        addBox(grp, 5.8, 2.8, 4.6, m.olive,   0, 2.85, -1.8);
+        addBox(grp, 6.1, 0.28, 4.9, m.steel,  0, 4.35, -1.8);
+        addBox(grp, 1.2, 2.0, 0.16, m.oliveDk, 0, 2.55, 0.52); // Armored shelter door
+        for (const sx of [-2.95, 2.95]) {
+          addBox(grp, 0.24, 1.15, 1.8, m.gun, sx, 3.1, -1.8); // Cooling louvers
+        }
+        // 4-legged tapered steel lattice radar tower (from Y=1.8 to Y=13.4)
+        const baseW = 3.2, topW = 1.35, baseY = 1.8, topY = 13.4, mh = topY - baseY;
+        for (const sx of [-1, 1]) {
+          for (const sz of [-1, 1]) {
+            const dx = (topW - baseW) * 0.5 * sx;
+            const dz = (topW - baseW) * 0.5 * sz;
+            const legLen = Math.hypot(dx, mh, dz);
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, legLen, 6), m.steel);
+            leg.position.set((baseW + topW) * 0.25 * sx, baseY + mh * 0.5, 1.2 + (baseW + topW) * 0.25 * sz);
+            leg.rotation.z = Math.atan2(-dx, mh);
+            leg.rotation.x = Math.atan2(dz, mh);
+            grp.add(leg);
+          }
+        }
+        for (let t = 0.26; t <= 0.98; t += 0.24) {
+          const w = baseW + (topW - baseW) * t;
+          addBox(grp, w + 0.35, 0.22, w + 0.35, m.oliveDk, 0, baseY + mh * t, 1.2);
+        }
 
+        // Rotating 3D AESA Early-Warning Radar Array + IFF Bar + Rear Transmitter Housing
         radarDish = new THREE.Group();
-        radarDish.position.y = 13.0;
+        radarDish.position.set(0, 14.3, 1.2);
         grp.add(radarDish);
         skip.add(radarDish);
-        const panel = new THREE.Mesh(new THREE.BoxGeometry(7.2, 3.0, 0.55), m.white);
-        radarDish.add(panel);
-        const strip = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.35, 0.62), m.cyan);
-        radarDish.add(strip);
-      } else if (cfg.kind === "sam") {
-        // Allied Tor/Pantsir Short-Range SAM Pad
-        const hull = new THREE.Mesh(new THREE.BoxGeometry(5.8, 2.6, 6.8), m.olive);
-        hull.position.y = 1.4; turret.add(hull);
-        barrelPiv = new THREE.Group();
-        barrelPiv.position.set(0, 3.1, 0);
-        turret.add(barrelPiv);
-        for (const sx of [-2.4, 2.4]) {
-          const pod = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.5, 4.4), m.steel);
-          pod.position.set(sx, 0.4, 0.2);
-          barrelPiv.add(pod);
+        addCyl(radarDish, 0.55, 0.72, 1.4, 10, m.steel, 0, -0.65, 0);
+        addBox(radarDish, 8.4, 3.4, 0.55, m.white,   0, 0.65, 0.25);
+        addBox(radarDish, 7.6, 2.8, 0.75, m.oliveDk, 0, 0.65, -0.35); // Rear transceiver housing
+        // Horizontal dipole ribs + glowing cyan phased-array emitter strips
+        for (let r = -1; r <= 1; r++) {
+          addBox(radarDish, 8.0, 0.24, 0.62, m.cyan, 0, 0.65 + r * 0.92, 0.30);
         }
-        radarDish = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.1, 0.35), m.white);
-        radarDish.position.set(0, 4.4, -1.2);
+        for (let c = -3; c <= 3; c++) {
+          addBox(radarDish, 0.14, 3.2, 0.64, m.steel, c * 1.15, 0.65, 0.28);
+        }
+        // Top IFF interrogator bar
+        addBox(radarDish, 5.2, 0.38, 0.38, m.steel, 0, 2.65, 0.25);
+        addBox(radarDish, 4.8, 0.16, 0.44, m.amber, 0, 2.65, 0.28);
+      } else if (cfg.kind === "sam") {
+        // Detailed Allied Tor-M2 / Pantsir Hybrid Short-Range SAM Complex:
+        // Sloped armored turret + twin 6-tube (12×) flanged SAM canisters + hydraulic lift rams + dual radars!
+        addCyl(turret, 2.45, 2.75, 0.52, 16, m.steel, 0, 0.26, 0);
+        addBox(turret, 5.2, 2.25, 6.2, m.olive,   0, 1.55, -0.15);
+        addBox(turret, 4.6, 1.25, 1.35, m.olive,  0, 1.35,  3.15, 0.32, 0, 0); // Sloped front armor
+        addBox(turret, 4.8, 0.45, 5.4, m.oliveDk, 0, 2.82, -0.15);
+        // Side armored equipment lockers + EO/IR target acquisition ball
+        for (const sx of [-2.72, 2.72]) {
+          addBox(turret, 0.28, 1.45, 4.6, m.oliveDk, sx, 1.45, -0.25);
+        }
+        addBox(turret, 0.95, 0.85, 0.95, m.oliveDk, -1.65, 3.25, 1.95);
+        addBox(turret, 0.62, 0.42, 0.16, m.optic,   -1.65, 3.28, 2.45);
+        // Forward Engagement Phased-Array Dome
+        const engDome = new THREE.Mesh(new THREE.SphereGeometry(0.95, 12, 10), m.white);
+        engDome.position.set(0, 3.35, 1.85); turret.add(engDome);
+        addCyl(turret, 1.02, 1.12, 0.35, 12, m.steel, 0, 2.95, 1.85);
+
+        // Elevating Twin 6-Tube (12×) Cylindrical SAM Launcher Pods + Missile Nosecones + Chrome Lift Rams
+        barrelPiv = new THREE.Group();
+        barrelPiv.position.set(0, 2.95, -0.15);
+        turret.add(barrelPiv);
+        for (const sx of [-3.35, 3.35]) {
+          addBox(barrelPiv, 1.48, 1.68, 3.45, m.oliveDk, sx, 0.45, -0.15);
+          addCyl(barrelPiv, 0.16, 0.18, 1.85, 8, m.chrome, sx * 0.72, -0.45, 1.15, -0.35, 0, 0);
+          for (let r = 0; r < 3; r++) {
+            for (let c = 0; c < 2; c++) {
+              const tx = sx + (c - 0.5) * 0.56;
+              const ty = -0.12 + r * 0.56;
+              addCyl(barrelPiv, 0.22, 0.24, 4.95, 10, m.olive, tx, ty, 0.15, Math.PI * 0.5, 0, 0);
+              addCyl(barrelPiv, 0.25, 0.25, 0.20, 10, m.steel, tx, ty, 2.52, Math.PI * 0.5, 0, 0);
+              const cone = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.48, 8), m.white);
+              cone.rotation.x = Math.PI * 0.5;
+              cone.position.set(tx, ty, 2.74);
+              barrelPiv.add(cone);
+            }
+          }
+        }
+        // Rotating Rear PESA Acquisition Radar Bar
+        radarDish = new THREE.Group();
+        radarDish.position.set(0, 4.45, -2.05);
         turret.add(radarDish);
+        addCyl(radarDish, 0.28, 0.38, 1.45, 8, m.steel, 0, -0.72, 0);
+        addBox(radarDish, 4.4, 1.35, 0.42, m.white, 0, 0.25, 0.12);
+        addBox(radarDish, 4.0, 0.24, 0.48, m.cyan,  0, 0.25, 0.18);
+        addBox(radarDish, 3.6, 0.95, 0.45, m.oliveDk, 0, 0.25, -0.22);
       }
 
-      const led = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 8), m.green);
-      led.position.set(0, cfg.kind === "ew_radar" ? 15.2 : 5.8, 0);
+      const led = new THREE.Mesh(new THREE.SphereGeometry(0.48, 8, 8), m.green);
+      led.position.set(0, cfg.kind === "ew_radar" ? 17.6 : (cfg.kind === "ciws" ? 7.8 : 7.4), cfg.kind === "ew_radar" ? 1.2 : 0);
       grp.add(led);
       skip.add(led);
 
@@ -190,16 +317,36 @@ KK.VostokFobSystem = class VostokFobSystem {
     const ty = this._groundY(tx, tz);
     const tGrp = new THREE.Group();
     tGrp.position.set(tx - this.cx, ty, tz - this.cz);
-    const bunker = new THREE.Mesh(new THREE.BoxGeometry(10.5, 4.4, 8.2), m.conc);
-    bunker.position.y = 2.0; tGrp.add(bunker);
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.8, 9.0), m.steel);
-    roof.position.y = 4.4; tGrp.add(roof);
-    const consoleBox = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.8, 0.7), m.cyan);
-    consoleBox.position.set(0, 1.6, 4.25); tGrp.add(consoleBox);
-    const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 8.5, 6), m.steel);
-    beacon.position.set(3.8, 8.2, -2.5); tGrp.add(beacon);
+    // Concrete foundation slab + fortified main bunker + steel overhang roof
+    addBox(tGrp, 13.5, 0.8, 11.2, m.concDk, 0, 0.2, 0);
+    addBox(tGrp, 11.2, 4.4, 8.6,  m.conc,   0, 2.5, 0);
+    addBox(tGrp, 12.2, 0.85, 9.6, m.steel,  0, 4.95, 0);
+    // Sandbagged roof parapet + reinforced wall buttresses
+    for (const sx of [-5.2, 0, 5.2]) {
+      addBox(tGrp, 0.75, 4.4, 0.95, m.concDk, sx, 2.5,  4.45);
+      addBox(tGrp, 0.75, 4.4, 0.95, m.concDk, sx, 2.5, -4.45);
+    }
+    addBox(tGrp, 11.8, 0.65, 0.75, m.sand, 0, 5.65,  4.35);
+    addBox(tGrp, 11.8, 0.65, 0.75, m.sand, 0, 5.65, -4.35);
+    // Recessed steel blast door + illuminated cyan tactical terminal kiosk
+    addBox(tGrp, 2.2, 3.0, 0.35, m.steel, -3.0, 2.0, 4.32);
+    addBox(tGrp, 3.2, 2.4, 0.75, m.gun,    1.2, 1.85, 4.45);
+    addBox(tGrp, 2.7, 1.5, 0.14, m.cyan,   1.2, 2.05, 4.82);
+    addBox(tGrp, 2.7, 0.16, 0.20, m.amber, 1.2, 1.12, 4.82);
+    // Rooftop Satellite Dish + Tall Lattice Comm Beacon Mast
+    addCyl(tGrp, 0.25, 0.35, 1.6, 8, m.steel, -3.2, 6.1, -1.8);
+    const satDish = new THREE.Mesh(new THREE.CylinderGeometry(1.65, 0.35, 0.65, 14), m.white);
+    satDish.position.set(-3.2, 7.1, -1.5); satDish.rotation.x = 0.65; tGrp.add(satDish);
+    addCyl(tGrp, 0.16, 0.28, 9.5, 6, m.steel, 4.0, 9.6, -2.6);
+    addBox(tGrp, 2.6, 0.14, 0.14, m.steel, 4.0, 12.2, -2.6);
     const tip = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), m.cyan);
-    tip.position.set(3.8, 12.6, -2.5); tGrp.add(tip);
+    tip.position.set(4.0, 14.5, -2.6); tGrp.add(tip);
+    // Exterior olive ammo/fuel supply pallets
+    addBox(tGrp, 2.2, 1.05, 1.8, m.olive,  6.4, 1.05, 2.2);
+    addBox(tGrp, 2.2, 0.95, 1.8, m.oliveDk, 6.4, 2.05, 2.2);
+    for (const dx of [-0.5, 0.5]) {
+      addCyl(tGrp, 0.38, 0.38, 1.15, 8, m.hazard, -6.5 + dx, 1.1, 2.4);
+    }
     if (KK.mergeStaticGroup) KK.mergeStaticGroup(tGrp, null, { castShadow: false, receiveShadow: true });
     this.root.add(tGrp);
 
@@ -209,22 +356,62 @@ KK.VostokFobSystem = class VostokFobSystem {
   _buildAiAwacsMesh() {
     const m = this._getMats();
     const g = new THREE.Group();
-    const fuse = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.9, 34, 10), m.white);
-    fuse.rotation.x = Math.PI * 0.5; g.add(fuse);
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(1.7, 6.2, 10), m.white);
-    nose.rotation.x = Math.PI * 0.5; nose.position.z = 20.0; g.add(nose);
-    const wing = new THREE.Mesh(new THREE.BoxGeometry(38, 0.65, 6.2), m.white);
-    wing.position.set(0, 0.8, -1.0); g.add(wing);
-    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.65, 8.8, 5.2), m.white);
-    tail.position.set(0, 4.6, -14.5); g.add(tail);
-    const hStab = new THREE.Mesh(new THREE.BoxGeometry(13.5, 0.45, 3.2), m.white);
-    hStab.position.set(0, 8.6, -15.2); g.add(hStab);
-    const pylon = new THREE.Mesh(new THREE.BoxGeometry(1.2, 3.4, 2.2), m.steel);
-    pylon.position.set(0, 3.0, -3.2); g.add(pylon);
-    const dish = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.2, 0.75, 16), m.steel);
-    dish.position.set(0, 5.0, -3.2); g.add(dish);
-    const rim = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.35, 0.9), m.cyan);
-    dish.add(rim);
+    const addBox = (p, w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
+      const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      o.position.set(x, y, z);
+      if (rx) o.rotation.x = rx;
+      if (ry) o.rotation.y = ry;
+      if (rz) o.rotation.z = rz;
+      p.add(o);
+      return o;
+    };
+    const addCyl = (p, rt, rb, h, seg, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
+      const o = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat);
+      o.position.set(x, y, z);
+      if (rx) o.rotation.x = rx;
+      if (ry) o.rotation.y = ry;
+      if (rz) o.rotation.z = rz;
+      p.add(o);
+      return o;
+    };
+
+    // Detailed A-50 / A-140M "Mainstay" Allied AI AWACS:
+    // Tapered fuselage + glazed cockpit + nose radome + swept high wings + 4 turbofan pods + T-tail + rotating rotodome!
+    addCyl(g, 1.85, 1.95, 32.0, 14, m.white, 0, 0, 0, Math.PI * 0.5, 0, 0);
+    addCyl(g, 0.95, 1.85, 5.8,  14, m.white, 0, -0.15, 18.8, Math.PI * 0.5, 0, 0);
+    const noseCap = new THREE.Mesh(new THREE.SphereGeometry(0.96, 12, 10), m.steel);
+    noseCap.scale.set(1, 1, 1.6); noseCap.position.set(0, -0.25, 21.8); g.add(noseCap);
+    // Glazed dark cockpit windshield wrap
+    addBox(g, 2.35, 0.85, 2.4, m.optic, 0, 0.72, 17.6, 0.24, 0, 0);
+    // Tapered tail cone + dorsal avionics spine
+    addCyl(g, 1.85, 0.45, 9.2, 12, m.white, 0, 0.45, -20.2, Math.PI * 0.5, 0, 0);
+    addBox(g, 1.15, 0.75, 22.0, m.steel, 0, 2.05, -2.5);
+    // Swept high-mounted main wings + 4 underwing turbofan pods + wingtip nav lights
+    for (const sx of [-1, 1]) {
+      addBox(g, 22.0, 0.62, 5.8, m.white, sx * 10.6, 1.25, -2.2, 0, sx * -0.24, sx * -0.04);
+      addBox(g, 0.65, 0.45, 2.2, sx < 0 ? m.redL : m.green, sx * 21.6, 0.85, -5.0);
+      for (const [ex, ez] of [[6.8, -0.4], [13.2, -2.2]]) {
+        addBox(g, 0.52, 1.45, 2.8, m.steel, sx * ex, 0.45, ez); // Pylon
+        addCyl(g, 0.95, 0.88, 4.8, 12, m.white, sx * ex, -0.45, ez + 0.5, Math.PI * 0.5, 0, 0);
+        addCyl(g, 0.78, 0.78, 0.35, 10, m.gun,  sx * ex, -0.45, ez + 2.9, Math.PI * 0.5, 0, 0);
+        addCyl(g, 0.68, 0.82, 0.95, 10, m.steel, sx * ex, -0.45, ez - 2.1, Math.PI * 0.5, 0, 0);
+      }
+    }
+    // Swept T-Tail vertical fin + high horizontal stabilizer
+    addBox(g, 0.72, 9.8, 6.2, m.white, 0, 5.2, -19.2, -0.24, 0, 0);
+    addBox(g, 15.6, 0.48, 3.6, m.white, 0, 9.6, -21.2);
+    // Twin angled rotodome support struts + rotating 10.8m Shmel-M AESA Saucer Radome
+    for (const sx of [-1.45, 1.45]) {
+      addBox(g, 0.48, 4.4, 2.6, m.steel, sx, 3.2, -5.2, 0, 0, sx * -0.18);
+    }
+    const dish = new THREE.Group();
+    dish.position.set(0, 5.65, -5.2);
+    addCyl(dish, 5.4, 5.4, 0.85, 20, m.white, 0, 0, 0);
+    addCyl(dish, 4.6, 5.4, 0.42, 20, m.steel, 0, 0.55, 0);
+    addBox(dish, 10.6, 0.48, 1.35, m.gun,  0, 0.05, 0);
+    addBox(dish, 10.2, 0.24, 0.45, m.cyan, 0, 0.12, 0.62);
+    g.add(dish);
+    if (KK.mergeStaticGroup) KK.mergeStaticGroup(g, new Set([dish]), { castShadow: false, receiveShadow: false });
     this.aiAwacs.mesh = g;
     this.aiAwacs.dish = dish;
     this.scene.add(g);
