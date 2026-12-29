@@ -24,7 +24,10 @@ KK.UIManager = class UIManager {
     this._lanUserCollapsedOnline = false;
     this._lanLastOnline = false;
     this._quickHelpOpen = false;
-    this._chatExpanded = false;
+    this._chatExpanded = true;
+    this._chatChannel = "all"; // all | radio | log
+    this._chatEntries = [];
+    this._chatUnread = { radio: 0, log: 0 };
     this._loadHudPrefs();
     this._bindButtons();
     this.mapCtrl = KK.MapController ? new KK.MapController(game, this) : null;
@@ -93,7 +96,17 @@ KK.UIManager = class UIManager {
     const box = this._getEl("chat-box");
     if (box) box.classList.toggle("chat-collapsed", !next);
     const lbl = this._getEl("chat-toggle-lbl");
-    if (lbl) lbl.textContent = next ? "RADIO CHAT ▾" : "RADIO [ENTER]";
+    if (lbl) lbl.textContent = next ? "RADIO ▾" : "RADIO [ENTER]";
+    if (next) {
+      if (this._chatChannel === "all") {
+        this._chatUnread.radio = 0;
+        this._chatUnread.log = 0;
+      } else if (this._chatUnread[this._chatChannel] !== undefined) {
+        this._chatUnread[this._chatChannel] = 0;
+      }
+      this._updateChatBadges();
+      this._renderChatLog();
+    }
   }
 
   _getEl(id) {
@@ -149,6 +162,20 @@ KK.UIManager = class UIManager {
     if (q("btn-close-modal")) q("btn-close-modal").onclick = () => this.closeModal();
     if (q("btn-chat-toggle")) q("btn-chat-toggle").onclick = (e) => {
       this.toggleChatPanel();
+      if (e && e.currentTarget) e.currentTarget.blur();
+    };
+    document.querySelectorAll(".chat-tab-btn").forEach((btn) => {
+      btn.onclick = (e) => {
+        this.setChatChannel(btn.dataset.ch || "all");
+        if (e && e.currentTarget) e.currentTarget.blur();
+      };
+    });
+    if (q("btn-chat-copy")) q("btn-chat-copy").onclick = (e) => {
+      this.copyChatLog();
+      if (e && e.currentTarget) e.currentTarget.blur();
+    };
+    if (q("btn-chat-clear")) q("btn-chat-clear").onclick = (e) => {
+      this.clearChatLog();
       if (e && e.currentTarget) e.currentTarget.blur();
     };
 
@@ -417,25 +444,172 @@ KK.UIManager = class UIManager {
 
   }
 
+  _fmtLogTime(dateObj = new Date()) {
+    const pad = (n) => (n < 10 ? "0" + n : "" + n);
+    return `${pad(dateObj.getHours())}:${pad(dateObj.getMinutes())}:${pad(dateObj.getSeconds())}`;
+  }
+
+  _updateChatBadges() {
+    const rBadge = this._getEl("chat-badge-radio");
+    const lBadge = this._getEl("chat-badge-log");
+    const cBadge = this._getEl("chat-collapsed-badge");
+    const rCnt = this._chatUnread ? (this._chatUnread.radio || 0) : 0;
+    const lCnt = this._chatUnread ? (this._chatUnread.log || 0) : 0;
+    if (rBadge) {
+      rBadge.textContent = rCnt > 99 ? "99+" : String(rCnt);
+      rBadge.classList.toggle("hidden", rCnt <= 0);
+    }
+    if (lBadge) {
+      lBadge.textContent = lCnt > 99 ? "99+" : String(lCnt);
+      lBadge.classList.toggle("hidden", lCnt <= 0);
+    }
+    if (cBadge) {
+      const tot = rCnt + lCnt;
+      cBadge.textContent = tot > 99 ? "99+" : String(tot);
+      cBadge.classList.toggle("hidden", this._chatExpanded || tot <= 0);
+    }
+  }
+
+  setChatChannel(ch) {
+    const valid = (ch === "radio" || ch === "log") ? ch : "all";
+    this._chatChannel = valid;
+    document.querySelectorAll(".chat-tab-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.ch === valid);
+    });
+    if (valid === "all") {
+      this._chatUnread.radio = 0;
+      this._chatUnread.log = 0;
+    } else if (this._chatUnread && this._chatUnread[valid] !== undefined) {
+      this._chatUnread[valid] = 0;
+    }
+    this._updateChatBadges();
+    this._renderChatLog();
+  }
+
+  _createChatLineEl(entry) {
+    const div = document.createElement("div");
+    div.className = entry.cls;
+    const ts = document.createElement("span");
+    ts.className = "chat-ts";
+    ts.textContent = `[${entry.ts}]`;
+    const tag = document.createElement("span");
+    tag.className = "chat-tag";
+    tag.textContent = `[${entry.sender}]`;
+    const body = document.createTextNode(entry.text);
+    div.appendChild(ts);
+    div.appendChild(tag);
+    div.appendChild(body);
+    return div;
+  }
+
+  _renderChatLog() {
+    const log = document.getElementById("chat-log");
+    if (!log) return;
+    const ch = this._chatChannel || "all";
+    log.textContent = "";
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < this._chatEntries.length; i++) {
+      const e = this._chatEntries[i];
+      if (ch !== "all" && e.channel !== ch) continue;
+      frag.appendChild(this._createChatLineEl(e));
+    }
+    log.appendChild(frag);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  _pushChatEntry(channel, sender, text, opts = {}) {
+    if (!this._chatEntries) this._chatEntries = [];
+    const ts = this._fmtLogTime();
+    let cls = "chat-line";
+    if (channel === "log") cls += opts.isWarn ? " log-warn" : " log-info";
+    else if (opts.isSystem) cls += " sys";
+    const entry = { channel, sender: String(sender || "LOG"), text: String(text || ""), ts, cls };
+    this._chatEntries.push(entry);
+    if (this._chatEntries.length > 150) this._chatEntries.shift();
+
+    const activeCh = this._chatChannel || "all";
+    const visibleNow = this._chatExpanded && (activeCh === "all" || activeCh === channel);
+    if (visibleNow) {
+      const log = document.getElementById("chat-log");
+      if (log) {
+        const atBottom = (log.scrollHeight - log.scrollTop - log.clientHeight) < 36;
+        log.appendChild(this._createChatLineEl(entry));
+        while (log.children.length > 150) log.removeChild(log.firstChild);
+        if (atBottom) log.scrollTop = log.scrollHeight;
+      }
+    } else {
+      if (!this._chatUnread) this._chatUnread = { radio: 0, log: 0 };
+      this._chatUnread[channel] = (this._chatUnread[channel] || 0) + 1;
+      this._updateChatBadges();
+    }
+  }
+
+  copyChatLog() {
+    const ch = this._chatChannel || "all";
+    const lines = [];
+    for (let i = 0; i < this._chatEntries.length; i++) {
+      const e = this._chatEntries[i];
+      if (ch !== "all" && e.channel !== ch) continue;
+      lines.push(`[${e.ts}] [${e.sender}] ${e.text}`);
+    }
+    const payload = lines.join("\n") || "(No log entries)";
+    const flashBtn = () => {
+      const btn = document.getElementById("btn-chat-copy");
+      if (!btn) return;
+      btn.textContent = "COPIED ✓";
+      btn.classList.add("copied");
+      clearTimeout(this._copyFlashTimer);
+      this._copyFlashTimer = setTimeout(() => {
+        btn.textContent = "COPY";
+        btn.classList.remove("copied");
+      }, 1400);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(payload).then(flashBtn).catch(() => {
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = payload; ta.style.position = "fixed"; ta.style.opacity = "0";
+          document.body.appendChild(ta); ta.select(); document.execCommand("copy"); document.body.removeChild(ta);
+          flashBtn();
+        } catch (_) {}
+      });
+    } else {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = payload; ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.select(); document.execCommand("copy"); document.body.removeChild(ta);
+        flashBtn();
+      } catch (_) {}
+    }
+  }
+
+  clearChatLog() {
+    const ch = this._chatChannel || "all";
+    if (ch === "all") {
+      this._chatEntries = [];
+      this._chatUnread = { radio: 0, log: 0 };
+    } else {
+      this._chatEntries = this._chatEntries.filter((e) => e.channel !== ch);
+      if (this._chatUnread) this._chatUnread[ch] = 0;
+    }
+    this._updateChatBadges();
+    this._renderChatLog();
+  }
+
   toast(msg, isWarn = false) {
     if (!msg) return;
-    const el = document.getElementById("toast-banner");
-    if (!el) return;
     const now = performance.now();
     const key = String(msg).replace(/\d+(\.\d+)?/g, "#").slice(0, 64);
     if (!this._toastCooldowns) this._toastCooldowns = new Map();
     const lastT = this._toastCooldowns.get(key) || 0;
-    if (now - lastT < 1500) return;
+    if (now - lastT < 1200) return;
     this._toastCooldowns.set(key, now);
     if (this._toastCooldowns.size > 60) {
       for (const [k, t] of this._toastCooldowns.entries()) {
         if (now - t > 4000) this._toastCooldowns.delete(k);
       }
     }
-    el.textContent = msg;
-    el.className = "toast-banner show" + (isWarn ? " warn" : "");
-    clearTimeout(this.toastTimeout);
-    this.toastTimeout = setTimeout(() => { el.classList.remove("show"); }, isWarn ? 2800 : 2100);
+    this._pushChatEntry("log", isWarn ? "WARN" : "LOG", msg, { isWarn });
   }
 
   showSurrealEcho(message, kicker = "✨ ECHO // 200+ KM/H") {
@@ -475,14 +649,7 @@ KK.UIManager = class UIManager {
   }
 
   addChatLine(sender, text, isSystem = false) {
-    const log = document.getElementById("chat-log");
-    if (!log) return;
-    const div = document.createElement("div");
-    div.className = isSystem ? "chat-line sys" : "chat-line";
-    div.textContent = `[${sender}] ${text}`;
-    log.appendChild(div);
-    while (log.children.length > 28) log.removeChild(log.firstChild);
-    log.scrollTop = log.scrollHeight;
+    this._pushChatEntry("radio", sender, text, { isSystem });
     if (!isSystem || (this.game.network && this.game.network.mode !== "offline")) {
       this.toggleChatPanel(true);
     }

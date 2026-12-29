@@ -7,7 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d1522'/%3E%3Ctext x='16' y='23' font-size='18' text-anchor='middle' fill='%2338bdf8' font-family='monospace' font-weight='bold'%3EKK%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="css/style.css?v=32.42.18" />
   <link rel="stylesheet" href="css/tokens.css?v=32.42.18" />
-  <link rel="stylesheet" href="css/hud.css?v=32.42.18" />
+  <link rel="stylesheet" href="css/hud.css?v=32.69.6" />
   <link rel="stylesheet" href="css/menu.css?v=32.59.0" />
   <link rel="stylesheet" href="css/map.css?v=32.42.18" />
   <link rel="stylesheet" href="css/modals.css?v=32.42.18" />
@@ -360,12 +360,22 @@
   <div id="xray-hud-panel" class="xray-hud hidden"></div>
   <div id="work-progress-box" class="work-progress-box hidden"></div>
 
-  <div id="chat-box" class="chat-collapsed">
+  <div id="chat-box">
     <div class="chat-hdr-row">
-      <button id="btn-chat-toggle" class="chat-hdr-btn" title="Toggle Radio Chat [Enter]">
+      <button id="btn-chat-toggle" class="chat-hdr-btn" title="Collapse / Expand Radio & Event Log [Enter]">
         <svg class="kk-ic kk-ic-sm" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-        <span id="chat-toggle-lbl">RADIO [ENTER]</span>
+        <span id="chat-toggle-lbl">RADIO ▾</span>
+        <span id="chat-collapsed-badge" class="chat-badge hidden">0</span>
       </button>
+      <div class="chat-tabs" id="chat-tabs">
+        <button type="button" class="chat-tab-btn active" data-ch="all" title="All Radio & Event Logs">ALL</button>
+        <button type="button" class="chat-tab-btn" data-ch="radio" title="LAN / Online Player Radio Chat">RADIO <span id="chat-badge-radio" class="chat-badge hidden">0</span></button>
+        <button type="button" class="chat-tab-btn" data-ch="log" title="Game Events, Combat & System Alerts">LOG <span id="chat-badge-log" class="chat-badge hidden">0</span></button>
+      </div>
+      <div class="chat-tools">
+        <button type="button" id="btn-chat-copy" class="chat-tool-btn" title="Copy timestamped log to clipboard">COPY</button>
+        <button type="button" id="btn-chat-clear" class="chat-tool-btn" title="Clear current channel log">CLR</button>
+      </div>
     </div>
     <div id="chat-log"></div>
     <input id="chat-input" type="text" placeholder="Press [Enter] for LAN Radio Chat..." />
@@ -769,7 +779,7 @@
   <!-- ========================================================================
        GAME MODULES (Loaded in dependency layers via js/manifest.js)
        ======================================================================== -->
-  <script src="js/manifest.js?v=32.69.5"></script>
+  <script src="js/manifest.js?v=32.69.6"></script>
 
 </body>
 </html>
