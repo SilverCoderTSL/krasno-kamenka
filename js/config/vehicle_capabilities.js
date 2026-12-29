@@ -119,9 +119,10 @@
     },
     tm_centurion_mk13: {
       isArmored: true, isTank: true, isHeavyMbt: true,
-      hasTurret: true, hasRws: false, hasStabilizer: true,
+      hasTurret: true, hasRws: true, hasStabilizer: true,
       turretYawRate: 0.42, turretFrozenYawRate: 0.52,
       turretPitchRate: 0.32, turretFrozenPitchRate: 0.38,
+      rwsYawRate: 1.85, rwsPitchRate: 1.25,
       minPitch: -0.175, maxPitch: 0.349,
       mainCaliberMm: 105, secondaryCaliberMm: 12.7
     },
@@ -254,9 +255,10 @@
     },
     spg_koalitsiya: {
       isArmored: true, isTank: true, isSpg: true,
-      hasTurret: true, hasStabilizer: false,
+      hasTurret: true, hasRws: true, hasStabilizer: false,
       turretYawRate: 0.52, turretFrozenYawRate: 0.56,
       turretPitchRate: 0.48, turretFrozenPitchRate: 0.48,
+      rwsYawRate: 2.15, rwsPitchRate: 1.35,
       minPitch: -0.08, maxPitch: 1.22,
       mainCaliberMm: 152, secondaryCaliberMm: 12.7
     },

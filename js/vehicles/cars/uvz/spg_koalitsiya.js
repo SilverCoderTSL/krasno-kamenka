@@ -211,6 +211,15 @@ KK.VehicleBuilder.registerCar("spg_koalitsiya", function (ctx) {
   p140RwsMuzzleTip.position.set(0, 0.02, 1.54);
   p140RwsGunPitch.add(p140RwsMuzzleTip);
 
+  const roofMgFlash = new THREE.Mesh(
+    new THREE.ConeGeometry(0.15, 0.85, 7),
+    new THREE.MeshBasicMaterial({ color: 0xffa62b, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  roofMgFlash.rotation.x = Math.PI * 0.5;
+  roofMgFlash.position.set(0, 0.02, 1.88);
+  roofMgFlash.visible = false;
+  p140RwsGunPitch.add(roofMgFlash);
+
   // Merge static turret hull meshes for draw-call efficiency (keeps material groups intact!)
   if (KK.mergeStaticGroup) {
     KK.mergeStaticGroup(turStatic, null, { castShadow: true, receiveShadow: true, noVcCollapse: true });
@@ -286,6 +295,7 @@ KK.VehicleBuilder.registerCar("spg_koalitsiya", function (ctx) {
     p140RwsPivot,
     p140RwsGunPitch,
     p140RwsMuzzleTip,
+    roofMgFlash,
     spgSpades
   });
 });

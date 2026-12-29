@@ -601,8 +601,8 @@ Object.assign(KK.Game.prototype, {
     if (spec && spec.isSchreckensfurst) { this.fireP140AutoKanone40mm(); return; }
     const isTmCx = !!(spec && spec.isTonkMuseum);
     const isDualMg = !!(spec && spec.hasDualMg);
-    if (vs.vehicleId !== "t72" && vs.vehicleId !== "harimau" && !isTmCx) return;
-    if (isTmCx && vs.t72CoaxAmmo === undefined) vs.t72CoaxAmmo = isDualMg ? 900 : 450;
+    if (vs.vehicleId !== "t72" && vs.vehicleId !== "harimau" && vs.vehicleId !== "spg_koalitsiya" && !isTmCx) return;
+    if ((isTmCx || vs.vehicleId === "spg_koalitsiya") && vs.t72CoaxAmmo === undefined) vs.t72CoaxAmmo = isDualMg ? (vs.vehicleId === "spg_koalitsiya" ? 450 : 900) : 450;
     if (this.turretPopActive || vs.burnedOut) return;
     if (this.tankModules && this.tankModules.secBarrel < 20) { this.ui.toast("🚫 SECONDARY MG SILENCED! Repair [F]!", true); return; }
     if ((vs.t72CoaxAmmo || 0) <= 0) {

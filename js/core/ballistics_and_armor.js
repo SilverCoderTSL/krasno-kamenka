@@ -100,7 +100,7 @@ Object.assign(KK.Game.prototype, {
     }
     if (this.ownedVehicles.bm21) this.ownedVehicles.bm21.bm21Rockets = 40;
     if (this.ownedVehicles.tos1a) this.ownedVehicles.tos1a.bm21Rockets = 24;
-    if (this.ownedVehicles.spg_koalitsiya) this.ownedVehicles.spg_koalitsiya.spgShells = 32;
+    if (this.ownedVehicles.spg_koalitsiya) { this.ownedVehicles.spg_koalitsiya.spgShells = 32; this.ownedVehicles.spg_koalitsiya.t72CoaxAmmo = 450; }
     if (this.ownedVehicles.shilka) { this.ownedVehicles.shilka.shilkaAmmo = 800; this.ownedVehicles.shilka.shilkaSamAmmo = 4; }
     if (this.ownedVehicles.btr80) this.ownedVehicles.btr80.btrAmmo = 300;
     if (this.ownedVehicles.komodo_std) this.ownedVehicles.komodo_std.btrAmmo = 400;
@@ -172,8 +172,8 @@ Object.assign(KK.Game.prototype, {
       curVs.bm21Rockets = 24;
       toastMsg = "TOS-1A SOLNTSEPYOK Reloaded: 24x 220mm Thermobaric Rockets (-$1,800)!";
     } else if (curVs.vehicleId === "spg_koalitsiya") {
-      curVs.spgShells = 32;
-      toastMsg = "2S35 KOALITSIYA-SV Reloaded: 32x 152mm Artillery Shells (-$1,800)!";
+      curVs.spgShells = 32; curVs.t72CoaxAmmo = 450;
+      toastMsg = "2S35 KOALITSIYA-SV Reloaded: 32x 152mm Shells + 450x 12.7mm Kord RWS (-$1,800)!";
     } else if (curVs.vehicleId === "pzkpfw_140a4") {
       curVs.p140ApAmmo = 14; curVs.p140HeshAmmo = 10; curVs.p140ThermAmmo = 8; curVs.p140RlgAmmo = 8; curVs.p140AutoAmmo = 240;
       toastMsg = "PzKpfw 140A4 FULL RESUPPLY: 14x APFSDS, 10x HESH, 8x Thermo, 8x RLG-140K & 240x 40mm (FREE)!";

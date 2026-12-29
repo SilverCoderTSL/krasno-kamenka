@@ -1175,7 +1175,7 @@ KK.VEHICLES = {
   spg_koalitsiya: {
     id: "spg_koalitsiya", brand: "uvz", name: '2S35 "Koalitsiya-SV" 152mm SPG', category: "48T Tracked Long-Range Indirect-Fire Howitzer",
     suspensionType: "12 Independent Torsion-Bar Roadwheels + Hydraulic Rear Stabilizer Spades",
-    price: 365000, isTracked: true, rearEngine: true, isArtillery: true, isSpg: true,
+    price: 365000, isTracked: true, rearEngine: true, isArtillery: true, isSpg: true, hasDualMg: true, roofMgCaliberMm: 12.7, roofMgName: "12.7mm Kord RWS",
     color: "#43533a", accentColor: "#263020", massKg: 48000, cargoSlots: 0, enclosedCargo: true,
     bodyLen: 7.80, bodyWidth: 3.58, bodyHeight: 3.10, cogOffsetY: 0.42, intakeHeight: 2.05,
     fuelCapacity: 1200, stockEngineId: "v84ms_v12",
@@ -1641,7 +1641,7 @@ KK.VEHICLES = {
     id: "tm_centurion_mk13", brand: "tonk_museum", name: "Centurion Mk 13 (1960s)", category: "51.8T Early Cold War British Universal MBT",
     suspensionType: "Horstmann Bogie Coil-Spring Suspension (12 Roadwheels)",
     price: 340000, isTracked: true, customRoadWheels: true, rearEngine: true, isTonkMuseum: true,
-    nvdMode: "green_ir", hasFcs: false, hasSmoke: true, gunName: "105mm L7A1", gunCaliberMm: 105, coaxCaliberMm: 12.7, reloadSec: 6.8, ammoLabelAP: "L28A1 APDS", ammoLabelHE: "L35 HESH",
+    nvdMode: "green_ir", hasFcs: false, hasSmoke: true, hasDualMg: true, gunName: "105mm L7A1", gunCaliberMm: 105, coaxCaliberMm: 12.7, roofMgCaliberMm: 7.62, roofMgName: "7.62mm L3A1 Roof MG", reloadSec: 6.8, ammoLabelAP: "L28A1 APDS", ammoLabelHE: "L35 HESH",
     color: "#3d4635", accentColor: "#252922", massKg: 51800, cargoSlots: 0, enclosedCargo: true,
     bodyLen: 7.55, bodyWidth: 3.39, bodyHeight: 3.01, cogOffsetY: 0.40, intakeHeight: 2.35,
     fuelCapacity: 1037, stockEngineId: "rr_meteor_v12",

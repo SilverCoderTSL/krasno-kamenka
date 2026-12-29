@@ -239,15 +239,29 @@ KK.VehicleBuilder.registerCar("tm_centurion_mk13", function(ctx) {
   }
   tankTurretPivot.add(bustleGrp);
 
-  // Commander's Cupola + Pintle-Mounted 7.62mm L3A1 AA Machine Gun w/ Ammo Box (WT Render Signature!)
+  // Commander's Cupola + Articulated Usable Pintle-Mounted 7.62mm L3A1 AA Roof MG (tracks +55° AA!)
   TM.addCupolaWithVisionBlocks(tankTurretPivot, matTurret, matGlass, matDark, 0.44, 1.07, -0.34, 0.35, 0.22, 6);
-  const pintleGrp = new THREE.Group();
-  pintleGrp.position.set(0.32, 1.30, -0.12);
-  pintleGrp.add(TM.makeCyl(0.028, 0.036, 0.24, 8, matSteelDk, 0, 0.12, 0)); // Pintle post
-  pintleGrp.add(TM.makeBox(0.11, 0.13, 0.44, matSteelDk, 0, 0.28, 0.06));  // Receiver
-  pintleGrp.add(TM.makeCyl(0.020, 0.024, 0.58, 8, matDark, 0, 0.29, 0.52, Math.PI * 0.5, 0, 0)); // Barrel
-  pintleGrp.add(TM.makeBox(0.12, 0.20, 0.24, matHull, -0.12, 0.24, 0.06)); // Side ammo box
-  tankTurretPivot.add(pintleGrp);
+  const p140RwsPivot = new THREE.Group();
+  p140RwsPivot.position.set(0.32, 1.30, -0.12);
+  tankTurretPivot.add(p140RwsPivot);
+  p140RwsPivot.add(TM.makeCyl(0.028, 0.036, 0.24, 8, matSteelDk, 0, 0.12, 0)); // Pintle post
+  const p140RwsGunPitch = new THREE.Group();
+  p140RwsGunPitch.position.set(0, 0.26, 0.02);
+  p140RwsPivot.add(p140RwsGunPitch);
+  p140RwsGunPitch.add(TM.makeBox(0.11, 0.13, 0.46, matSteelDk, 0, 0.02, 0.06));  // Receiver
+  p140RwsGunPitch.add(TM.makeCyl(0.022, 0.026, 0.68, 8, matDark, 0, 0.03, 0.56, Math.PI * 0.5, 0, 0)); // Barrel
+  p140RwsGunPitch.add(TM.makeBox(0.12, 0.20, 0.24, matHull, -0.12, -0.02, 0.06)); // Side ammo box
+  const p140RwsMuzzleTip = new THREE.Object3D();
+  p140RwsMuzzleTip.position.set(0, 0.03, 0.92);
+  p140RwsGunPitch.add(p140RwsMuzzleTip);
+  const roofMgFlash = new THREE.Mesh(
+    new THREE.ConeGeometry(0.12, 0.68, 7),
+    new THREE.MeshBasicMaterial({ color: 0xffa62b, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  roofMgFlash.rotation.x = Math.PI * 0.5;
+  roofMgFlash.position.set(0, 0.03, 1.20);
+  roofMgFlash.visible = false;
+  p140RwsGunPitch.add(roofMgFlash);
 
   // Loader's Hatch (left), Gunner Sight Hood, Mk 13 Active IR Searchlight & Twin Whip Antennas
   tankTurretPivot.add(TM.makeCyl(0.28, 0.30, 0.09, 14, matTurret, -0.56, 1.09, -0.18));
@@ -343,7 +357,7 @@ KK.VehicleBuilder.registerCar("tm_centurion_mk13", function(ctx) {
   };
 
   cockpit = KK.CockpitBuilder ? KK.CockpitBuilder.buildCockpit(chassis, vehicleId, spec, isLocal, false) : null;
-  Object.assign(ctx, { cockpit, tankTurretPivot, tankGunPitch, tankBarrelSlide, tankMainFlash, tankCoaxFlash, trackSys, p140XrayAnim, matMainBarrelHot, plateText, hlY, hlZ, hlSpread, roundHL });
+  Object.assign(ctx, { cockpit, tankTurretPivot, tankGunPitch, tankBarrelSlide, tankMainFlash, tankCoaxFlash, p140RwsPivot, p140RwsGunPitch, p140RwsMuzzleTip, roofMgFlash, trackSys, p140XrayAnim, matMainBarrelHot, plateText, hlY, hlZ, hlSpread, roundHL });
 });
 
 if (KK.CockpitBuilder && KK.CockpitBuilder.registerConfig) {
