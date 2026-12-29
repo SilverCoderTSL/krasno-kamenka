@@ -1200,7 +1200,7 @@ KK.AiFortressSystem = class AiFortressSystem {
       this.world.toLocal(this.cx, 0, this.cz, this.root.position);
     }
 
-    if (distToIsland < 3800 && !this._warnedApproach && !this.vaultUnlocked) {
+    if (distToIsland < 6800 && !this._warnedApproach && !this.vaultUnlocked) {
       this._warnedApproach = true;
       const alive = this.getAliveDefenseCount();
       const tot = this.getTotalDefenseCount ? this.getTotalDefenseCount() : this.installations.length;
@@ -1208,7 +1208,7 @@ KK.AiFortressSystem = class AiFortressSystem {
       if (game.ui) {
         game.ui.toast(`☠ ENTERING BASTION-140 IRON CITADEL! (${alive}/${tot} Defenses • S-400 + CIWS + Ace Interceptors${ewWarn} • $7M Vault!)`, true);
       }
-    } else if (distToIsland > 5200) {
+    } else if (distToIsland > 8200) {
       this._warnedApproach = false;
       this._warnedBeach = false;
     }

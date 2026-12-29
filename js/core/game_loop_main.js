@@ -939,8 +939,13 @@ Object.assign(KK.Game.prototype, {
       }
       this.planes.update(dt, planeIn, this);
       _syncedFlyList = this.planes.syncRemotePlanes(this.network.remotePlayers, dt, this);
-      if (activePlaneNow && this._planeCannonHeld && !modalOpen && (activePlaneNow.weaponMode || "CANNON") === "CANNON") {
-        this.planes.fireCannon(activePlaneNow, this);
+      if (activePlaneNow && this._planeCannonHeld && !modalOpen) {
+        const _wmHold = activePlaneNow.weaponMode || "CANNON";
+        if (_wmHold === "CANNON") {
+          this.planes.fireCannon(activePlaneNow, this);
+        } else if (_wmHold === "BOMB" && activePlaneNow.ordnanceCd <= 0 && (activePlaneNow.ammoBombs || 0) > 0 && this.planes.dropBomb) {
+          this.planes.dropBomb(activePlaneNow, this);
+        }
       }
       if (this.audio && this.audio.updatePlaneEngine) {
         this.audio.updatePlaneEngine(this.planes.activePlane, this.planeCamMode, dt);

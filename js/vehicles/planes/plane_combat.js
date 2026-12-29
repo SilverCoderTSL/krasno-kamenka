@@ -171,22 +171,34 @@ Object.assign(KK.PlaneManager.prototype, {
     } else {
       plane.ammoBombs--;
     }
-    plane.ordnanceCd = plane.spec.isCarpetBomber ? (plane.spec.bombRippleInterval || 0.12) : 0.38;
+    plane.ordnanceCd = 0.25;
     const mesh = this._acquireBombMesh();
     this._tmpFwd.set(0, 0, 1).applyQuaternion(plane.quat).normalize();
     this._tmpRight.set(1, 0, 0).applyQuaternion(plane.quat).normalize();
-    const lx = firedSt ? firedSt.pos[0] : 0;
+    const lx = firedSt ? firedSt.pos[0] : ((Math.random() - 0.5) * 1.4);
     const ly = firedSt ? (firedSt.pos[1] - 0.55) : -1.6;
-    const lz = firedSt ? firedSt.pos[2] : 0;
+    const lz = firedSt ? firedSt.pos[2] : ((Math.random() - 0.5) * 1.2);
     const gx = plane.gx + this._tmpRight.x * lx + this._tmpFwd.x * lz;
     const gy = plane.gy + ly;
     const gz = plane.gz + this._tmpRight.z * lx + this._tmpFwd.z * lz;
     this.world.toLocal(gx, gy, gz, mesh.position);
+    // Natural ejector-rack spread (lateral + longitudinal + drop variance) + aerodynamic fin sway
+    const latSpread = (Math.random() - 0.5) * 8.4;
+    const fwdSpread = (Math.random() - 0.5) * 4.6;
+    const bvx = (plane.vx || 0) + this._tmpRight.x * latSpread + this._tmpFwd.x * fwdSpread;
+    const bvy = (plane.vy || 0) - (2.2 + Math.random() * 2.2);
+    const bvz = (plane.vz || 0) + this._tmpRight.z * latSpread + this._tmpFwd.z * fwdSpread;
     this.activeMissiles.push({
       mesh, kind: "BOMB", fromLocal: true, fromPlayer: true, targetRef: null,
       gx, gy, gz,
-      vx: plane.vx || 0, vy: (plane.vy || 0) - 2.5, vz: plane.vz || 0,
-      spd: Math.hypot(plane.vx || 0, plane.vy || 0, plane.vz || 0),
+      vx: bvx, vy: bvy, vz: bvz,
+      spd: Math.hypot(bvx, bvy, bvz),
+      swayPhase: Math.random() * Math.PI * 2,
+      swayFreq: 2.2 + Math.random() * 1.8,
+      swayAmp: 3.2 + Math.random() * 2.8,
+      swayRx: this._tmpRight.x,
+      swayRz: this._tmpRight.z,
+      age: 0,
       maxSpd: 460, accel: 0, turnRate: 0, life: 24.0, smokeCd: 0.08
     });
     if (game && game.audio && game.audio.playThermalClick) game.audio.playThermalClick();
@@ -2368,10 +2380,17 @@ Object.assign(KK.PlaneManager.prototype, {
       }
 
       if (m.kind === "BOMB") {
-        m.gx += m.vx * dt; m.gy += (m.vy - 0.5 * 19.62 * dt) * dt; m.gz += m.vz * dt;
+        m.age = (m.age || 0) + dt;
+        const swayVel = (m.swayAmp || 0) * Math.sin(m.age * (m.swayFreq || 2.8) + (m.swayPhase || 0));
+        const svx = m.vx + (m.swayRx || 0) * swayVel;
+        const svz = m.vz + (m.swayRz || 0) * swayVel;
+        m.gx += svx * dt; m.gy += (m.vy - 0.5 * 19.62 * dt) * dt; m.gz += svz * dt;
         m.vy -= 19.62 * dt;
+        // Subtle aerodynamic drag + fin wobble during descent
+        const dragB = Math.max(0.85, 1.0 - 0.018 * dt);
+        m.vx *= dragB; m.vz *= dragB;
         this.world.toLocal(m.gx, m.gy, m.gz, m.mesh.position);
-        m.mesh.lookAt(m.mesh.position.x + m.vx, m.mesh.position.y + m.vy, m.mesh.position.z + m.vz);
+        m.mesh.lookAt(m.mesh.position.x + svx, m.mesh.position.y + m.vy, m.mesh.position.z + svz);
       } else if (m.kind === "ROCKET") {
         m.gx += m.vx * dt; m.gy += (m.vy - 0.5 * 4.5 * dt) * dt; m.gz += m.vz * dt;
         m.vy -= 4.5 * dt;

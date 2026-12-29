@@ -23,6 +23,7 @@ Object.assign(KK.Game.prototype, {
     });
     this.canvas.addEventListener("dblclick", (e) => {
       if (this.ui.activeModal || (this.startMenu && this.startMenu.isOpen)) return;
+      if (this.planes && this.planes.activePlane) return;
       if (this.footAiming || this.mouseAimHeld || (this.onFoot && this.equippedWeaponId)) return;
       this.camOrbitYaw = 0;
       this.camOrbitPitch = 0;
@@ -54,7 +55,8 @@ Object.assign(KK.Game.prototype, {
           requestLock();
           const apL = this.planes.activePlane;
           if (apL.spec.military) {
-            if ((apL.weaponMode || "CANNON") === "CANNON") this._planeCannonHeld = true;
+            const wmL = apL.weaponMode || "CANNON";
+            if (wmL === "CANNON" || wmL === "BOMB") this._planeCannonHeld = true;
             this.planes.fireSelectedWeapon(apL, this);
           } else {
             this.isDraggingMouse = true;
@@ -127,25 +129,15 @@ Object.assign(KK.Game.prototype, {
         if (this.planes && this.planes.activePlane) {
           const apM = this.planes.activePlane;
           if (apM.spec.military) {
-            if ((apM.weaponMode || "CANNON") === "CANNON") this._planeCannonHeld = true;
+            const wmM = apM.weaponMode || "CANNON";
+            if (wmM === "CANNON" || wmM === "BOMB") this._planeCannonHeld = true;
             this.planes.fireSelectedWeapon(apM, this);
           }
           return;
         }
         if (isArmed) this.toggleTurretFreeze();
       } else if (e.button === 2) {
-        // AVIATION ORDNANCE + MOUSE LOCK: RMB fires rockets/missiles on military warplanes, or locks mouse on civil planes!
         if (this.planes && this.planes.activePlane) {
-          // v21.1 RMB in planes: single-click does nothing; double-clicking RMB re-centers camera cleanly!
-          const nowRmb = performance.now();
-          if (this._lastPlaneRmbMs && (nowRmb - this._lastPlaneRmbMs) < 340) {
-            this.camOrbitYaw = 0;
-            this.camOrbitPitch = 0;
-            this._lastPlaneRmbMs = 0;
-            if (this.ui) this.ui.toast("🎯 Flight Camera Re-Centered");
-          } else {
-            this._lastPlaneRmbMs = nowRmb;
-          }
           return;
         }
         // BOAT MODE RMB: Toggles War Thunder Naval Director Binoculars on armed ships & locks pointer!

@@ -628,14 +628,25 @@ Object.assign(KK.PlaneManager.prototype, {
             p._ceilOverSec = Math.max(0, (p._ceilOverSec || 0) - stepDt * 2.0);
             if (p.ceilingFlameout && altRatio < 0.94) p.ceilingFlameout = false;
           }
-          const thrustAcc = (p.fuel > 0 && !p.ceilingFlameout ? p.throttle * aero.accelMs2 * avgEngFrac * airDensMult : 0);
+          let abBoost = 1.0;
+          if (p.throttle > 1.0) {
+            if (sp.engineType === "afterburner") {
+              const abFrac = Math.min(1.0, (p.throttle - 1.0) / 0.15);
+              abBoost = 1.0 + abFrac * 0.58; // Realistic reheat surge (+58% thrust -> ~26% higher top speed & fierce climb!)
+            } else {
+              const wepFrac = Math.min(1.0, (p.throttle - 1.0) / 0.10);
+              abBoost = 1.0 + wepFrac * 0.22;
+            }
+          }
+          const thrustAcc = (p.fuel > 0 && !p.ceilingFlameout ? Math.min(1.0, p.throttle) * abBoost * aero.accelMs2 * avgEngFrac * airDensMult : 0);
           const vRatio = p.speedMs / Math.max(1, effMaxMs);
           // Quadratic parasitic drag (v²): gliding & boom-and-zoom dives retain speed realistically!
           const aeroDrag = (vRatio * vRatio) * aero.accelMs2 * (0.94 + gearDrag + flapDrag + dmgDrag + ordDrag * 1.35) * (1.16 - energyRet * 0.26);
           const gravAcc = p.onGround ? 0 : (-this._tmpFwd.y * 9.81);
           const totalAcc = thrustAcc - aeroDrag - gBleedDrag - rudderSlipDrag - airbrakeDrag - wheelBrakeDrag + gravAcc;
 
-          p.speedMs = Math.max(0, Math.min(vneMs * 1.06, p.speedMs + totalAcc * stepDt));
+          const abVneCap = (sp.engineType === "afterburner" && p.throttle > 1.0) ? (vneMs * 1.24) : (vneMs * 1.06);
+          p.speedMs = Math.max(0, Math.min(abVneCap, p.speedMs + totalAcc * stepDt));
           if (p.groundBraking && p.speedMs < 1.2) p.speedMs = 0;
           p.speedKmh = p.speedMs * 3.6;
 
@@ -1206,9 +1217,6 @@ Object.assign(KK.PlaneManager.prototype, {
           }
           const slew = Math.min(1, stepDt * 14.0);
           const firing = !!(isActive && game && game._planeCannonHeld && (p.weaponMode || "CANNON") === "CANNON" && p.ammoCannon > 0);
-          if (isActive && game && game._planeCannonHeld && p.spec && p.spec.isCarpetBomber && (p.weaponMode || "CANNON") === "BOMB" && p.ordnanceCd <= 0 && (p.ammoBombs || 0) > 0 && this.dropBomb) {
-            this.dropBomb(p, game);
-          }
           p._barrelSpinVel = firing ? 38.0 : Math.max(0, (p._barrelSpinVel || 0) - stepDt * 24.0);
           const activeTurrets = (Array.isArray(p.turrets) && p.turrets.length > 0) ? p.turrets : ud.gunTurrets;
           for (let ti = 0; ti < activeTurrets.length; ti++) {
