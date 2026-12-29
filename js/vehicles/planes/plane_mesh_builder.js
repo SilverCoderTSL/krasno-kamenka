@@ -1338,6 +1338,17 @@ Object.assign(KK.PlaneManager.prototype, {
       cannonRecoilMeshes,
       cannonMuzzleFlashes
     };
-    return this._batchAircraftExterior(root);
+    const batched = this._batchAircraftExterior(root);
+    if (sp && typeof sp.modelScale === "number" && sp.modelScale > 0 && Math.abs(sp.modelScale - 1.0) > 1e-4) {
+      const sc = sp.modelScale;
+      if (exteriorGroup) exteriorGroup.scale.setScalar(sc);
+      if (internalGroup) internalGroup.scale.setScalar(sc);
+      if (cockpitEye) {
+        cockpitEye.x *= sc;
+        cockpitEye.y *= sc;
+        cockpitEye.z *= sc;
+      }
+    }
+    return batched;
   }
 });

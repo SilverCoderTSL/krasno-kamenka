@@ -293,15 +293,15 @@ KK.BOATS = {
   cruiser_atlant: {
     id: "cruiser_atlant", brand: "baltic_verf", name: 'Project 1164 "Atlant-140" Guided-Missile Cruiser', price: 1100000,
     isBattleship: true, isCruiser: true, hasVlsCruise: true, vlsAmmoMax: 16, hasNavalCiws: true, hasNavalSam: true,
-    topSpeedKmh: 62, accelMs2: 5.2, len: 148.0, width: 18.4, seats: 24,
+    topSpeedKmh: 62, accelMs2: 5.2, len: 186.4, width: 20.8, seats: 24,
     maxPayloadKg: 0, maxCarMassKg: 0,
     maxHp: 7200, armorBeltMm: 110, compartments: 6, massScale: 0.09, turnRate: 0.34, hullWaveDamp: 0.16, capsizeRad: 1.24,
     armed: true, gunName: "16× P-1000 VLS Cruise [V] + AK-130 + Dual AK-630M CIWS + Fort-M SAM", gunCal: 130, gunRpm: 35, gunAmmo: 320,
-    amphibious: false, deckY: 5.1, deckZ: 0.0,
-    walkBounds: { minX: -8.0, maxX: 8.0, minZ: -66.0, maxZ: 64.0 },
-    helmLocal: { x: 0, y: 14.5, z: 16.5 },
+    amphibious: false, deckY: 5.85, deckZ: 0.0,
+    walkBounds: { minX: -9.0, maxX: 9.0, minZ: -83.0, maxZ: 80.0 },
+    helmLocal: { x: 0, y: 16.5, z: 20.8 },
     bays: [],
-    desc: "Modern Project 1164 Guided-Missile Cruiser! Press [V] to launch 2-missile P-1000 VLS Cruise Salvos (16 cells, 6.5km range) onto AWACS-painted targets, while Dual AK-630M Auto-CIWS & Fort-M SAMs shield your fleet from Bastion kamikazes & interceptors!"
+    desc: "Modern 1:1 IRL 186.4m × 20.8m Project 1164 Guided-Missile Cruiser! Press [V] to launch 2-missile P-1000 VLS Cruise Salvos (16 cells, 6.5km range) onto AWACS-painted targets, while Dual AK-630M Auto-CIWS & Fort-M SAMs shield your fleet from Bastion kamikazes & interceptors!"
   },
   lun_ekranoplan: {
     id: "lun_ekranoplan", brand: "caspian_ekrano", name: "Project 903 'Lun' Ekranoplan (Caspian Sea Monster)", price: 880000,

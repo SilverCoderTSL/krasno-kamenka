@@ -83,29 +83,39 @@
     }
     ext.add(awacsKit);
 
-    // 2. Iconic Spinning 10.8m "Shmel-140" Phased-Array Radar Rotodome!
+    // 2. Iconic Spinning 10.8m "Shmel-140" Phased-Array Radar Rotodome (3.92m × 2 × 1.38 = 10.8m 1:1 IRL!)
     const rotodome = new THREE.Group();
     rotodome.position.set(0, 7.55, -3.55);
-    const domeMain = new THREE.Mesh(new THREE.CylinderGeometry(5.45, 5.45, 0.92, 28), matDark);
+    const domeMain = new THREE.Mesh(new THREE.CylinderGeometry(3.92, 3.92, 0.72, 28), matDark);
     rotodome.add(domeMain);
-    const domeTop = new THREE.Mesh(new THREE.CylinderGeometry(4.55, 5.38, 0.48, 28), matHull);
-    domeTop.position.y = 0.68;
+    const domeTop = new THREE.Mesh(new THREE.CylinderGeometry(3.28, 3.86, 0.38, 28), matHull);
+    domeTop.position.y = 0.54;
     rotodome.add(domeTop);
-    const domeBot = new THREE.Mesh(new THREE.CylinderGeometry(5.38, 4.45, 0.42, 28), matHull);
-    domeBot.position.y = -0.64;
+    const domeBot = new THREE.Mesh(new THREE.CylinderGeometry(3.86, 3.20, 0.34, 28), matHull);
+    domeBot.position.y = -0.50;
     rotodome.add(domeBot);
-    const radArray = new THREE.Mesh(new THREE.BoxGeometry(10.4, 0.52, 1.22), matAccent);
+    const radArray = new THREE.Mesh(new THREE.BoxGeometry(7.55, 0.42, 0.96), matAccent);
     rotodome.add(radArray);
-    const radStrip = new THREE.Mesh(new THREE.BoxGeometry(9.8, 0.16, 1.28), matCyan);
+    const radStrip = new THREE.Mesh(new THREE.BoxGeometry(7.10, 0.14, 1.02), matCyan);
     rotodome.add(radStrip);
-    const hubCap = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.15, 0.32, 14), matChrome);
-    hubCap.position.y = 0.98;
+    const hubCap = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.88, 0.26, 14), matChrome);
+    hubCap.position.y = 0.78;
     rotodome.add(hubCap);
 
     rotodome.userData._awacsRotodome = true;
     ext.add(rotodome);
     if (!ud.props) ud.props = [];
     ud.props.push(rotodome);
+
+    // Apply 1.38x uniform scale so A-140M matches true 1:1 IRL Beriev A-50M (46.6m L × 50.5m W × 14.8m H)
+    const S = 1.38;
+    if (ud.exteriorGroup) ud.exteriorGroup.scale.setScalar(S);
+    if (ud.internalGroup) ud.internalGroup.scale.setScalar(S);
+    if (ud.cockpitEye) {
+      ud.cockpitEye.x *= S;
+      ud.cockpitEye.y *= S;
+      ud.cockpitEye.z *= S;
+    }
 
     return root;
   };

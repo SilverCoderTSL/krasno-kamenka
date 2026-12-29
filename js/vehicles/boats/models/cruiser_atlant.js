@@ -152,7 +152,7 @@
 
     bbDeckGuns.push({
       yawPiv, pitchPiv, barrelGrp,
-      localPos: { x: 0, y: 7.8, z: 48 },
+      localPos: { x: 0, y: 9.0, z: 60.5 },
       group: "main", isMain: true, cal: 130, barrels: 2, barrelSpread: 0.65, barrelLen: 8.2,
       traverseRate: 0.48, elevRate: 0.45, rpm: 35, recoil: 0
     });
@@ -184,6 +184,14 @@
     addNavLight(-8.4, 13.5, 16, matNavRed, 0.38);
     addNavLight( 8.4, 13.5, 16, matNavGrn, 0.38);
     addNavLight( 0.0, 24.2, 11, matNavWht, 0.42);
+
+    // Rescale hull & superstructure cleanly to exact 1:1 IRL Project 1164 Slava/Atlant (186.4m L × 20.8m B)
+    const scaleRoot = new THREE.Group();
+    scaleRoot.scale.set(1.13, 1.15, 1.26);
+    while (grp.children.length > 0) {
+      scaleRoot.add(grp.children[0]);
+    }
+    grp.add(scaleRoot);
 
     return {
       helmWheel: ctx.helmWheel,

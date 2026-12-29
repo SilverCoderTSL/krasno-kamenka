@@ -559,25 +559,25 @@ KK.PLANES = {
     id: "a140_awacs", brand: "oblast_air", name: 'A-140M "Shmel" AWACS', role: "Airborne Early Warning, ECCM Burn-Through & MP Datalink Command",
     military: true, isAwacs: true, enginesCount: 4, engineType: "jet", price: 540000,
     maxKmh: 860, cruiseKmh: 760, stallKmh: 150, takeoffKmh: 190, accel: 34,
-    vneKmh: 980, cornerKmh: 460, gLimitPos: 4.2, gLimitNeg: -1.5, energyRetention: 0.84, camDist: 46,
+    vneKmh: 980, cornerKmh: 460, gLimitPos: 4.2, gLimitNeg: -1.5, energyRetention: 0.84, camDist: 62,
     turnRate: 0.78, pitchRate: 0.96, rollRate: 1.32,
     amphibious: false, retractableGear: true, vtol: false,
-    wingspan: 36.0, length: 34.0, gearHeight: 3.15, passengerSeats: 10,
+    wingspan: 50.5, length: 46.6, gearHeight: 4.35, passengerSeats: 10,
     fuelCapacity: 28000, fuelBurnPerSec: 3.4, maxHp: 390,
     bodyColor: "#cbd5e1", accentColor: "#0284c7",
     ammoCannon: 0, ammoOrdnance: 0, ammoAAM: 0, ammoAGM: 0, ammoBombs: 0, ammoRockets: 0, flaresMax: 120,
     radarName: "SHMEL-140 360° ROTODOME", radarRange: 15000, radarBlindspots: [],
     armor: { front: 26, sideFront: 22, sideRear: 18, rear: 18, roof: 18, belly: 28, turret: 20, label: "EM-Shielded Command Airframe (18–28mm)" },
-    desc: "Allied Airborne Early Warning & Control jet! Spinning 360° 15km rotodome strips Bastion-140 Krasukha-4 phantom ghosts, cuts EW missile drift by 78% for all teammates within 12km, and paints priority targets [T] for allied bombers, cruisers & SPGs!"
+    desc: "Allied Airborne Early Warning & Control jet (1:1 IRL 46.6m × 50.5m)! Spinning 360° 15km rotodome strips Bastion-140 Krasukha-4 phantom ghosts, cuts EW missile drift by 78% for all teammates within 12km, and paints priority targets [T] for allied bombers, cruisers & SPGs!"
   },
   k160_bomber: {
     id: "k160_bomber", brand: "korshun_okb", name: 'K-160 "Belyy Lebed" (Tu-160M)', role: "Supersonic Strategic Heavy Carpet Bomber & Cruise Carrier",
     military: true, isCarpetBomber: true, bombRippleInterval: 0.12, enginesCount: 4, engineType: "afterburner", price: 780000,
     maxKmh: 1620, cruiseKmh: 1120, stallKmh: 172, takeoffKmh: 215, accel: 58,
-    vneKmh: 1940, cornerKmh: 760, gLimitPos: 5.5, gLimitNeg: -2.0, energyRetention: 0.91, camDist: 52,
+    vneKmh: 1940, cornerKmh: 760, gLimitPos: 5.5, gLimitNeg: -2.0, energyRetention: 0.91, camDist: 68,
     turnRate: 0.88, pitchRate: 1.08, rollRate: 1.65,
     amphibious: false, retractableGear: true, vtol: false,
-    wingspan: 38.0, length: 38.0, gearHeight: 3.10, passengerSeats: 3,
+    modelScale: 1.40, wingspan: 55.7, length: 54.1, gearHeight: 4.35, passengerSeats: 3,
     fuelCapacity: 32000, fuelBurnPerSec: 6.2, maxHp: 420,
     bodyColor: "#f8fafc", accentColor: "#b91c1c",
     cannonName: "", ammoCannon: 0,
@@ -586,16 +586,16 @@ KK.PLANES = {
     bombName: "FAB-500M Carpet Stick", ammoBombs: 36, rocketName: "", ammoRockets: 0, flaresMax: 120,
     radarName: "OBZOR-K TERRAIN/STRIKE", radarRange: 9500, radarBlindspots: [[135, 225]],
     armor: { front: 34, sideFront: 28, sideRear: 22, rear: 22, roof: 24, belly: 38, turret: 26, label: "Supersonic Titanium-Alloy Strategic Airframe (22–38mm)" },
-    desc: "Supersonic anti-flash white strategic carpet bomber! Hold [LMB] in BOMB mode to ripple a blistering 0.12s stick of 36× FAB-500 bombs that overwhelms Peresvet-140 Lasers, plus 6× Kh-101 standoff cruise missiles!"
+    desc: "Supersonic anti-flash white strategic carpet bomber (1:1 IRL 54.1m × 55.7m)! Hold [LMB] in BOMB mode to ripple a blistering 0.12s stick of 36× FAB-500 bombs that overwhelms Peresvet-140 Lasers, plus 6× Kh-101 standoff cruise missiles!"
   },
   k95_bomber: {
     id: "k95_bomber", brand: "korshun_okb", name: 'K-95 "Medved" (Tu-95MS Bear)', role: "Long-Range Strategic Turboprop Carpet Bomber",
     military: true, isCarpetBomber: true, bombRippleInterval: 0.14, enginesCount: 4, engineType: "prop", price: 620000,
     maxKmh: 880, cruiseKmh: 760, stallKmh: 148, takeoffKmh: 188, accel: 38,
-    vneKmh: 1020, cornerKmh: 480, gLimitPos: 4.4, gLimitNeg: -1.6, energyRetention: 0.85, camDist: 52,
+    vneKmh: 1020, cornerKmh: 480, gLimitPos: 4.4, gLimitNeg: -1.6, energyRetention: 0.85, camDist: 64,
     turnRate: 0.82, pitchRate: 0.98, rollRate: 1.40,
     amphibious: false, retractableGear: true, vtol: false,
-    wingspan: 42.0, length: 37.0, gearHeight: 3.10, passengerSeats: 5,
+    modelScale: 1.22, wingspan: 50.1, length: 46.2, gearHeight: 3.80, passengerSeats: 5,
     fuelCapacity: 36000, fuelBurnPerSec: 3.2, maxHp: 460,
     bodyColor: "#94a3b8", accentColor: "#dc2626",
     cannonName: "", ammoCannon: 0,
@@ -604,7 +604,7 @@ KK.PLANES = {
     bombName: "FAB-500M Carpet Stick", ammoBombs: 28, rocketName: "", ammoRockets: 0, flaresMax: 100,
     radarName: "OBZOR-MS MARITIME/STRIKE", radarRange: 8800, radarBlindspots: [[135, 225]],
     armor: { front: 32, sideFront: 26, sideRear: 22, rear: 24, roof: 22, belly: 36, turret: 24, label: "Heavy Riveted Strategic Turboprop Airframe (22–36mm)" },
-    desc: "Iconic 4-engine contra-rotating NK-12 turboprop Bear! Massive endurance, high survivability, 28× FAB-500 rapid carpet-bombing rotary bay (hold [LMB]) & 6× Kh-55 cruise missiles!"
+    desc: "Iconic 4-engine contra-rotating NK-12 turboprop Bear (1:1 IRL 46.2m × 50.1m)! Massive endurance, high survivability, 28× FAB-500 rapid carpet-bombing rotary bay (hold [LMB]) & 6× Kh-55 cruise missiles!"
   },
   il76: {
     id: "il76", brand: "oblast_air", name: 'Oblast IL-76 "Kandid"', role: "Heavy Soviet 4-Engine Strategic Vehicle & Cargo Airlifter",
