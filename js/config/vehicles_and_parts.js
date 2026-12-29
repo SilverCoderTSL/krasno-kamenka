@@ -1175,7 +1175,7 @@ KK.VEHICLES = {
   spg_koalitsiya: {
     id: "spg_koalitsiya", brand: "uvz", name: '2S35 "Koalitsiya-SV" 152mm SPG', category: "48T Tracked Long-Range Indirect-Fire Howitzer",
     suspensionType: "12 Independent Torsion-Bar Roadwheels + Hydraulic Rear Stabilizer Spades",
-    price: 365000, isTracked: true, rearEngine: true, isArtillery: true, isSpg: true, hasDualMg: true, roofMgCaliberMm: 12.7, roofMgName: "12.7mm Kord RWS",
+    price: 365000, isTracked: true, customRoadWheels: true, rearEngine: true, isArtillery: true, isSpg: true, hasDualMg: true, roofMgCaliberMm: 12.7, roofMgName: "12.7mm Kord RWS",
     color: "#43533a", accentColor: "#263020", massKg: 48000, cargoSlots: 0, enclosedCargo: true,
     bodyLen: 7.80, bodyWidth: 3.58, bodyHeight: 3.10, cogOffsetY: 0.42, intakeHeight: 2.05,
     fuelCapacity: 1200, stockEngineId: "v84ms_v12",
@@ -1204,7 +1204,7 @@ KK.VEHICLES = {
   tos1a: {
     id: "tos1a", brand: "uvz", name: 'TOS-1A "Solntsepyok" Thermobaric MLRS', category: "45.3T Armored 24-Tube 220mm Flamethrower MLRS",
     suspensionType: "12 Independent Torsion-Bar Roadwheels + Heavy T-72 MBT Hull",
-    price: 340000, isTracked: true, rearEngine: true, isArtillery: true, isTos1a: true,
+    price: 340000, isTracked: true, customRoadWheels: true, rearEngine: true, isArtillery: true, isTos1a: true,
     color: "#3d4c33", accentColor: "#242c1e", massKg: 45300, cargoSlots: 0, enclosedCargo: true,
     bodyLen: 7.00, bodyWidth: 3.58, bodyHeight: 2.75, cogOffsetY: 0.38, intakeHeight: 2.05,
     fuelCapacity: 1200, stockEngineId: "v84ms_v12",
