@@ -1244,6 +1244,13 @@ Object.assign(KK.UIManager.prototype, {
       const vpG = game.aiFortress.getVaultPrompt(gxP, gyP, gzP);
       if (vpG) warns.unshift(vpG.label);
     }
+    if (game.vostokFob && game.vostokFob.getInteractPrompt) {
+      const gxV = game.onFoot ? game.playerFoot.x : game.vehicle.pos.x;
+      const gyV = game.onFoot ? game.playerFoot.y : game.vehicle.pos.y;
+      const gzV = game.onFoot ? game.playerFoot.z : game.vehicle.pos.z;
+      const vfP = game.vostokFob.getInteractPrompt(gxV, gyV, gzV);
+      if (vfP) warns.unshift(vfP.label);
+    }
     setTxt("hud-warnings", warns.join("  •  "));
 
     // v19.8 OBLAST PURSUIT WANTED STARS & RADIO HUD!

@@ -252,6 +252,22 @@
       minPitch: 0.0, maxPitch: 0.96,
       mainCaliberMm: 122, secondaryCaliberMm: 0
     },
+    spg_koalitsiya: {
+      isArmored: true, isTank: true, isSpg: true,
+      hasTurret: true, hasStabilizer: false,
+      turretYawRate: 0.52, turretFrozenYawRate: 0.56,
+      turretPitchRate: 0.48, turretFrozenPitchRate: 0.48,
+      minPitch: -0.08, maxPitch: 1.22,
+      mainCaliberMm: 152, secondaryCaliberMm: 12.7
+    },
+    tos1a: {
+      isArmored: true, isTank: true,
+      hasTurret: true, hasMlrs: true,
+      turretYawRate: 0.44, turretFrozenYawRate: 0.44,
+      turretPitchRate: 0.48, turretFrozenPitchRate: 0.48,
+      minPitch: 0.0, maxPitch: 0.96,
+      mainCaliberMm: 220, secondaryCaliberMm: 0
+    },
     btr80: {
       isArmored: true, isApc: true, hasTurret: true,
       turretYawRate: 0.88, turretFrozenYawRate: 0.92,

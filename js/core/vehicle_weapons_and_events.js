@@ -1009,19 +1009,22 @@ Object.assign(KK.Game.prototype, {
     this.toggleStowUpgrade(key);
   },
 
-  // BM-21 "GRAD" KATYUSHA 122mm BALLISTIC ROCKET SYSTEM (Permanent Terrain Deformation Craters!)
+  // BM-21 "GRAD" 122mm & TOS-1A "SOLNTSEPYOK" 220mm BALLISTIC ROCKET SYSTEM (Reuses shared rocket assets!)
   triggerBm21Fire() {
     if (this.onFoot || this.ridingWithPeerId || this.ui.activeModal) return;
     const vs = this.vehicle.vState;
-    if (vs.vehicleId !== "bm21") return;
+    const isTos = (vs.vehicleId === "tos1a");
+    if (vs.vehicleId !== "bm21" && !isTos) return;
+    const maxR = isTos ? 24 : 40;
+    if (typeof vs.bm21Rockets !== "number") vs.bm21Rockets = maxR;
     if ((vs.bm21Rockets || 0) <= 0) {
-      this.ui.toast("BM-21 GRAD EMPTY (0/40)! Resupply at any Town Garage or Buttons' Mesa ($1,800)!", true); return;
+      this.ui.toast(`${isTos ? "TOS-1A SOLNTSEPYOK" : "BM-21 GRAD"} EMPTY (0/${maxR})! Resupply at Vostok FOB or Town Garage!`, true); return;
     }
     if (vs.bm21FireMode === "salvo") {
       if (this.gradSalvoLeft <= 0) {
-        this.gradSalvoLeft = Math.min(10, vs.bm21Rockets);
+        this.gradSalvoLeft = Math.min(isTos ? 8 : 10, vs.bm21Rockets);
         this.gradSalvoCd = 0;
-        this.ui.toast(`KATYUSHA SALVO AWAY!! (${this.gradSalvoLeft}x 122mm Rockets Rippling!)`);
+        this.ui.toast(`${isTos ? "🔥 TOS-1A THERMOBARIC SALVO" : "KATYUSHA SALVO"} AWAY!! (${this.gradSalvoLeft}x ${isTos ? "220mm" : "122mm"} Rockets Rippling!)`);
       }
     } else {
       this.launchSingleBm21Rocket();
@@ -1029,16 +1032,19 @@ Object.assign(KK.Game.prototype, {
   },
 
   _spawnBallisticRocket(x, y, z, vx, vy, vz, isOwner = true, shooterPeerId = null, isRpg = false) {
+    if (!this._ballisticRocketShared) {
+      this._ballisticRocketShared = {
+        bodyGeo: new THREE.CylinderGeometry(0.08, 0.08, 1.85, 6),
+        bodyMat: new THREE.MeshBasicMaterial({ color: 0xffd166 }),
+        plumeGeo: new THREE.ConeGeometry(0.24, 1.45, 6),
+        plumeMat: new THREE.MeshBasicMaterial({ color: 0xff5a1f, transparent: true, opacity: 0.92 })
+      };
+    }
+    const sh = this._ballisticRocketShared;
     const grp = new THREE.Group();
-    const body = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.08, 0.08, 1.85, 6),
-      new THREE.MeshBasicMaterial({ color: 0xffd166 })
-    );
+    const body = new THREE.Mesh(sh.bodyGeo, sh.bodyMat);
     body.rotation.x = Math.PI / 2; grp.add(body);
-    const plume = new THREE.Mesh(
-      new THREE.ConeGeometry(0.24, 1.45, 6),
-      new THREE.MeshBasicMaterial({ color: 0xff5a1f, transparent: true, opacity: 0.92 })
-    );
+    const plume = new THREE.Mesh(sh.plumeGeo, sh.plumeMat);
     plume.rotation.x = -Math.PI / 2; plume.position.z = -1.45; grp.add(plume);
     this.scene.add(grp);
     this.rockets.push({ gx: x, gy: y, gz: z, ox: x, oy: y, oz: z, vx, vy, vz, life: isRpg ? 5.5 : 8.5, isOwner, shooterPeerId, isRpg: !!isRpg, mesh: grp });
@@ -1046,24 +1052,25 @@ Object.assign(KK.Game.prototype, {
 
   launchSingleBm21Rocket() {
     const vs = this.vehicle.vState;
-    if (vs.vehicleId !== "bm21" || this.gradFireCd > 0) return;
+    const isTos = (vs.vehicleId === "tos1a");
+    if ((vs.vehicleId !== "bm21" && !isTos) || this.gradFireCd > 0) return;
     if ((vs.bm21Rockets || 0) <= 0) { this.gradSalvoLeft = 0; return; }
     vs.bm21Rockets--;
-    this.gradFireCd = 0.24;
+    this.gradFireCd = isTos ? 0.20 : 0.24;
     this.gradFlashTimer = 0.14;
 
     const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(this.vehicle.quat);
     const baseYaw = Math.atan2(fwd.x, fwd.z) + this.btrTurretYaw;
     const pitch = Math.max(0.04, Math.min(0.76, this.btrAimPitch + (this.mouseAimHeld ? 0 : 0.18)));
-    // Slight artillery dispersion for authentic Katyusha saturation barrage!
-    const spreadY = (Math.random() - 0.5) * 0.055;
-    const spreadP = (Math.random() - 0.5) * 0.04;
-    const spd = 112;
+    // Slight artillery dispersion for authentic Katyusha / TOS-1A saturation barrage!
+    const spreadY = (Math.random() - 0.5) * (isTos ? 0.042 : 0.055);
+    const spreadP = (Math.random() - 0.5) * (isTos ? 0.032 : 0.04);
+    const spd = isTos ? 148 : 112;
     const vx = Math.sin(baseYaw + spreadY) * Math.cos(pitch + spreadP) * spd;
     const vy = Math.sin(pitch + spreadP) * spd;
     const vz = Math.cos(baseYaw + spreadY) * Math.cos(pitch + spreadP) * spd;
 
-    const orig = new THREE.Vector3((Math.random() - 0.5) * 1.4, 2.55, -1.85).applyQuaternion(this.vehicle.quat).add(this.vehicle.pos);
+    const orig = new THREE.Vector3((Math.random() - 0.5) * 1.4, 2.55, isTos ? 0.2 : -1.85).applyQuaternion(this.vehicle.quat).add(this.vehicle.pos);
     this._spawnBallisticRocket(orig.x, orig.y, orig.z, vx, vy, vz, true);
     this.audio.playKatyushaRocket();
     this.cameraShake = Math.max(this.cameraShake, 0.24);

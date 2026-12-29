@@ -1741,6 +1741,9 @@ Object.assign(KK.Game.prototype, {
       }
     }
     if (this.aiFortress) this.aiFortress.update(dt, this);
+    if (this.vostokFob) this.vostokFob.update(dt, focusGx, focusGz, this);
+    if (this.datalink) this.datalink.update(dt, focusGx, focusGz, this);
+    if (this.indirectFire) this.indirectFire.update(dt, this);
     if (this.northIslands) {
       const nPy = (this.onFoot && this.playerFoot) ? this.playerFoot.y : this.vehicle.pos.y;
       this.northIslands.update(dt, focusGx, nPy, focusGz, this);

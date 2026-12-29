@@ -659,14 +659,14 @@ KK.PlaneManager = class PlaneManager {
   //   "modern"    (Su-34, Falke-140, F-205E) -> Dark-carbon glass cockpit, neon switchbanks, AESA radar & holographic HUD
   _getPlaneCockpitTier(planeId) {
     if (planeId === "an2" || planeId === "pelikan") return "primitive";
-    if (planeId === "su34" || planeId === "falke140" || planeId === "f205e") return "modern";
+    if (planeId === "su34" || planeId === "falke140" || planeId === "f205e" || planeId === "k160_bomber" || planeId === "k95_bomber" || planeId === "a140_awacs") return "modern";
     return "standard";
   }
 
   // v21.2 PER-MODULE AIRCRAFT DAMAGE MODEL (Each aircraft has core modules + its own UNIQUE SPECIAL MODULE!)
   _createPlaneModules(planeId, sp) {
     const isTwin = (planeId !== "an2" && planeId !== "pelikan");
-    const isQuad = (planeId === "il76");
+    const isQuad = (planeId === "il76" || planeId === "a140_awacs" || planeId === "k160_bomber" || planeId === "k95_bomber");
     const isSix  = (planeId === "an225" || planeId === "an225_mil");
     const mHp    = (planeId === "an225_mil") ? 1000 : 100; // Flying-tank 10x per-part durability for Red-Star Fortress!
     const mods = {
@@ -923,8 +923,9 @@ KK.PlaneManager = class PlaneManager {
       ammoAGM: (udSpec && udSpec.ammoAGM !== undefined) ? Math.max(sp.ammoAGM || 0, udSpec.ammoAGM) : (sp.ammoAGM || 0),
       ammoBombs: sp.ammoBombs || 0,
       ammoRockets: sp.ammoRockets || 0,
+      ammoSead: sp.ammoSead || 0,
       ammoOrdnance: (sp.ammoAAM || 0) + ((udSpec && udSpec.ammoAGM !== undefined) ? Math.max(sp.ammoAGM || 0, udSpec.ammoAGM) : (sp.ammoAGM || 0)),
-      weaponMode: "CANNON",
+      weaponMode: sp.isCarpetBomber ? "BOMB" : "CANNON",
       missileMode: "AUTO",
       flares: sp.flaresMax || 0,
       flareSalvoLeft: 0,
@@ -1199,6 +1200,7 @@ KK.PlaneManager = class PlaneManager {
       plane.ammoRockets = plane.spec.ammoRockets || 0;
       plane.ammoOrdnance = plane.ammoAAM + plane.ammoAGM;
     }
+    plane.ammoSead = plane.spec.ammoSead || 0;
     plane.flares = plane.spec.flaresMax || 0;
     plane.fireLevel = 0;
     plane.engineTemp = 44;

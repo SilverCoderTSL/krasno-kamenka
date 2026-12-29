@@ -68,6 +68,7 @@ KK.AiFortressSystem = class AiFortressSystem {
     this._lastStepDt = 0.016;
 
     this._buildFortress();
+    if (this._buildPhase1Complexes) this._buildPhase1Complexes();
     this.brain = KK.BastionTacticalBrain ? new KK.BastionTacticalBrain(this) : null;
   }
 
@@ -295,12 +296,35 @@ KK.AiFortressSystem = class AiFortressSystem {
         }
       }
     }
+    if (this.appendEwRadarGhosts) {
+      this.appendEwRadarGhosts(out, originX, originY, originZ, maxRange, null);
+    }
   }
 
   checkProjectileHit(ox, oy, oz, dx, dy, dz, maxDist, dmg, calMm, game) {
     if (this.brain && this.brain.checkKamikazeHit) {
       const kmHit = this.brain.checkKamikazeHit(ox, oy, oz, dx, dy, dz, maxDist, dmg, game);
       if (kmHit) return kmHit;
+    }
+    if (Array.isArray(this.repairDrones) && this.repairDrones.length > 0) {
+      for (let i = this.repairDrones.length - 1; i >= 0; i--) {
+        const rd = this.repairDrones[i];
+        if (rd.dead) continue;
+        const vx = rd.gx - ox, vy = rd.gy - oy, vz = rd.gz - oz;
+        const proj = vx * dx + vy * dy + vz * dz;
+        if (proj < 1 || proj > maxDist) continue;
+        const px = vx - dx * proj, py = vy - dy * proj, pz = vz - dz * proj;
+        if (px * px + py * py + pz * pz <= 4.5 * 4.5) {
+          rd.hp -= dmg;
+          if (rd.hp <= 0) {
+            rd.dead = true;
+            if (game && game.particles) game.particles.emitCrashBurst(rd.gx, rd.gy, rd.gz, 2.0, "rock", game.weather ? game.weather.weather : "clear");
+            if (game && game.audio && game.audio.playArtilleryExplosion) game.audio.playArtilleryExplosion(0.6);
+            if (game && game.ui) game.ui.toast("💥 BASTION REPAIR DRONE DESTROYED!");
+          }
+          return { kind: "repair_drone", obj: rd, t: proj, x: rd.gx, y: rd.gy, z: rd.gz };
+        }
+      }
     }
     let bestT = maxDist + 14.0, best = null;
     for (let i = 0; i < this.installations.length; i++) {
@@ -432,11 +456,17 @@ KK.AiFortressSystem = class AiFortressSystem {
       game.network.send({ type: "fortress_hit", targetId, dmg: Math.round(dmg) });
     }
 
-    target.hp = Math.max(0, target.hp - dmg);
+    this._lastDamageAt = (typeof performance !== "undefined" ? performance.now() : Date.now()) * 0.001;
+    let effDmg = dmg;
+    if (target.kind === "tel_silo" && (target.doorOpen || 0) > 0.35) {
+      effDmg = dmg * 1.6;
+    }
+    target.hp = Math.max(0, target.hp - effDmg);
     const killed = (target.hp <= 0);
 
     if (!fromRemote && game && game.showCombatHitmarker) {
-      game.showCombatHitmarker(killed ? "kill" : "pen", killed ? `DESTROYED ${target.label}!` : `${target.label} (${Math.round(target.hp)} HP)`);
+      const siloCrit = (target.kind === "tel_silo" && (target.doorOpen || 0) > 0.35 && !killed) ? " [OPEN SILO CRIT!]" : "";
+      game.showCombatHitmarker(killed ? "kill" : "pen", killed ? `DESTROYED ${target.label}!` : `${target.label} (${Math.round(target.hp)} HP)${siloCrit}`);
     }
 
     if (killed) {
@@ -524,7 +554,12 @@ KK.AiFortressSystem = class AiFortressSystem {
       } else if (grantReward && game && game.planes && game.planes.showCritBanner) {
         let extra = `${rem}/${tot} DEFENSES LEFT`;
         if (target.kind === "radar") extra = "S-400 RANGE HALVED!";
-        else if (target.kind === "ew") extra = "RADAR JAMMING CLEARED!";
+        else if (target.kind === "ew") extra = "EW JAMMING & EMP CLEARED!";
+        else if (target.kind === "repair_foundry") extra = "AUTO-REPAIR FOUNDRY DESTROYED!";
+        else if (target.kind === "laser_ciws") extra = "ANTI-MUNITION LASER OFFLINE!";
+        else if (target.kind === "railgun") extra = "CITADEL RAILGUN SILENCED!";
+        else if (target.kind === "howitzer" && this.hasAliveKind && !this.hasAliveKind("howitzer")) extra = "ALL HOWITZERS SILENCED!";
+        else if (target.kind === "drone_bay" && this.hasAliveKind && !this.hasAliveKind("drone_bay")) extra = "ALL DRONE LAUNCH BAYS DESTROYED!";
         game.planes.showCritBanner("💥 TARGET DESTROYED", "kill", `${target.label}  •  +$${(target.bounty || 10000).toLocaleString()}  •  ${extra}`);
       }
     }
@@ -649,6 +684,11 @@ KK.AiFortressSystem = class AiFortressSystem {
     for (const inst of this.installations) {
       inst.dead = false;
       inst.hp = inst.maxHp;
+      inst.doorOpen = 0;
+      inst._launchPrep = 0;
+      inst._railCharge = 0;
+      inst._laserTarget = null;
+      inst._laserDwell = 0;
       if (inst.turret) {
         inst.turret.rotation.set(0, inst.yaw, 0);
         inst.turret.traverse((o) => {
@@ -657,6 +697,12 @@ KK.AiFortressSystem = class AiFortressSystem {
       }
       if (inst.statusLed) inst.statusLed.visible = true;
       if (inst.emitterRing) inst.emitterRing.visible = true;
+    }
+    if (Array.isArray(this.repairDrones)) {
+      for (const rd of this.repairDrones) {
+        if (rd.mesh && rd.mesh.parent) rd.mesh.parent.remove(rd.mesh);
+      }
+      this.repairDrones.length = 0;
     }
     for (const pb of this.pillboxes) {
       pb.dead = false;
@@ -1229,9 +1275,15 @@ KK.AiFortressSystem = class AiFortressSystem {
       }
     }
 
-    // D-DAY ARTILLERY BARRAGE — ADAPTS TO COVER-BRACKETING WHEN RAIDER CAMPS!
+    // Phase 1 Strike Complexes & Overmind Tech (Peresvet Lasers, Enhanced EW/EMP, Railgun, Missile Silos, Repair Foundry)
+    if (this._updatePhase1Complexes) {
+      this._updatePhase1Complexes(stepDt, distToIsland, showFort, game);
+    }
+
+    // D-DAY ARTILLERY BARRAGE — PHYSICALLY FIRED BY ALIVE MSTA-140 HOWITZERS!
     const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
-    if (showFort && aliveCnt > 0 && !emconDark && distToIsland < 2450 && !ap) {
+    const aliveHows = (this._phase1Built && this.getAliveByKind) ? this.getAliveByKind("howitzer") : null;
+    if (showFort && aliveCnt > 0 && !emconDark && distToIsland < 2450 && !ap && (!aliveHows || aliveHows.length > 0)) {
       this._barrageCd -= stepDt;
       if (this._barrageCd <= 0) {
         const coverBracket = !!(this.brain && this.brain.activeDoctrine === "COVER_BRACKET_FLUSH");
@@ -1240,7 +1292,7 @@ KK.AiFortressSystem = class AiFortressSystem {
 
         let tx, tz;
         if (coverBracket && this.brain) {
-          // Drop converging high-angle plunging 203mm shells directly on the cover-camping raider!
+          // Drop converging high-angle plunging shells directly on the cover-camping raider!
           const campTgt = this.brain.pickTargetForRole("anti_cover", px, py, pz, pvx, pvy, pvz);
           tx = campTgt.gx + (Math.random() - 0.5) * 26;
           tz = campTgt.gz + (Math.random() - 0.5) * 26;
@@ -1253,9 +1305,18 @@ KK.AiFortressSystem = class AiFortressSystem {
           tx = px + lateralSweep;
           tz = pz + walkAdvanceZ;
         }
-        const spawnX = this.cx + (Math.random() - 0.5) * 260;
-        const spawnZ = this.cz + 650;
-        const spawnY = this.plateauY + (coverBracket ? 155 : 95);
+        let spawnX = this.cx + (Math.random() - 0.5) * 260;
+        let spawnZ = this.cz + 650;
+        let spawnY = this.plateauY + (coverBracket ? 155 : 95);
+        if (aliveHows && aliveHows.length > 0) {
+          const hw = aliveHows[this._walkStepIdx % aliveHows.length];
+          const mzH = this._getMuzzleWorldPos(hw);
+          spawnX = mzH.x; spawnY = mzH.y; spawnZ = mzH.z;
+          hw.recoilOff = 1.9;
+          hw.flashTimer = 0.13;
+          if (hw.muzzleFlashes && hw.muzzleFlashes[0]) hw.muzzleFlashes[0].visible = true;
+          if (hw.turret) hw.turret.rotation.y = Math.atan2(tx - hw.gx, tz - hw.gz);
+        }
         const tof = (coverBracket ? 2.15 : 2.45) + Math.random() * 0.55;
         const ty = Math.max(seaL, this._groundY(tx, tz));
         const vxB = (tx - spawnX) / tof;
@@ -1267,7 +1328,7 @@ KK.AiFortressSystem = class AiFortressSystem {
       }
     }
 
-    // Update 22 Core Defense Installations (S-400 High-Alt Umbrella + CIWS + Radar/EW + AA Curtains + Coastal + SAMs)
+    // Update Core Defense Installations (S-400 High-Alt Umbrella + CIWS + Radar/EW + AA Curtains + Coastal + SAMs)
     const ignoreFallingWreck = !!(ap && ap.brokenUp);
     if (showFort && distToIsland < 7600 && !ignoreFallingWreck) {
       const playerAirborne = !!(ap && (!ap.onGround || ap.agl > 6));
@@ -1297,7 +1358,7 @@ KK.AiFortressSystem = class AiFortressSystem {
         }
         if (inst.kind === "radar" || inst.kind === "ew") continue;
         if (inst.recoilOff > 0) {
-          inst.recoilOff = Math.max(0, inst.recoilOff - stepDt * (inst.kind === "coast" ? 3.2 : 7.5));
+          inst.recoilOff = Math.max(0, inst.recoilOff - stepDt * (inst.kind === "coast" || inst.kind === "howitzer" ? 3.2 : 7.5));
           if (inst.barrelMeshes) {
             for (let bm = 0; bm < inst.barrelMeshes.length; bm++) {
               inst.barrelMeshes[bm].position.z = -inst.recoilOff;
@@ -1309,6 +1370,10 @@ KK.AiFortressSystem = class AiFortressSystem {
           if (inst.flashTimer <= 0 && inst.muzzleFlashes) {
             for (let mf = 0; mf < inst.muzzleFlashes.length; mf++) inst.muzzleFlashes[mf].visible = false;
           }
+        }
+        // Phase-1 complex installations are driven by _updatePhase1Complexes & Howitzer Barrage
+        if (inst.kind === "howitzer" || inst.kind === "tel_silo" || inst.kind === "drone_bay" || inst.kind === "repair_foundry" || inst.kind === "laser_ciws" || inst.kind === "railgun") {
+          continue;
         }
 
         // Multi-domain squad tasking: coastal batteries prioritize naval/armor; AA/SAM prioritize air
@@ -1547,7 +1612,8 @@ KK.AiFortressSystem = class AiFortressSystem {
       }
       if (dr.dead) {
         dr.mesh.visible = false;
-        if (isAuth && !this.vaultUnlocked && aliveCnt > 0) {
+        const canRespawnDrone = !this._phase1Built || !this.hasAliveKind || this.hasAliveKind("drone_bay");
+        if (isAuth && !this.vaultUnlocked && aliveCnt > 0 && canRespawnDrone) {
           dr.respawnTimer -= stepDt;
           if (dr.respawnTimer <= 0) {
             dr.dead = false; dr.hp = dr.maxHp;
@@ -1912,6 +1978,9 @@ KK.AiFortressSystem = class AiFortressSystem {
               } else {
                 game.particles.emitCrashBurst(sh.gx, gh + 0.6, sh.gz, 4.2, "rock", game.weather ? game.weather.weather : "clear");
               }
+            }
+            if (game.vostokFob && game.vostokFob.applyBastionImpact) {
+              game.vostokFob.applyBastionImpact(sh.gx, gh, sh.gz, 95, game);
             }
           } else if (sh.kind === "mg" && game.particles && segDistToPlayer < 140) {
             game.particles.emitRGB(sh.gx, gh + 0.4, sh.gz, (Math.random() - 0.5) * 2, 2.6 + Math.random() * 2, (Math.random() - 0.5) * 2, 0.72, 0.64, 0.48, 1.1, -6.5, 0.65);

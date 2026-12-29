@@ -106,9 +106,11 @@ Object.assign(KK.Game.prototype, {
           if (!isArmed) this.isDraggingMouse = true;
           return;
         }
-        if (isT72) {
+        if (this.vehicle && this.vehicle.vState && this.vehicle.vState.vehicleId === "spg_koalitsiya" && this.indirectFire) {
+          this.indirectFire.fireSpgIndirect(this);
+        } else if (isT72) {
           this.fireT72MainCannon();
-        } else if (isBm21) {
+        } else if (isBm21 || (this.vehicle && this.vehicle.vState && this.vehicle.vState.vehicleId === "tos1a")) {
           this.mouseFireHeld = true;
           this.triggerBm21Fire();
         } else if (isShilka) {
@@ -335,6 +337,9 @@ Object.assign(KK.Game.prototype, {
         if (!e.shiftKey && this.aiFortress && this.aiFortress.tryClaimGoldVault(this)) {
           return;
         }
+        if (!e.shiftKey && this.vostokFob && this.vostokFob.tryInteract(this)) {
+          return;
+        }
         if (this.planes && this.planes.activePlane) {
           this.exitPlane(e.shiftKey);
           return;
@@ -511,6 +516,10 @@ Object.assign(KK.Game.prototype, {
       else if (code === "F8") { e.preventDefault(); this.togglePhotoMode(); }
       else if (code === "F9" || code === "Digit9") { e.preventDefault(); this.captureScreenshot(); }
       else if (code === "KeyT") {
+        if (this.planes && this.planes.activePlane && this.datalink) {
+          if (!e.repeat) this.datalink.paintPriorityTarget(this);
+          return;
+        }
         if (!this.onFoot && this.boats && this.boats.activeBoat) {
           if (!e.repeat) this.boats.triggerDamageControl(this.boats.activeBoat, this);
           return;
@@ -534,6 +543,10 @@ Object.assign(KK.Game.prototype, {
         if (!e.repeat) this.boats.toggleSpotlight(this.boats.activeBoat, this.ui);
       }
       else if (code === "KeyV" && this.boats && this.boats.activeBoat) {
+        if (this.boats.activeBoat.spec && this.boats.activeBoat.spec.hasVlsCruise && this.indirectFire) {
+          if (!e.repeat) this.indirectFire.fireCruiserVlsSalvo(this.boats.activeBoat, this);
+          return;
+        }
         this.boats.toggleMountVehicle(this.boats.activeBoat, this.vehicle, this.ui, this.audio, this.network.remotePlayers);
       }
       else if (code === "KeyY") {
@@ -689,7 +702,9 @@ Object.assign(KK.Game.prototype, {
                 : `🔫 [R] ${_aaCapR.aaLabel || "AA"}: ${_aaCapR.aaGunLabel || "AUTOCANNON"} SELECTED [LMB]`);
             }
           }
-        } else if (vidR === "t72" || vidR === "harimau" || vidR === "bm21" || (this.vehicle && this.vehicle.spec && (this.vehicle.spec.isSchreckensfurst || this.vehicle.spec.isTonkMuseum))) {
+        } else if (vidR === "spg_koalitsiya" && this.indirectFire) {
+          if (!e.repeat) this.indirectFire.cycleSpgShell(this);
+        } else if (vidR === "t72" || vidR === "harimau" || vidR === "bm21" || vidR === "tos1a" || (this.vehicle && this.vehicle.spec && (this.vehicle.spec.isSchreckensfurst || this.vehicle.spec.isTonkMuseum))) {
           this.toggleT72ShellType();
         } else {
           this.toggleStrapCargo();
@@ -766,6 +781,10 @@ Object.assign(KK.Game.prototype, {
         }
       }
       else if (code === "KeyV") {
+        if (this.vehicle && this.vehicle.vState && this.vehicle.vState.vehicleId === "spg_koalitsiya" && this.indirectFire) {
+          if (!e.repeat) this.indirectFire.toggleSpgSpades(this);
+          return;
+        }
         const modes = KK.getAvailableDriveModes ? KK.getAvailableDriveModes(this.vehicle.spec) : ["2H", "4H", "4L"];
         if (modes.length <= 1) {
           this.vehicle.driveMode = modes[0];

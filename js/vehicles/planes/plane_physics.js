@@ -1071,6 +1071,10 @@ Object.assign(KK.PlaneManager.prototype, {
           const baseSpd = (p.fuel > 0 ? (0.8 + p.throttle * 30.0) : 0.25) * stepDt;
           for (let k = 0; k < ud.props.length; k++) {
             const pr = ud.props[k];
+            if (pr.userData && pr.userData._awacsRotodome) {
+              pr.rotation.y += stepDt * 1.45;
+              continue;
+            }
             const ek = pr.userData && pr.userData.engineKey;
             const eMod = (ek && mods && mods[ek]) ? mods[ek] : null;
             const eMult = eMod ? (eMod.hp > 0 ? (0.25 + 0.75 * (eMod.hp / (eMod.max || 100))) : 0.04) : (avgEngFrac > 0.02 ? 1.0 : 0.05);
@@ -1128,6 +1132,9 @@ Object.assign(KK.PlaneManager.prototype, {
           }
           const slew = Math.min(1, stepDt * 14.0);
           const firing = !!(isActive && game && game._planeCannonHeld && (p.weaponMode || "CANNON") === "CANNON" && p.ammoCannon > 0);
+          if (isActive && game && game._planeCannonHeld && p.spec && p.spec.isCarpetBomber && (p.weaponMode || "CANNON") === "BOMB" && p.ordnanceCd <= 0 && (p.ammoBombs || 0) > 0 && this.dropBomb) {
+            this.dropBomb(p, game);
+          }
           p._barrelSpinVel = firing ? 38.0 : Math.max(0, (p._barrelSpinVel || 0) - stepDt * 24.0);
           const activeTurrets = (Array.isArray(p.turrets) && p.turrets.length > 0) ? p.turrets : ud.gunTurrets;
           for (let ti = 0; ti < activeTurrets.length; ti++) {

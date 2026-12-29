@@ -39,24 +39,40 @@ KK.VehicleBuilder.registerCar("pantsir_dev", function (ctx) {
     return m;
   };
 
-  // 1. HEAVY 8x8 ARMORED CHASSIS, CAB, GENERATOR SHELTER & OUTRIGGERS
-  addBox(2.15, 0.44, 9.85, matDark, 0, 0.92, 0.05);   // Main ladder frame
-  addBox(2.68, 0.46, 6.45, matHull, 0, 1.38, -1.65);  // Rear combat platform deck
-  // Armored 8x8 forward cab w/ sloped ballistic nose & split windshield
-  addBox(2.58, 1.56, 2.65, matHull, 0, 2.02, 3.45);
-  addBox(2.52, 0.86, 0.65, matArmor, 0, 1.62, 4.92, 0.22, 0, 0); // Sloped armored nose
-  addBox(2.56, 0.38, 0.28, matDark, 0, 1.05, 5.18);              // Heavy bumper
-  // Split ballistic windshield + crimson Silver Directive brow stripe
-  addBox(2.26, 0.58, 0.08, matGlass, 0, 2.34, 4.78, -0.18, 0, 0);
-  addBox(0.10, 0.62, 0.12, matArmor, 0, 2.34, 4.80, -0.18, 0, 0);
-  addBox(2.62, 0.10, 0.14, matCrimson, 0, 2.74, 4.74);
-  // Armored generator & power-pack housing behind cab
+  // 1. STRETCHED 8x8 ARMORED CHASSIS BUILT DIRECTLY ON EXISTING KAMAZ-4310 CAB ASSET!
+  if (KK.VehicleBuilder && KK.VehicleBuilder._carBuilders && KK.VehicleBuilder._carBuilders.kamaz) {
+    const kamazCabGrp = new THREE.Group();
+    const kCtx = Object.assign({}, ctx, {
+      chassis: kamazCabGrp,
+      matPaint: matHull,
+      isLocal: false,
+      isStaticProp: true
+    });
+    KK.VehicleBuilder._carBuilders.kamaz(kCtx);
+    // Keep only the detailed forward-control Kamaz cab (z >= 1.12); strip the 6x6 cargo flatbed
+    for (let i = kamazCabGrp.children.length - 1; i >= 0; i--) {
+      const ch = kamazCabGrp.children[i];
+      if (!ch || (ch.position && ch.position.z < 1.12)) {
+        kamazCabGrp.remove(ch);
+      }
+    }
+    kamazCabGrp.position.set(0, 0.22, 1.48); // Align Kamaz cab cleanly onto the 8x8 front overhang!
+    kamazCabGrp.scale.set(1.06, 1.04, 1.04);
+    if (KK.mergeStaticGroup) {
+      KK.mergeStaticGroup(kamazCabGrp, null, { castShadow: true, receiveShadow: true, noVcCollapse: true });
+    }
+    chassis.add(kamazCabGrp);
+  }
+
+  addBox(2.15, 0.44, 9.85, matDark, 0, 0.92, 0.05);   // Stretched 8x8 ladder frame
+  addBox(2.68, 0.46, 6.65, matHull, 0, 1.38, -1.65);  // Rear combat platform deck
+  addBox(2.62, 0.10, 0.14, matCrimson, 0, 2.86, 4.95); // Crimson Silver Directive cab brow trim
+  // Armored generator & power-pack housing behind the Kamaz cab
   addBox(2.54, 1.38, 2.05, matArmor, 0, 2.18, 1.02);
   addBox(2.60, 0.10, 2.08, matCrimson, 0, 2.86, 1.02);
   for (const sx of [-1, 1]) {
-    // Side NERA cab skirts, mirrors, headlights, taillights & 4 hydraulic stabilizer outriggers
-    addBox(0.12, 0.72, 2.25, matArmor, sx * 1.34, 1.82, 3.45);
-    addBox(0.14, 0.48, 0.08, sx < 0 ? matHeadlightL : matHeadlightR, sx * 0.98, 1.44, 5.20);
+    // Side NERA cab armor skirts, rear taillights & 4 hydraulic stabilizer outriggers
+    addBox(0.12, 0.68, 2.15, matArmor, sx * 1.36, 1.84, 3.65);
     addBox(0.24, 0.14, 0.06, sx < 0 ? matTaillightL : matTaillightR, sx * 1.05, 1.24, -4.92);
     // Retracted hydraulic stabilizer jacks (front & rear)
     for (const oz of [0.15, -4.45]) {

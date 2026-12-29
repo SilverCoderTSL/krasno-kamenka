@@ -1172,6 +1172,64 @@ KK.VEHICLES = {
     ],
     desc: "Salvaged from the secret Desert Rocket Battery & restored by Buttons! 40-Tube 122mm Katyusha/Grad MLRS — fire precision rockets or full ripple salvos [R] that carve PERMANENT blast craters into the terrain!"
   },
+  spg_koalitsiya: {
+    id: "spg_koalitsiya", brand: "uvz", name: '2S35 "Koalitsiya-SV" 152mm SPG', category: "48T Tracked Long-Range Indirect-Fire Howitzer",
+    suspensionType: "12 Independent Torsion-Bar Roadwheels + Hydraulic Rear Stabilizer Spades",
+    price: 365000, isTracked: true, rearEngine: true, isArtillery: true, isSpg: true,
+    color: "#43533a", accentColor: "#263020", massKg: 48000, cargoSlots: 0, enclosedCargo: true,
+    bodyLen: 7.80, bodyWidth: 3.55, bodyHeight: 2.95, cogOffsetY: 0.42, intakeHeight: 2.05,
+    fuelCapacity: 1200, stockEngineId: "v84ms_v12",
+    compatibleEngines: ["v84ms_v12", "d12a_v12"],
+    driveType: "TRACKED", defaultDriveMode: "TRK", hasFactoryRearLock: true, hasFactoryFrontLock: true,
+    defaultFinalDrive: 6.10, defaultGears: [6.80, 4.45, 3.05, 2.15, 1.52, 1.12, 0.85],
+    wheelRadius: 0.44, wheelWidth: 0.58, restLength: 0.58, maxTravel: 0.48,
+    baseSpringK: 285000, baseDamperC: 31000, baseAntiRoll: 165000, maxSteerDeg: 30, brakeForce: 360000,
+    bedOffset: { x: 0, y: 1.6, z: -2.0 },
+    wheels: [
+      { id: "L1", x: -1.46, y: 0.46, z:  2.36, steer: true,  steerScale:  1.0, axle: "front"  },
+      { id: "R1", x:  1.46, y: 0.46, z:  2.36, steer: true,  steerScale:  1.0, axle: "front"  },
+      { id: "L2", x: -1.46, y: 0.46, z:  1.42, steer: true,  steerScale:  0.5, axle: "front2" },
+      { id: "R2", x:  1.46, y: 0.46, z:  1.42, steer: true,  steerScale:  0.5, axle: "front2" },
+      { id: "L3", x: -1.46, y: 0.46, z:  0.48, steer: false, axle: "mid"    },
+      { id: "R3", x:  1.46, y: 0.46, z:  0.48, steer: false, axle: "mid"    },
+      { id: "L4", x: -1.46, y: 0.46, z: -0.46, steer: false, axle: "mid2"   },
+      { id: "R4", x:  1.46, y: 0.46, z: -0.46, steer: false, axle: "mid2"   },
+      { id: "L5", x: -1.46, y: 0.46, z: -1.40, steer: false, axle: "rear"   },
+      { id: "R5", x:  1.46, y: 0.46, z: -1.40, steer: false, axle: "rear"   },
+      { id: "L6", x: -1.46, y: 0.46, z: -2.34, steer: true,  steerScale: -0.6, axle: "rear2"  },
+      { id: "R6", x:  1.46, y: 0.46, z: -2.34, steer: true,  steerScale: -0.6, axle: "rear2"  }
+    ],
+    desc: "2S35 Koalitsiya-SV 152mm Tracked Self-Propelled Howitzer! Press [V] to deploy hydraulic stabilizer spades and shell Bastion-140's reverse-slope Howitzer Field from 6.5km away with HE-FRAG, Cluster, or AWACS-guided Krasnopol shells [R] — pack up and relocate before counter-battery strikes!"
+  },
+  tos1a: {
+    id: "tos1a", brand: "uvz", name: 'TOS-1A "Solntsepyok" Thermobaric MLRS', category: "45.3T Armored 24-Tube 220mm Flamethrower MLRS",
+    suspensionType: "12 Independent Torsion-Bar Roadwheels + Heavy T-72 MBT Hull",
+    price: 340000, isTracked: true, rearEngine: true, isArtillery: true, isTos1a: true,
+    color: "#3d4c33", accentColor: "#242c1e", massKg: 45300, cargoSlots: 0, enclosedCargo: true,
+    bodyLen: 7.00, bodyWidth: 3.58, bodyHeight: 2.75, cogOffsetY: 0.38, intakeHeight: 2.05,
+    fuelCapacity: 1200, stockEngineId: "v84ms_v12",
+    compatibleEngines: ["v84ms_v12", "d12a_v12"],
+    driveType: "TRACKED", defaultDriveMode: "TRK", hasFactoryRearLock: true, hasFactoryFrontLock: true,
+    defaultFinalDrive: 5.95, defaultGears: [6.80, 4.45, 3.05, 2.15, 1.52, 1.12, 0.85],
+    wheelRadius: 0.44, wheelWidth: 0.58, restLength: 0.58, maxTravel: 0.48,
+    baseSpringK: 270000, baseDamperC: 30000, baseAntiRoll: 158000, maxSteerDeg: 32, brakeForce: 345000,
+    bedOffset: { x: 0, y: 1.6, z: -1.8 },
+    wheels: [
+      { id: "L1", x: -1.46, y: 0.46, z:  2.36, steer: true,  steerScale:  1.0, axle: "front"  },
+      { id: "R1", x:  1.46, y: 0.46, z:  2.36, steer: true,  steerScale:  1.0, axle: "front"  },
+      { id: "L2", x: -1.46, y: 0.46, z:  1.42, steer: true,  steerScale:  0.5, axle: "front2" },
+      { id: "R2", x:  1.46, y: 0.46, z:  1.42, steer: true,  steerScale:  0.5, axle: "front2" },
+      { id: "L3", x: -1.46, y: 0.46, z:  0.48, steer: false, axle: "mid"    },
+      { id: "R3", x:  1.46, y: 0.46, z:  0.48, steer: false, axle: "mid"    },
+      { id: "L4", x: -1.46, y: 0.46, z: -0.46, steer: false, axle: "mid2"   },
+      { id: "R4", x:  1.46, y: 0.46, z: -0.46, steer: false, axle: "mid2"   },
+      { id: "L5", x: -1.46, y: 0.46, z: -1.40, steer: false, axle: "rear"   },
+      { id: "R5", x:  1.46, y: 0.46, z: -1.40, steer: false, axle: "rear"   },
+      { id: "L6", x: -1.46, y: 0.46, z: -2.34, steer: true,  steerScale: -0.6, axle: "rear2"  },
+      { id: "R6", x:  1.46, y: 0.46, z: -2.34, steer: true,  steerScale: -0.6, axle: "rear2"  }
+    ],
+    desc: "TOS-1A 'Solntsepyok' Heavy Thermobaric MLRS on an armored T-72 MBT chassis! Survives beachhead flak & MG fire to unleash 24× 220mm thermobaric rockets [LMB / R Salvo] that obliterate Omaha Beach pillboxes, trenches & Bastion's Repair Foundry!"
+  },
   shilka: {
     id: "shilka", brand: "uvz", name: 'KSU-23-4 "Shilka" Quad-23mm SPAAG', category: "19T Tracked Radar Cryptid Shredder",
     suspensionType: "12 Independent Torsion-Bar Roadwheels + Articulated Steel Tracks",
@@ -2308,7 +2366,8 @@ KK.ensurePartsInitialized = function(vState) {
     vState._tmAmmoInited = true;
   }
   if (typeof vState.t72ThermAmmo !== "number") vState.t72ThermAmmo = (vState.vehicleId === "t72" && vState.upgrades && vState.upgrades.t72SeismicFcs) ? 10 : 0;
-  if (typeof vState.bm21Rockets !== "number") vState.bm21Rockets = (vState.vehicleId === "bm21") ? 40 : 0;
+  if (typeof vState.bm21Rockets !== "number") vState.bm21Rockets = (vState.vehicleId === "bm21") ? 40 : (vState.vehicleId === "tos1a" ? 24 : 0);
+  if (typeof vState.spgShells !== "number") vState.spgShells = (vState.vehicleId === "spg_koalitsiya") ? 32 : 0;
   if (!vState.bm21FireMode) vState.bm21FireMode = "single"; // single | salvo
   const _aaCapInit = KK.getVehicleCapabilities ? KK.getVehicleCapabilities(vState.vehicleId) : null;
   if (typeof vState.shilkaAmmo !== "number") vState.shilkaAmmo = (_aaCapInit && _aaCapInit.hasAaCannon) ? (_aaCapInit.aaCannonAmmoMax || 800) : ((vState.vehicleId === "shilka") ? 800 : 0);

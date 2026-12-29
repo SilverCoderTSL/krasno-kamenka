@@ -492,10 +492,11 @@ KK.PLANES = {
     cannonName: "20mm Z-61 Rotary Cannon", cannonCal: 20, cannonRpm: 1100, ammoCannon: 510, cannonMuzzleVel: 1050,
     ordnanceName: "Z-120 AAM / Z-65 AGM / Mk.83 Bomb", ordnanceType: "missile", ammoOrdnance: 14,
     aamName: "Z-120 AAM", ammoAAM: 8, agmName: "Z-65 AGM", ammoAGM: 6,
+    hasSead: true, ammoSead: 4, seadName: "AGM-88 HARM SEAD",
     bombName: "Mk.83 500kg Bomb", ammoBombs: 6, rocketName: "Hydra-70 Rocket", ammoRockets: 28, flaresMax: 80,
     radarName: "AN/APG-70", radarRange: 5400, radarBlindspots: [[115, 245]],
     armor: { front: 22, sideFront: 18, sideRear: 14, rear: 16, roof: 14, belly: 20, turret: 20, label: "Titanium-Alloy Twin-Spar Airframe (14–22mm)" },
-    desc: "Iconic Mach 1.3+ twin-tail boom-and-zoom strike fighter! Twin afterburners, 20mm rotary cannon, 6× Mk.83 bombs, 28× Hydra rockets, 8× Z-120 AAMs & 6× Z-65 AGMs!"
+    desc: "Iconic Mach 1.3+ twin-tail boom-and-zoom strike fighter! Twin afterburners, 20mm rotary cannon, 6× Mk.83 bombs, 28× Hydra rockets, 8× Z-120 AAMs, 6× Z-65 AGMs & 4× AGM-88 HARM SEAD!"
   },
   su34: {
     id: "su34", brand: "korshun_okb", name: 'K-34 "Utkonos" Strike Bomber', role: "IRL Military Twin-Seat Fighter-Bomber",
@@ -508,12 +509,13 @@ KK.PLANES = {
     fuelCapacity: 11200, fuelBurnPerSec: 5.4, maxHp: 195,
     bodyColor: "#5b89a6", accentColor: "#2b4252",
     cannonName: "30mm GSh-30-1", cannonCal: 30, cannonRpm: 850, ammoCannon: 320, cannonMuzzleVel: 860,
-    ordnanceName: "R-77 AAM / Kh-59 AGM / FAB-500 / S-8", ordnanceType: "missile", ammoOrdnance: 16,
+    ordnanceName: "R-77 AAM / Kh-59 AGM / Kh-31P SEAD / FAB-500", ordnanceType: "missile", ammoOrdnance: 16,
     aamName: "R-77 Adder AAM", ammoAAM: 6, agmName: "Kh-59 Ovod AGM", ammoAGM: 10,
+    hasSead: true, ammoSead: 4, seadName: "Kh-31P Anti-Radiation SEAD",
     bombName: "FAB-500M Bomb", ammoBombs: 8, rocketName: "S-8KO 80mm Rocket", ammoRockets: 40, flaresMax: 100,
     radarName: "SH-141+TAIL", radarRange: 6200, radarBlindspots: [[85, 145], [215, 275]],
     armor: { front: 34, sideFront: 28, sideRear: 18, rear: 16, roof: 20, belly: 36, turret: 30, label: "Armored Side-by-Side Titanium Cockpit (28–36mm)" },
-    desc: "Legendary Frontier duckbill-nose side-by-side strike bomber! Huge 11,200L range, 8× FAB-500 bombs, 40× S-8 rockets, 6× R-77 AAMs & 10× Kh-59 AGMs!"
+    desc: "Legendary Frontier duckbill-nose side-by-side strike bomber! Huge 11,200L range, 8× FAB-500 bombs, 40× S-8 rockets, 6× R-77 AAMs, 10× Kh-59 AGMs & 4× Kh-31P Home-on-Jam SEAD!"
   },
   falke140: {
     id: "falke140", brand: "einheit_sky", name: 'EINHEIT-Sky "Falke-140" VTOL', role: "Savanna Military VTOL Strike Fighter",
@@ -545,12 +547,64 @@ KK.PLANES = {
     bodyColor: "#1a1e24", accentColor: "#e85d1a",
     cannonName: "35mm Twin Rail-Autocannon", cannonCal: 35, cannonRpm: 1200, ammoCannon: 960,
     cannonTwin: true, cannonSimultaneous: true, cannonRail: true, cannonTracerColor: 0xff6a1a, cannonMuzzleVel: 1380,
-    ordnanceName: "Edel-AA / Edel-AG / Thermobaric Bombs", ordnanceType: "missile", ammoOrdnance: 48,
+    ordnanceName: "Edel-AA / Edel-AG / Edel-ARM SEAD / Thermobaric Bombs", ordnanceType: "missile", ammoOrdnance: 48,
     aamName: "Edel-AA Hyper-AAM", ammoAAM: 24, agmName: "Edel-AG Penetrator AGM", ammoAGM: 24,
+    hasSead: true, ammoSead: 6, seadName: "Edel-ARM Hyper-SEAD",
     bombName: "Edel-1000 Heavy Bomb", ammoBombs: 8, rocketName: "Edel-120 Rail Rocket", ammoRockets: 32, flaresMax: 160,
     radarName: "EDEL-AESA MK.V", radarRange: 9200, radarBlindspots: [[166, 194]],
     armor: { front: 95, sideFront: 80, sideRear: 65, rear: 55, roof: 75, belly: 110, turret: 85, label: "Dev Stealth Titanium-Carbon Composite (55–110mm)" },
-    desc: "The Silver Directive's apex Mach 2.4+ stealth strike & air-superiority sovereign (Dev-Only: Silver)! Burnt-orange stealth canopy, twin 35mm rail-autocannons, 24× Hyper-AAMs, 24× Penetrator AGMs, 8× heavy bombs, VTOL & 160 flares!"
+    desc: "The Silver Directive's apex Mach 2.4+ stealth strike & air-superiority sovereign (Dev-Only: Silver)! Burnt-orange stealth canopy, twin 35mm rail-autocannons, 24× Hyper-AAMs, 24× Penetrator AGMs, 6× Hyper-SEAD ARMs, 8× heavy bombs, VTOL & 160 flares!"
+  },
+  a140_awacs: {
+    id: "a140_awacs", brand: "oblast_air", name: 'A-140M "Shmel" AWACS', role: "Airborne Early Warning, ECCM Burn-Through & MP Datalink Command",
+    military: true, isAwacs: true, enginesCount: 4, engineType: "jet", price: 540000,
+    maxKmh: 860, cruiseKmh: 760, stallKmh: 150, takeoffKmh: 190, accel: 34,
+    vneKmh: 980, cornerKmh: 460, gLimitPos: 4.2, gLimitNeg: -1.5, energyRetention: 0.84, camDist: 46,
+    turnRate: 0.78, pitchRate: 0.96, rollRate: 1.32,
+    amphibious: false, retractableGear: true, vtol: false,
+    wingspan: 36.0, length: 34.0, gearHeight: 3.15, passengerSeats: 10,
+    fuelCapacity: 28000, fuelBurnPerSec: 3.4, maxHp: 390,
+    bodyColor: "#cbd5e1", accentColor: "#0284c7",
+    ammoCannon: 0, ammoOrdnance: 0, ammoAAM: 0, ammoAGM: 0, ammoBombs: 0, ammoRockets: 0, flaresMax: 120,
+    radarName: "SHMEL-140 360° ROTODOME", radarRange: 15000, radarBlindspots: [],
+    armor: { front: 26, sideFront: 22, sideRear: 18, rear: 18, roof: 18, belly: 28, turret: 20, label: "EM-Shielded Command Airframe (18–28mm)" },
+    desc: "Allied Airborne Early Warning & Control jet! Spinning 360° 15km rotodome strips Bastion-140 Krasukha-4 phantom ghosts, cuts EW missile drift by 78% for all teammates within 12km, and paints priority targets [T] for allied bombers, cruisers & SPGs!"
+  },
+  k160_bomber: {
+    id: "k160_bomber", brand: "korshun_okb", name: 'K-160 "Belyy Lebed" (Tu-160M)', role: "Supersonic Strategic Heavy Carpet Bomber & Cruise Carrier",
+    military: true, isCarpetBomber: true, bombRippleInterval: 0.12, enginesCount: 4, engineType: "afterburner", price: 780000,
+    maxKmh: 1620, cruiseKmh: 1120, stallKmh: 172, takeoffKmh: 215, accel: 58,
+    vneKmh: 1940, cornerKmh: 760, gLimitPos: 5.5, gLimitNeg: -2.0, energyRetention: 0.91, camDist: 52,
+    turnRate: 0.88, pitchRate: 1.08, rollRate: 1.65,
+    amphibious: false, retractableGear: true, vtol: false,
+    wingspan: 38.0, length: 38.0, gearHeight: 3.10, passengerSeats: 3,
+    fuelCapacity: 32000, fuelBurnPerSec: 6.2, maxHp: 420,
+    bodyColor: "#f8fafc", accentColor: "#b91c1c",
+    cannonName: "", ammoCannon: 0,
+    ordnanceName: "36× FAB-500 Carpet Stick / 6× Kh-101 Cruise", ordnanceType: "missile", ammoOrdnance: 6,
+    aamName: "", ammoAAM: 0, agmName: "Kh-101 Standoff Cruise", ammoAGM: 6,
+    bombName: "FAB-500M Carpet Stick", ammoBombs: 36, rocketName: "", ammoRockets: 0, flaresMax: 120,
+    radarName: "OBZOR-K TERRAIN/STRIKE", radarRange: 9500, radarBlindspots: [[135, 225]],
+    armor: { front: 34, sideFront: 28, sideRear: 22, rear: 22, roof: 24, belly: 38, turret: 26, label: "Supersonic Titanium-Alloy Strategic Airframe (22–38mm)" },
+    desc: "Supersonic anti-flash white strategic carpet bomber! Hold [LMB] in BOMB mode to ripple a blistering 0.12s stick of 36× FAB-500 bombs that overwhelms Peresvet-140 Lasers, plus 6× Kh-101 standoff cruise missiles!"
+  },
+  k95_bomber: {
+    id: "k95_bomber", brand: "korshun_okb", name: 'K-95 "Medved" (Tu-95MS Bear)', role: "Long-Range Strategic Turboprop Carpet Bomber",
+    military: true, isCarpetBomber: true, bombRippleInterval: 0.14, enginesCount: 4, engineType: "prop", price: 620000,
+    maxKmh: 880, cruiseKmh: 760, stallKmh: 148, takeoffKmh: 188, accel: 38,
+    vneKmh: 1020, cornerKmh: 480, gLimitPos: 4.4, gLimitNeg: -1.6, energyRetention: 0.85, camDist: 52,
+    turnRate: 0.82, pitchRate: 0.98, rollRate: 1.40,
+    amphibious: false, retractableGear: true, vtol: false,
+    wingspan: 42.0, length: 37.0, gearHeight: 3.10, passengerSeats: 5,
+    fuelCapacity: 36000, fuelBurnPerSec: 3.2, maxHp: 460,
+    bodyColor: "#94a3b8", accentColor: "#dc2626",
+    cannonName: "", ammoCannon: 0,
+    ordnanceName: "28× FAB-500 Carpet Stick / 6× Kh-55 Cruise", ordnanceType: "missile", ammoOrdnance: 6,
+    aamName: "", ammoAAM: 0, agmName: "Kh-55 Standoff Cruise", ammoAGM: 6,
+    bombName: "FAB-500M Carpet Stick", ammoBombs: 28, rocketName: "", ammoRockets: 0, flaresMax: 100,
+    radarName: "OBZOR-MS MARITIME/STRIKE", radarRange: 8800, radarBlindspots: [[135, 225]],
+    armor: { front: 32, sideFront: 26, sideRear: 22, rear: 24, roof: 22, belly: 36, turret: 24, label: "Heavy Riveted Strategic Turboprop Airframe (22–36mm)" },
+    desc: "Iconic 4-engine contra-rotating NK-12 turboprop Bear! Massive endurance, high survivability, 28× FAB-500 rapid carpet-bombing rotary bay (hold [LMB]) & 6× Kh-55 cruise missiles!"
   },
   il76: {
     id: "il76", brand: "oblast_air", name: 'Oblast IL-76 "Kandid"', role: "Heavy Soviet 4-Engine Strategic Vehicle & Cargo Airlifter",
@@ -649,7 +703,7 @@ KK.PLANES = {
     desc: "Dev-Exclusive Directive K-52M Kaiman! True contra-rotating coaxial twin 3-blade rotors (zero tail rotor!), 30mm 2A42 autocannon, 40× S-8 rockets, 24× Vikhr-M ATGMs & 12× R-73 AAMs!"
   }
 };
-KK.PLANE_ORDER = ["an2", "pelikan", "sokol700", "il76", "an225", "an225_mil", "mi8", "mi24", "uh60_zolotoy", "ka52_dev", "su25", "f15e", "su34", "falke140", "f205e"];
+KK.PLANE_ORDER = ["an2", "pelikan", "sokol700", "il76", "a140_awacs", "an225", "an225_mil", "mi8", "mi24", "uh60_zolotoy", "ka52_dev", "su25", "f15e", "su34", "k95_bomber", "k160_bomber", "falke140", "f205e"];
 
 // ============================================================================
 // v25.5 RANKS (50 TIERS ACROSS 5 ERAS WITH REAL PERKS & CASH BONUSES) & ACHIEVEMENTS

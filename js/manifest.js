@@ -6,7 +6,7 @@
 // ============================================================================
 (function () {
   "use strict";
-  const VER = "32.63.0";
+  const VER = "32.67.1";
   window.__KK_MANIFEST_VER__ = VER;
   const _verFull = "v" + VER + " ONLINE";
   document.title = "Krasno-Kamenka Oblast " + _verFull + " — Oblast Free-Roam Edition";
@@ -242,6 +242,8 @@
       "js/vehicles/cars/uvz/bm21.js",
       "js/vehicles/cars/uvz/shilka.js",
       "js/vehicles/cars/uvz/t72.js",
+      "js/vehicles/cars/uvz/spg_koalitsiya.js",
+      "js/vehicles/cars/uvz/tos1a.js",
       "js/vehicles/cars/valford/stallion_gt.js",
       "js/vehicles/cars/valford/valford_v150.js",
       "js/vehicles/cars/valford/valford_tauron.js",
@@ -262,6 +264,7 @@
       "js/vehicles/boats/models/liberty.js",
       "js/vehicles/boats/models/marat.js",
       "js/vehicles/boats/models/sovetsky_soyuz.js",
+      "js/vehicles/boats/models/cruiser_atlant.js",
       "js/vehicles/boats/lun_ekranoplan.js",
       "js/vehicles/boats/boat_radar_hud.js",
       "js/vehicles/boats/boat_combat.js",
@@ -276,6 +279,9 @@
       "js/vehicles/planes/models/su34.js",
       "js/vehicles/planes/models/falke140.js",
       "js/vehicles/planes/models/f205e.js",
+      "js/vehicles/planes/models/a140_awacs.js",
+      "js/vehicles/planes/models/k160_bomber.js",
+      "js/vehicles/planes/models/k95_bomber.js",
       "js/vehicles/planes/plane_cockpit_hud.js",
       "js/vehicles/planes/plane_combat.js",
       "js/vehicles/planes/plane_physics.js",
@@ -321,6 +327,10 @@
       "js/ai_fortress_meshes.js",
       "js/ai_fortress_iron_citadel.js",
       "js/ai_fortress_brain.js",
+      "js/ai_fortress_complexes.js",
+      "js/world/vostok_fob.js",
+      "js/core/datalink_and_sead.js",
+      "js/core/indirect_fire_system.js",
       "js/north_islands.js",
       "js/network.js"
     ],

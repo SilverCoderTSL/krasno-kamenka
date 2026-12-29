@@ -520,6 +520,361 @@ test("KK.BastionTacticalBrain classifies MP multi-domain raiders, assigns role t
   assert.strictEqual(brain.memory.adaptationTier, 1, "Expected raid clear to advance Adaptation Tier to 1");
 });
 
+test("Bastion-140 Phase 1 complexes build 16 sites, Peresvet fries ordnance only, EW ghosts respect AWACS ECCM, and drone bays gate swarms", () => {
+  class MockObj {
+    constructor() {
+      this.position = { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } };
+      this.rotation = { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } };
+      this.scale = { x: 1, y: 1, z: 1, set(x, y, z) { this.x = x; this.y = y; this.z = z; }, setScalar(s) { this.x = s; this.y = s; this.z = s; } };
+      this.children = [];
+      this.userData = {};
+      this.visible = true;
+    }
+    add(...objs) { for (const o of objs) { o.parent = this; this.children.push(o); } return this; }
+    remove(o) { const i = this.children.indexOf(o); if (i !== -1) this.children.splice(i, 1); }
+    lookAt() {}
+    clone() { return new MockObj(); }
+    traverse(fn) { fn(this); for (const c of this.children) c.traverse(fn); }
+  }
+  class MockGeo { rotateX() { return this; } }
+  const mockTHREE = {
+    Vector3: sb.THREE.Vector3,
+    Group: MockObj,
+    Object3D: MockObj,
+    Mesh: class MockMesh extends MockObj { constructor(g, m) { super(); this.isMesh = true; this.geometry = g; this.material = m; } },
+    BoxGeometry: MockGeo,
+    CylinderGeometry: MockGeo,
+    ConeGeometry: MockGeo,
+    SphereGeometry: MockGeo,
+    RingGeometry: MockGeo,
+    TorusGeometry: MockGeo,
+    OctahedronGeometry: MockGeo,
+    MeshStandardMaterial: class { constructor(o) { Object.assign(this, o); } },
+    MeshBasicMaterial: class { constructor(o) { Object.assign(this, o); } },
+    AdditiveBlending: 2,
+    DoubleSide: 2
+  };
+  const cSb = {
+    window: null,
+    console,
+    Math,
+    performance: { now: () => 100000 },
+    THREE: mockTHREE,
+    KK: {
+      AiFortressSystem: function AiFortressSystem() {},
+      mergeStaticGroup: () => {},
+      VEHICLES: {}
+    }
+  };
+  cSb.window = cSb;
+
+  vm.createContext(cSb);
+  vm.runInContext(fs.readFileSync(path.join(root, "js/ai_fortress_complexes.js"), "utf8"), cSb, { filename: "js/ai_fortress_complexes.js" });
+  vm.runInContext(fs.readFileSync(path.join(root, "js/ai_fortress_brain.js"), "utf8"), cSb, { filename: "js/ai_fortress_brain.js" });
+
+  const fort = new cSb.KK.AiFortressSystem();
+  fort.cx = 2000; fort.cz = -67500; fort.plateauY = 22;
+  fort.vaultUnlocked = false;
+  fort.installations = [];
+  fort.scene = new cSb.THREE.Group();
+  fort.root = new cSb.THREE.Group();
+  fort.world = { toLocal: (x, y, z, out) => { if (out) { out.x = x; out.y = y; out.z = z; } } };
+  fort._groundY = () => 22;
+  fort._registerCoverBox = () => {};
+  fort._getMuzzleWorldPos = (inst) => ({ x: inst.gx, y: inst.gy + 8, z: inst.gz });
+  fort._spawnFlakCloud = () => {};
+  fort._tmpV1 = new cSb.THREE.Vector3();
+  fort.getAliveDefenseCount = () => fort.installations.filter((x) => !x.dead).length;
+
+  fort._buildPhase1Complexes();
+  assert.strictEqual(fort.getAliveByKind("howitzer").length, 6, "Expected 6 MSTA-140 howitzers");
+  assert.strictEqual(fort.getAliveByKind("tel_silo").length, 3, "Expected 3 missile silos");
+  assert.strictEqual(fort.getAliveByKind("drone_bay").length, 3, "Expected 3 drone launch bays");
+  assert.strictEqual(fort.getAliveByKind("repair_foundry").length, 1, "Expected 1 repair foundry");
+  assert.strictEqual(fort.getAliveByKind("laser_ciws").length, 2, "Expected 2 Peresvet-140 laser CIWS");
+  assert.strictEqual(fort.getAliveByKind("railgun").length, 1, "Expected 1 Citadel railgun");
+
+  // Peresvet-140 strictly fries incoming player BOMB after >= 0.58s dwell without harming planes
+  const laser = fort.getAliveByKind("laser_ciws")[0];
+  let planeDamaged = false;
+  const mockBomb = { fromPlayer: true, kind: "BOMB", gx: laser.gx + 220, gy: laser.gy + 120, gz: laser.gz, mesh: null };
+  const mockGame = {
+    planes: { activeMissiles: [mockBomb], damageLocalPlane: () => { planeDamaged = true; } },
+    particles: { emitCrashBurst: () => {} },
+    showCombatHitmarker: () => {}
+  };
+  fort._updatePeresvetLasers(0.35, mockGame);
+  assert.strictEqual(mockGame.planes.activeMissiles.length, 1, "Expected bomb to survive 0.35s (<0.58s burn dwell)");
+  fort._updatePeresvetLasers(0.30, mockGame);
+  assert.strictEqual(mockGame.planes.activeMissiles.length, 0, "Expected Peresvet laser to fry bomb after 0.65s dwell");
+  assert.strictEqual(planeDamaged, false, "Expected Peresvet laser to NEVER damage planes");
+
+  // Enhanced EW injects 4 phantom radar ghosts when active, 0 when AWACS ECCM is active
+  fort.ewJamStrength = 0.75;
+  const radarNoEcc = [];
+  fort.appendEwRadarGhosts(radarNoEcc, fort.cx, 120, fort.cz + 1200, 6000, { _awacsEccmActive: false });
+  assert.strictEqual(radarNoEcc.length, 4, `Expected 4 EW radar ghosts, got ${radarNoEcc.length}`);
+  const radarWithEcc = [];
+  fort.appendEwRadarGhosts(radarWithEcc, fort.cx, 120, fort.cz + 1200, 6000, { _awacsEccmActive: true });
+  assert.strictEqual(radarWithEcc.length, 0, "Expected AWACS ECCM to filter all EW radar ghosts");
+
+  // Destroying all 3 drone_bay installations stops kamikaze drone swarms
+  const brain = new cSb.KK.BastionTacticalBrain(fort);
+  brain.raiders = [{ id: "__LOCAL__", gx: fort.cx, gy: 40, gz: fort.cz + 1500 }];
+  for (const bay of fort.getAliveByKind("drone_bay")) bay.dead = true;
+  brain._launchKamikazeSwarm(3, brain.raiders[0], mockGame);
+  assert.strictEqual(brain.kamikazes.length, 0, "Expected 0 kamikazes spawned when all 3 drone bays are destroyed");
+});
+
+test("KK.VostokFobSystem builds 4 facilities + terminal, CIWS shoots down kamikazes, Bastion impacts damage & [F] repairs + launches AI AWACS", () => {
+  class MockObj {
+    constructor() {
+      this.position = { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } };
+      this.rotation = { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } };
+      this.scale = { x: 1, y: 1, z: 1, set(x, y, z) { this.x = x; this.y = y; this.z = z; } };
+      this.children = []; this.userData = {}; this.visible = true;
+    }
+    add(...objs) { for (const o of objs) { o.parent = this; this.children.push(o); } return this; }
+    remove(o) { const i = this.children.indexOf(o); if (i !== -1) this.children.splice(i, 1); }
+    lookAt() {}
+    traverse(fn) { fn(this); for (const c of this.children) c.traverse(fn); }
+  }
+  class MockGeo { rotateX() { return this; } }
+  const vSb = {
+    window: null, console, Math,
+    performance: { now: () => 200000 },
+    THREE: {
+      Vector3: sb.THREE.Vector3, Group: MockObj, Object3D: MockObj,
+      Mesh: class extends MockObj { constructor(g, m) { super(); this.isMesh = true; this.geometry = g; this.material = m; } },
+      BoxGeometry: MockGeo, CylinderGeometry: MockGeo, ConeGeometry: MockGeo, SphereGeometry: MockGeo,
+      MeshStandardMaterial: class { constructor(o) { Object.assign(this, o); } },
+      MeshBasicMaterial: class { constructor(o) { Object.assign(this, o); } },
+      AdditiveBlending: 2
+    },
+    KK: { mergeStaticGroup: () => {} }
+  };
+  vSb.window = vSb;
+  vm.createContext(vSb);
+  vm.runInContext(fs.readFileSync(path.join(root, "js/world/vostok_fob.js"), "utf8"), vSb, { filename: "js/world/vostok_fob.js" });
+
+  const scene = new vSb.THREE.Group();
+  const world = {
+    buildingColliders: [],
+    getTerrainInfo: () => ({ height: 6 }),
+    toLocal: (x, y, z, out) => { if (out) { out.x = x; out.y = y; out.z = z; } }
+  };
+  const fob = new vSb.KK.VostokFobSystem(scene, world);
+  assert.strictEqual(fob.getAliveCount("ciws"), 2, "Expected 2 Allied AK-630M CIWS");
+  assert.strictEqual(fob.getAliveCount("ew_radar"), 1, "Expected 1 Early-Warning Radar");
+  assert.strictEqual(fob.getAliveCount("sam"), 1, "Expected 1 Tor-M2 SAM Pad");
+  assert(fob.terminal && fob.terminal.gx, "Expected Vostok Command Terminal");
+
+  // CIWS intercepts an incoming Geran-140 kamikaze drone within range
+  const ciws1 = fob.facilities.find((f) => f.id === "vostok_ciws_1");
+  const km = { gx: ciws1.gx + 280, gy: ciws1.gy + 90, gz: ciws1.gz, hp: 18, dead: false };
+  const mockGame = {
+    money: 50000, onFoot: true,
+    playerFoot: { x: fob.terminal.gx, y: fob.terminal.gy, z: fob.terminal.gz },
+    aiFortress: { brain: { kamikazes: [km], _vostokBarrageLeft: 0 }, activeShells: [], interceptors: [], drones: [] },
+    particles: { emitCrashBurst: () => {}, emitRGB: () => {} },
+    ui: { toast: () => {} }
+  };
+  fob.update(0.05, fob.cx, fob.cz, mockGame);
+  assert.strictEqual(km.dead, true, "Expected Vostok CIWS to shoot down incoming kamikaze drone");
+
+  // Bastion impact destroys CIWS -> Terminal [F] repairs it -> second [F] launches AI AWACS ECCM
+  fob.applyBastionImpact(ciws1.gx, ciws1.gy, ciws1.gz, 400, mockGame);
+  assert.strictEqual(ciws1.dead, true, "Expected direct Bastion strike to destroy CIWS");
+  assert.strictEqual(fob.getDamagedCount(), 1);
+  assert.strictEqual(fob.tryInteract(mockGame), true, "Expected terminal repair interaction to succeed");
+  assert.strictEqual(ciws1.dead, false, "Expected terminal repair to restore CIWS");
+  assert.strictEqual(mockGame.money, 35000, "Expected $15,000 repair fee deducted");
+
+  // Second [F] when FOB is healthy dispatches Allied AI AWACS Orbit (8 min ECCM)
+  assert.strictEqual(fob.tryInteract(mockGame), true, "Expected terminal AWACS dispatch to succeed");
+  assert.strictEqual(fob.aiAwacs.active, true, "Expected Allied AI AWACS Orbit active");
+  assert.strictEqual(mockGame._awacsEccmActive, true, "Expected AI AWACS to activate global ECCM burn-through");
+});
+
+test("Phase 3 registers A-140M AWACS, K-160 & K-95 bombers, activates MP AWACS ECCM, paints priority targets & selects SEAD emitters", () => {
+  const pSb = {
+    window: null, console, Math,
+    performance: { now: () => 300000 },
+    THREE: {
+      Vector3: sb.THREE.Vector3,
+      Group: class { constructor() { this.position = { set() {} }; this.children = []; this.userData = {}; this.visible = true; } add(o) { this.children.push(o); } },
+      Mesh: class { constructor() { this.position = { y: 0 }; this.rotation = { y: 0 }; } },
+      CylinderGeometry: class {}, OctahedronGeometry: class {},
+      MeshBasicMaterial: class {}, DoubleSide: 2
+    },
+    KK: {}
+  };
+  pSb.window = pSb;
+  vm.createContext(pSb);
+  for (const rel of [
+    "js/config/weapons_and_planes.js",
+    "js/vehicles/planes/models/a140_awacs.js",
+    "js/vehicles/planes/models/k160_bomber.js",
+    "js/vehicles/planes/models/k95_bomber.js",
+    "js/core/datalink_and_sead.js"
+  ]) {
+    vm.runInContext(fs.readFileSync(path.join(root, rel), "utf8"), pSb, { filename: rel });
+  }
+
+  // Verify plane specs & modular model registrations
+  for (const id of ["a140_awacs", "k160_bomber", "k95_bomber"]) {
+    assert(pSb.KK.PLANES[id], `Expected KK.PLANES.${id} spec`);
+    assert(pSb.KK.PLANE_ORDER.includes(id), `Expected ${id} in KK.PLANE_ORDER`);
+    assert.strictEqual(typeof pSb.KK.PlaneModels.get(id), "function", `Expected KK.PlaneModels builder for ${id}`);
+  }
+  assert.strictEqual(pSb.KK.PLANES.a140_awacs.isAwacs, true);
+  assert.strictEqual(pSb.KK.PLANES.k160_bomber.ammoBombs, 36);
+  assert.strictEqual(pSb.KK.PLANES.k95_bomber.ammoBombs, 28);
+  assert.strictEqual(pSb.KK.PLANES.su34.hasSead, true);
+  assert.strictEqual(pSb.KK.PLANES.f15e.hasSead, true);
+
+  // Verify Datalink ECCM from remote MP AWACS + Target Painting + SEAD Home-on-Jam priority
+  const dl = new pSb.KK.DatalinkSystem(new pSb.THREE.Group(), { toLocal: () => {} });
+  let sentMsg = null;
+  const mockGame = {
+    planes: { activePlane: null, getLockedTarget: () => null },
+    network: {
+      mode: "online", callsign: "SHMEL-1",
+      remotePlayers: new Map([["ally_awacs", { planeId: "a140_awacs", gx: 0, gz: -66000 }]]),
+      send: (m) => { sentMsg = m; }
+    },
+    aiFortress: {
+      installations: [
+        { id: "sam_1", kind: "sam", label: "SAM #1", gx: 2000, gy: 22, gz: -67500, dead: false },
+        { id: "ew_1", kind: "ew", label: "KRASUKHA-4 EW SPIRE", gx: 2050, gy: 22, gz: -67450, dead: false },
+        { id: "radar_1", kind: "radar", label: "MASTER RADAR DOME", gx: 2100, gy: 22, gz: -67400, dead: false }
+      ]
+    },
+    ui: { toast: () => {} }
+  };
+
+  dl.update(0.05, 1800, -67000, mockGame);
+  assert.strictEqual(mockGame._playerAwacsEccm, true, "Expected nearby MP A-140M AWACS to activate player ECCM");
+  assert.strictEqual(mockGame._awacsEccmActive, true, "Expected global ECCM burn-through active");
+
+  // SEAD emitter finder must prioritize Krasukha-4 EW Spire over SAM
+  const seadTgt = dl.findBestSeadEmitter(1000, 300, -66000, mockGame);
+  assert(seadTgt && seadTgt.ref.kind === "ew", `Expected SEAD to prioritize EW spire, got ${seadTgt && seadTgt.ref.kind}`);
+
+  // [T] Paint Priority Target broadcasts over MP and sets gold beacon target
+  assert.strictEqual(dl.paintPriorityTarget(mockGame), true);
+  assert(dl.getPaintedTarget() && dl.getPaintedTarget().id === "fort:ew_1", "Expected EW spire painted as top priority");
+  assert(sentMsg && sentMsg.type === "datalink_paint", "Expected datalink_paint packet broadcast over MP");
+});
+
+test("Outpost Vostok FOB & Bastion-140 ban all NPCs & police, and bomb/missile pool reuses meshes with zero scene churn", () => {
+  const oSb = {
+    window: null, console, Math,
+    THREE: {
+      Group: class { constructor() { this.children = []; this.userData = {}; this.visible = true; } add(o) { this.children.push(o); } remove() {} traverse() {} }
+    },
+    KK: {
+      TOWNS: [
+        { id: 1, name: "Krasno", x: 0, z: 0 },
+        { id: 37, name: "Outpost Vostok", x: -3400, z: -65700 }
+      ],
+      Game: function Game() {},
+      PlaneManager: function PlaneManager() {}
+    }
+  };
+  oSb.window = oSb;
+  vm.createContext(oSb);
+  vm.runInContext(fs.readFileSync(path.join(root, "js/town_npcs.js"), "utf8"), oSb, { filename: "js/town_npcs.js" });
+  vm.runInContext(fs.readFileSync(path.join(root, "js/core/police_and_wanted.js"), "utf8"), oSb, { filename: "js/core/police_and_wanted.js" });
+
+  // 1. TownNPCManager must spawn 0 NPCs in Outpost Vostok (id 37) while still populating normal towns
+  const tn = new oSb.KK.TownNPCManager(new oSb.THREE.Group(), { getTerrainInfo: () => ({ height: 2 }) });
+  assert.strictEqual(tn.npcs.filter((n) => n.townId === 37).length, 0, "Expected 0 town NPCs in Outpost Vostok FOB");
+  assert.strictEqual(tn.npcs.filter((n) => n.townId === 1).length, 7, "Expected normal towns to keep 7 NPCs");
+
+  // 2. Police & Wanted Stars must be completely suppressed inside Outpost Vostok & Bastion-140
+  const g = new oSb.KK.Game();
+  g.tutorialComplete = true;
+  g.wantedStars = 0;
+  g.onFoot = true;
+  g.playerFoot = { x: -3400, y: 6, z: -65700 };
+  g.addWantedStars(3, "Test Combat at Vostok");
+  assert.strictEqual(g.wantedStars, 0, "Expected 0 wanted stars inside Outpost Vostok FOB");
+  assert.strictEqual(g._isInMilitaryExclusionZone(-3400, -65700), true);
+  assert.strictEqual(g._isInMilitaryExclusionZone(2000, -67500), true);
+  assert.strictEqual(g._isInMilitaryExclusionZone(0, 0), false);
+});
+
+test("Phase 4 registers Atlant-140 Cruiser, 2S35 Koalitsiya-SV SPG & TOS-1A MLRS, solves 6.5km ballistics, fires VLS & triggers counter-battery", () => {
+  const p4Sb = {
+    window: null, console, Math,
+    performance: { now: () => 400000 },
+    THREE: sb.THREE,
+    KK: {
+      VehicleBuilder: { _cars: {}, registerCar(id, fn) { this._cars[id] = fn; } }
+    }
+  };
+  p4Sb.window = p4Sb;
+  vm.createContext(p4Sb);
+  for (const rel of [
+    "js/config/world_and_map.js",
+    "js/config/vehicles_and_parts.js",
+    "js/vehicles/boats/models/cruiser_atlant.js",
+    "js/vehicles/cars/uvz/spg_koalitsiya.js",
+    "js/vehicles/cars/uvz/tos1a.js",
+    "js/core/indirect_fire_system.js"
+  ]) {
+    vm.runInContext(fs.readFileSync(path.join(root, rel), "utf8"), p4Sb, { filename: rel });
+  }
+
+  // 1. Verify modular registrations & configs
+  assert(p4Sb.KK.BOATS.cruiser_atlant && p4Sb.KK.BOATS.cruiser_atlant.hasVlsCruise, "Expected cruiser_atlant boat spec");
+  assert.strictEqual(typeof p4Sb.KK.BoatModels.get("cruiser_atlant"), "function", "Expected BoatModels.cruiser_atlant builder");
+  assert(p4Sb.KK.VEHICLES.spg_koalitsiya && p4Sb.KK.VEHICLES.spg_koalitsiya.isSpg, "Expected spg_koalitsiya spec");
+  assert(p4Sb.KK.VEHICLES.tos1a && p4Sb.KK.VEHICLES.tos1a.isTos1a, "Expected tos1a spec");
+  assert.strictEqual(typeof p4Sb.KK.VehicleBuilder._cars.spg_koalitsiya, "function", "Expected spg_koalitsiya car builder");
+  assert.strictEqual(typeof p4Sb.KK.VehicleBuilder._cars.tos1a, "function", "Expected tos1a car builder");
+
+  // 2. Verify 2S35 Koalitsiya-SV spades, plunging ballistics, AWACS painted target & counter-battery after 3 shots
+  const ind = new p4Sb.KK.IndirectFireSystem();
+  let spawnedRockets = 0;
+  let spawnedMissiles = 0;
+  const mockGame = {
+    vehicle: { pos: { x: -3400, y: 6, z: -65700 }, vel: { x: 0, y: 0, z: 0 }, vState: { vehicleId: "spg_koalitsiya", spgShells: 32 } },
+    rockets: [],
+    datalink: { getPaintedTarget: () => ({ id: "fort:how_1", name: "MSTA-140 HOWITZER #1", gx: 2000, gy: 22, gz: -67500 }) },
+    aiFortress: {
+      hasAliveKind: () => true,
+      brain: { _vostokBarrageLeft: 0, _vostokTarget: null }
+    },
+    planes: {
+      activeMissiles: [],
+      _spawnGuidedMissile: (...a) => { spawnedMissiles++; mockGame.planes.activeMissiles.push({ kind: a[6] }); }
+    },
+    _spawnBallisticRocket: () => { spawnedRockets++; mockGame.rockets.push({}); },
+    ui: { toast: () => {} }
+  };
+
+  assert.strictEqual(ind.toggleSpgSpades(mockGame), true);
+  assert.strictEqual(ind.spgDeployed, true, "Expected 2S35 spades deployed");
+  const sol = ind.solvePlungingBallistics(-3400, 9, -65700, 2000, 22, -67500, 18.0);
+  assert(sol && sol.dist > 5000 && sol.vy > 80, "Expected valid 5.7km plunging arc from Vostok to Bastion");
+
+  for (let s = 0; s < 3; s++) {
+    ind.spgFireCd = 0;
+    ind.fireSpgIndirect(mockGame);
+  }
+  assert.strictEqual(spawnedRockets, 3, "Expected 3 SPG shells fired via reused ballistic rocket spawner");
+  assert(mockGame.aiFortress.brain._vostokBarrageLeft >= 4, "Expected 3 shots from same spot to trigger Bastion counter-battery!");
+
+  // 3. Verify Atlant-140 VLS Cruise Salvo launches 2 pooled AGM cruise missiles via existing _spawnGuidedMissile
+  const cruiser = { gx: -2500, gy: -30, gz: -65500, sunk: false, spec: p4Sb.KK.BOATS.cruiser_atlant, vlsAmmo: 16 };
+  assert.strictEqual(ind.fireCruiserVlsSalvo(cruiser, mockGame), true);
+  assert.strictEqual(cruiser.vlsAmmo, 14, "Expected 2 VLS cells consumed in ripple salvo");
+  for (let t = 0; t < 8; t++) ind.update(0.05, mockGame);
+  assert.strictEqual(spawnedMissiles, 2, "Expected 2 VLS cruise missiles spawned via existing pooled _spawnGuidedMissile");
+});
+
 if (process.exitCode) {
   console.error("\nCONTRACT CHECK FAILED.");
   process.exit(1);

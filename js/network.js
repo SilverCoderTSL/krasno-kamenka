@@ -1443,6 +1443,11 @@ KK.LanNetwork = class LanNetwork {
       case "fortress_claim":
         if (this.cb.onFortressClaim) this.cb.onFortressClaim(msg);
         break;
+      case "datalink_paint":
+        if (msg.peerId !== this.peerId && typeof window !== "undefined" && window.__GAME__ && window.__GAME__.datalink) {
+          window.__GAME__.datalink.applyRemotePaint(msg, window.__GAME__);
+        }
+        break;
       case "armor_hit_ack":
         if (msg.targetPeerId === this.peerId && this.cb.onArmorHitAck) this.cb.onArmorHitAck(msg);
         break;

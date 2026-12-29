@@ -20,11 +20,18 @@ Object.assign(KK.Game.prototype, {
     this.policeRoadblocks = [];
   },
 
+  _isInMilitaryExclusionZone(gx, gz) {
+    // Outpost Vostok Allied FOB (-3400, -65700) & Bastion-140 (2000, -67500) — NO POLICE EVER!
+    return Math.hypot(gx + 3400, gz + 65700) < 1650 || Math.hypot(gx - 2000, gz + 67500) < 2650;
+  },
+
   _spawnPoliceRoadblock(focusGx, focusGz, dirYaw) {
     if (this.policeRoadblocks.length >= 2) return;
+    if (this._isInMilitaryExclusionZone(focusGx, focusGz)) return;
     const dist = 280 + Math.random() * 100;
     const gx = focusGx + Math.sin(dirYaw) * dist;
     const gz = focusGz + Math.cos(dirYaw) * dist;
+    if (this._isInMilitaryExclusionZone(gx, gz)) return;
     const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
     const gy = this.world.getTerrainInfo(gx, gz, false).height;
     if (gy < seaL + 1.0) return;
@@ -82,6 +89,11 @@ Object.assign(KK.Game.prototype, {
   addWantedStars(delta = 1, reason = "Crime") {
     if (!this.tutorialComplete) { this.wantedStars = 0; this.bustedTimer = 0; return; }
     if (KK.RaceTimer && KK.RaceTimer.isRacingOrStaged && KK.RaceTimer.isRacingOrStaged(this)) return;
+    const apW = this.planes && this.planes.activePlane;
+    const abW = this.boats && this.boats.activeBoat;
+    const wx = apW ? apW.gx : (abW ? abW.gx : (this.onFoot && this.playerFoot ? this.playerFoot.x : (this.vehicle ? this.vehicle.pos.x : 0)));
+    const wz = apW ? apW.gz : (abW ? abW.gz : (this.onFoot && this.playerFoot ? this.playerFoot.z : (this.vehicle ? this.vehicle.pos.z : 0)));
+    if (this._isInMilitaryExclusionZone(wx, wz)) return;
     const prev = this.wantedStars || 0;
     this.wantedStars = Math.min(5, Math.max(prev, prev + (delta || 1)));
     this.wantedDecayTimer = 38 + this.wantedStars * 8;
@@ -340,7 +352,8 @@ Object.assign(KK.Game.prototype, {
     }
     const gx = focusGx + Math.cos(ang) * dist;
     const gz = focusGz + Math.sin(ang) * dist;
-    // Never spawn police inside any racetrack perimeter!
+    // Never spawn police inside Outpost Vostok FOB, Bastion-140, or any racetrack perimeter!
+    if (this._isInMilitaryExclusionZone && (this._isInMilitaryExclusionZone(focusGx, focusGz) || this._isInMilitaryExclusionZone(gx, gz))) return;
     for (const tz of (KK.SMOOTH_TARMAC_ZONES || [])) {
       if (tz && tz.isGpCircuit && Math.hypot(gx - tz.cx, gz - tz.cz) < Math.max(tz.rx || 1200, tz.rz || 1200) + 150) return;
     }

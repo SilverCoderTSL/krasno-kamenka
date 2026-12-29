@@ -1,0 +1,344 @@
+// ============================================================================
+// js/core/indirect_fire_system.js — v32.67.0 INDIRECT-FIRE SPG & NAVAL VLS/CIWS
+//   • Reuses existing pooled game projectile assets (_spawnGuidedMissile &
+//     _spawnBallisticRocket) — ZERO custom duplicate shell/missile models!
+//   • 2S35 "Koalitsiya-SV" 152mm SPG:
+//       - [V] Deploy/Stow hydraulic stabilizer spades (6.5 km plunging arc)
+//       - [R] Cycle HE-FRAG / CLUSTER / KRASNOPOL-GUIDED shells
+//       - Targets AWACS Painted Target, GPS Waypoint, or Bastion-140 complexes
+//       - Shoot-and-scoot counter-battery alert after 3 shots from same spot!
+//   • Project 1164 "Atlant-140" Guided-Missile Cruiser:
+//       - 16× VLS Cruise Missiles (2-missile saturation ripple, 6.5 km range)
+//       - Dual AK-630M Auto-CIWS (shoots down Bastion kamikazes & shells)
+//       - Fort-M Naval SAMs (engages Bastion Ace Interceptors & UCAVs)
+// ============================================================================
+window.KK = window.KK || {};
+
+KK.IndirectFireSystem = class IndirectFireSystem {
+  constructor() {
+    this.spgDeployed = false;
+    this.spgShellTypes = ["HE-FRAG", "CLUSTER", "KRASNOPOL"];
+    this.spgShellIdx = 0;
+    this.spgFireCd = 0;
+    this.spgShotsAtSpot = 0;
+    this.spgLastSpotX = 0;
+    this.spgLastSpotZ = 0;
+
+    this.cruiserVlsCd = 0;
+    this.cruiserCiwsCd = 0;
+    this.cruiserSamCd = 0;
+    this._vlsRippleQueue = []; // { delay, boat, tgtObj }
+  }
+
+  getCurrentSpgShell() {
+    return this.spgShellTypes[this.spgShellIdx % this.spgShellTypes.length];
+  }
+
+  cycleSpgShell(game) {
+    this.spgShellIdx = (this.spgShellIdx + 1) % this.spgShellTypes.length;
+    if (game && game.audio && game.audio.playThermalClick) game.audio.playThermalClick();
+    if (game && game.ui) {
+      game.ui.toast(`🎯 2S35 KOALITSIYA-SV SHELL: ${this.getCurrentSpgShell()}!`);
+    }
+  }
+
+  toggleSpgSpades(game) {
+    if (!game || !game.vehicle || !game.vehicle.vState || game.vehicle.vState.vehicleId !== "spg_koalitsiya") return false;
+    this.spgDeployed = !this.spgDeployed;
+    if (this.spgDeployed && game.vehicle.vel) {
+      game.vehicle.vel.x *= 0.1;
+      game.vehicle.vel.z *= 0.1;
+    }
+    if (game.audio && game.audio.playThermalClick) game.audio.playThermalClick();
+    if (game.ui) {
+      game.ui.toast(
+        this.spgDeployed
+          ? "⚓ 2S35 STABILIZER SPADES DEPLOYED — 6.5km INDIRECT FIRE ONLINE! Aim via AWACS Paint [T], Map Waypoint, or Bastion-140 ([LMB] Fire • [R] Shell Type)"
+          : "🚜 2S35 STABILIZER SPADES STOWED — Shoot-and-scoot mobility restored!"
+      );
+    }
+    return true;
+  }
+
+  // Exact ballistic plunging-arc velocity solver (gravity = 18.0 m/s^2 matching existing rocket/artillery physics)
+  solvePlungingBallistics(ox, oy, oz, tx, ty, tz, g = 18.0) {
+    const dx = tx - ox, dz = tz - oz;
+    const horiz = Math.hypot(dx, dz);
+    if (horiz < 60 || horiz > 6800) return null;
+    // Choose lofted flight time proportional to distance (4.5s .. 14.5s) for steep reverse-slope plunging arc
+    const tof = Math.max(3.6, Math.min(14.5, 2.2 + horiz / 520));
+    const vx = dx / tof;
+    const vz = dz / tof;
+    const vy = (ty - oy + 0.5 * g * tof * tof) / tof;
+    return { vx, vy, vz, tof, dist: horiz };
+  }
+
+  // Pick best indirect-fire target: 1) AWACS Painted Target, 2) Player GPS Waypoint, 3) Nearest alive Bastion complex
+  resolveIndirectTarget(ox, oz, game, maxRange = 6500) {
+    if (game && game.datalink && game.datalink.getPaintedTarget) {
+      const pt = game.datalink.getPaintedTarget();
+      if (pt && Math.hypot(pt.gx - ox, pt.gz - oz) <= maxRange) {
+        return { gx: pt.gx, gy: pt.gy || 22, gz: pt.gz, name: `${pt.name} [AWACS PAINTED]`, id: pt.id, isPainted: true };
+      }
+    }
+    if (game && game.waypoint && typeof game.waypoint.x === "number" && typeof game.waypoint.z === "number") {
+      const d = Math.hypot(game.waypoint.x - ox, game.waypoint.z - oz);
+      if (d >= 120 && d <= maxRange) {
+        const wy = (game.world && game.world.getTerrainInfo) ? game.world.getTerrainInfo(game.waypoint.x, game.waypoint.z, false).height : 20;
+        return { gx: game.waypoint.x, gy: wy, gz: game.waypoint.z, name: game.waypoint.label || "GPS WAYPOINT", isPainted: false };
+      }
+    }
+    if (game && game.aiFortress && Array.isArray(game.aiFortress.installations)) {
+      let best = null, bestD = maxRange;
+      for (let i = 0; i < game.aiFortress.installations.length; i++) {
+        const inst = game.aiFortress.installations[i];
+        if (!inst || inst.dead) continue;
+        const d = Math.hypot(inst.gx - ox, inst.gz - oz);
+        if (d < bestD) { bestD = d; best = inst; }
+      }
+      if (best) {
+        return { gx: best.gx, gy: best.gy, gz: best.gz, name: best.label, id: "fort:" + best.id, ref: best, isPainted: false };
+      }
+    }
+    return null;
+  }
+
+  fireSpgIndirect(game) {
+    if (!game || !game.vehicle || !game.vehicle.vState || game.vehicle.vState.vehicleId !== "spg_koalitsiya") return false;
+    if (this.spgFireCd > 0) return true;
+    const vs = game.vehicle.vState;
+    if (typeof vs.spgShells !== "number") vs.spgShells = 32;
+    if (vs.spgShells <= 0) {
+      if (game.ui) game.ui.toast("💥 2S35 KOALITSIYA-SV OUT OF 152mm SHELLS! Rearm at Vostok FOB [F] or Garage!", true);
+      return true;
+    }
+    if (!this.spgDeployed) {
+      if (game.ui) game.ui.toast("⚓ Press [V] to deploy 2S35 Hydraulic Stabilizer Spades for 6.5km Indirect Fire!", true);
+      return true;
+    }
+
+    const ox = game.vehicle.pos.x, oy = game.vehicle.pos.y + 3.2, oz = game.vehicle.pos.z;
+    const tgt = this.resolveIndirectTarget(ox, oz, game, 6500);
+    if (!tgt) {
+      if (game.ui) game.ui.toast("🎯 No target within 6.5km! Set a Map Waypoint [M] or have AWACS paint a target [T]!", true);
+      return true;
+    }
+
+    const shellType = this.getCurrentSpgShell();
+    const sol = this.solvePlungingBallistics(ox, oy, oz, tgt.gx, tgt.gy, tgt.gz, 18.0);
+    if (!sol) return true;
+
+    vs.spgShells--;
+    this.spgFireCd = 2.6;
+
+    // Reuse existing pooled ballistic projectile spawner (_spawnBallisticRocket) — zero custom shell models!
+    const spread = shellType === "KRASNOPOL" ? 0.0 : (shellType === "CLUSTER" ? 24.0 : 12.0);
+    const subCount = shellType === "CLUSTER" ? 4 : 1;
+    for (let k = 0; k < subCount; k++) {
+      const tx = tgt.gx + (spread > 0 ? (Math.random() - 0.5) * spread * 2 : 0);
+      const tz = tgt.gz + (spread > 0 ? (Math.random() - 0.5) * spread * 2 : 0);
+      const sK = (k === 0) ? sol : (this.solvePlungingBallistics(ox, oy, oz, tx, tgt.gy, tz, 18.0) || sol);
+      if (game._spawnBallisticRocket) {
+        game._spawnBallisticRocket(ox, oy, oz, sK.vx, sK.vy, sK.vz, true, null, false);
+        const lastR = game.rockets && game.rockets[game.rockets.length - 1];
+        if (lastR) {
+          lastR.life = sK.tof + 2.5;
+          lastR.isSpg152 = true;
+          lastR.shellType = shellType;
+        }
+      }
+    }
+
+    if (game.audio && game.audio.playTank125mmBlast) game.audio.playTank125mmBlast(152, 0);
+    game.cameraShake = Math.max(game.cameraShake || 0, 0.55);
+    if (game.ui) {
+      game.ui.toast(`💥 2S35 FIRED 152mm ${shellType} -> ${tgt.name} (${Math.round(sol.dist)}m • TOF ${sol.tof.toFixed(1)}s • ${vs.spgShells}/32 LEFT)`);
+    }
+
+    // Counter-battery risk: 3+ shots from the same firing position triggers Bastion MSTA-140 counter-battery!
+    if (Math.hypot(ox - this.spgLastSpotX, oz - this.spgLastSpotZ) > 95) {
+      this.spgShotsAtSpot = 1;
+      this.spgLastSpotX = ox;
+      this.spgLastSpotZ = oz;
+    } else {
+      this.spgShotsAtSpot++;
+      if (this.spgShotsAtSpot >= 3 && game.aiFortress && game.aiFortress.brain && game.aiFortress.hasAliveKind && game.aiFortress.hasAliveKind("howitzer")) {
+        this.spgShotsAtSpot = 0;
+        const b = game.aiFortress.brain;
+        b._vostokTarget = { x: ox, z: oz };
+        b._vostokBarrageLeft = Math.max(b._vostokBarrageLeft || 0, 4);
+        b._vostokBarrageCd = 1.2;
+        if (game.ui) {
+          game.ui.toast("🚨 COUNTER-BATTERY RADAR DETECTED YOUR 2S35! PACK SPADES [V] & RELOCATE — INCOMING BASTION SHELLS!", true);
+        }
+      }
+    }
+    return true;
+  }
+
+  // Project 1164 "Atlant-140" Cruiser: Fire 2-missile VLS Cruise Salvo using existing pooled _spawnGuidedMissile!
+  fireCruiserVlsSalvo(boat, game) {
+    if (!boat || !boat.spec || !boat.spec.hasVlsCruise) return false;
+    if (this.cruiserVlsCd > 0) return true;
+    if (typeof boat.vlsAmmo !== "number") boat.vlsAmmo = boat.spec.vlsAmmoMax || 16;
+    if (boat.vlsAmmo <= 0) {
+      if (game && game.ui) game.ui.toast("🚀 ATLANT-140 VLS CELLS EMPTY (0/16)! Rearm at any Harbor Dock!", true);
+      return true;
+    }
+
+    const tgt = this.resolveIndirectTarget(boat.gx, boat.gz, game, 6500);
+    if (!tgt) {
+      if (game && game.ui) game.ui.toast("🎯 No target within 6.5km VLS range! Paint a target [T] or set a Waypoint [M]!", true);
+      return true;
+    }
+
+    const count = Math.min(2, boat.vlsAmmo);
+    boat.vlsAmmo -= count;
+    this.cruiserVlsCd = 3.2;
+
+    const tgtObj = tgt.ref
+      ? { id: tgt.id, kind: "GND", source: "fortress_inst", name: tgt.name, gx: tgt.gx, gy: tgt.gy, gz: tgt.gz, ref: tgt.ref }
+      : { id: "vls_pt", kind: "GND", source: "waypoint", name: tgt.name, gx: tgt.gx, gy: tgt.gy, gz: tgt.gz };
+
+    for (let k = 0; k < count; k++) {
+      this._vlsRippleQueue.push({ delay: k * 0.35, boat, tgtObj });
+    }
+    if (game && game.ui) {
+      game.ui.toast(`🚀 ATLANT-140 VLS SALVO (${count}× P-1000 CRUISE) -> ${tgt.name} (${boat.vlsAmmo}/16 LEFT)!`);
+    }
+    return true;
+  }
+
+  update(dt, game) {
+    const stepDt = Math.min(0.05, Math.max(0.001, dt || 0.016));
+    if (this.spgFireCd > 0) this.spgFireCd = Math.max(0, this.spgFireCd - stepDt);
+    if (this.cruiserVlsCd > 0) this.cruiserVlsCd = Math.max(0, this.cruiserVlsCd - stepDt);
+
+    // 1. Animate 2S35 Koalitsiya-SV hydraulic stabilizer spades & brake lock when deployed
+    if (game && game.vehicle && game.vehicle.vState && game.vehicle.vState.vehicleId === "spg_koalitsiya") {
+      if (this.spgDeployed && game.vehicle.vel) {
+        game.vehicle.vel.x *= Math.max(0, 1 - stepDt * 6);
+        game.vehicle.vel.z *= Math.max(0, 1 - stepDt * 6);
+      }
+      const spades = game.vehicle.rig && game.vehicle.rig.spgSpades;
+      if (Array.isArray(spades)) {
+        const wantX = this.spgDeployed ? 0.55 : -0.65;
+        for (let i = 0; i < spades.length; i++) {
+          spades[i].rotation.x += (wantX - spades[i].rotation.x) * Math.min(1, stepDt * 5.0);
+        }
+      }
+    } else if (this.spgDeployed) {
+      this.spgDeployed = false;
+    }
+
+    // 2. Process queued Atlant-140 VLS cruise ripple launches via existing pooled _spawnGuidedMissile!
+    for (let i = this._vlsRippleQueue.length - 1; i >= 0; i--) {
+      const item = this._vlsRippleQueue[i];
+      item.delay -= stepDt;
+      if (item.delay <= 0) {
+        this._vlsRippleQueue.splice(i, 1);
+        const b = item.boat;
+        if (b && !b.sunk && game && game.planes && game.planes._spawnGuidedMissile) {
+          const dx = item.tgtObj.gx - b.gx, dz = item.tgtObj.gz - b.gz;
+          const dl = Math.hypot(dx, dz) || 1;
+          game.planes._spawnGuidedMissile(
+            b.gx, b.gy + 11.5, b.gz,
+            (dx / dl) * 210, 145, (dz / dl) * 210,
+            "AGM", item.tgtObj, true, game
+          );
+          const lastM = game.planes.activeMissiles[game.planes.activeMissiles.length - 1];
+          if (lastM) {
+            lastM.maxSpd = 540;
+            lastM.turnRate = 3.8;
+            lastM.life = 24.0;
+          }
+          if (game.audio && game.audio.playMissileLaunch) game.audio.playMissileLaunch(false);
+        }
+      }
+    }
+
+    // 3. Atlant-140 Cruiser Automatic Naval Point-Defense (Dual AK-630M CIWS + Fort-M SAMs!)
+    const ab = game && game.boats && game.boats.activeBoat;
+    const fort = game && game.aiFortress;
+    if (ab && !ab.sunk && ab.spec && ab.spec.hasNavalCiws && fort) {
+      this.cruiserCiwsCd -= stepDt;
+      if (this.cruiserCiwsCd <= 0) {
+        let hitTgt = null, isShell = false;
+        if (fort.brain && Array.isArray(fort.brain.kamikazes)) {
+          for (let k = 0; k < fort.brain.kamikazes.length; k++) {
+            const km = fort.brain.kamikazes[k];
+            if (!km.dead && Math.hypot(km.gx - ab.gx, km.gy - ab.gy, km.gz - ab.gz) < 1150) {
+              hitTgt = km; break;
+            }
+          }
+        }
+        if (!hitTgt && Array.isArray(fort.activeShells)) {
+          for (let s = 0; s < fort.activeShells.length; s++) {
+            const sh = fort.activeShells[s];
+            if (sh && sh.kind === "coast" && Math.hypot(sh.gx - ab.gx, sh.gy - ab.gy, sh.gz - ab.gz) < 950) {
+              hitTgt = sh; isShell = true; break;
+            }
+          }
+        }
+        if (hitTgt) {
+          this.cruiserCiwsCd = 0.16;
+          if (game._spawnTracerBeam) game._spawnTracerBeam(ab.gx, ab.gy + 12, ab.gz, hitTgt.gx, hitTgt.gy, hitTgt.gz, 0xfef08a, 0.09);
+          if (!isShell) {
+            hitTgt.hp -= 26;
+            if (hitTgt.hp <= 0) {
+              hitTgt.dead = true;
+              if (game.particles) game.particles.emitCrashBurst(hitTgt.gx, hitTgt.gy, hitTgt.gz, 2.2, "rock", "clear");
+              if (game.ui) game.ui.toast("🛡️ ATLANT-140 AK-630M CIWS SHOT DOWN INCOMING KAMIKAZE!");
+            }
+          } else if (Math.random() < 0.35) {
+            const idx = fort.activeShells.indexOf(hitTgt);
+            if (idx !== -1) {
+              if (hitTgt.mesh) {
+                hitTgt.mesh.visible = false;
+                if (fort._shellPool && fort._shellPool[hitTgt.kind] && fort._shellPool[hitTgt.kind].length < 48) {
+                  fort._shellPool[hitTgt.kind].push(hitTgt.mesh);
+                }
+              }
+              fort.activeShells.splice(idx, 1);
+            }
+          }
+        }
+      }
+
+      // Fort-M Naval SAMs engaging Bastion Ace Interceptors & UCAVs within 2.8 km!
+      if (ab.spec.hasNavalSam && game.planes && game.planes._spawnGuidedMissile) {
+        this.cruiserSamCd -= stepDt;
+        if (this.cruiserSamCd <= 0) {
+          let airTgt = null, isJet = false, bestD = 2850;
+          if (Array.isArray(fort.interceptors)) {
+            for (let j = 0; j < fort.interceptors.length; j++) {
+              const jet = fort.interceptors[j];
+              if (!jet.dead) {
+                const d = Math.hypot(jet.gx - ab.gx, jet.gy - ab.gy, jet.gz - ab.gz);
+                if (d < bestD) { bestD = d; airTgt = jet; isJet = true; }
+              }
+            }
+          }
+          if (!airTgt && Array.isArray(fort.drones)) {
+            for (let dr = 0; dr < fort.drones.length; dr++) {
+              const dObj = fort.drones[dr];
+              if (!dObj.dead && !dObj._standby) {
+                const d = Math.hypot(dObj.gx - ab.gx, dObj.gy - ab.gy, dObj.gz - ab.gz);
+                if (d < bestD) { bestD = d; airTgt = dObj; isJet = false; }
+              }
+            }
+          }
+          if (airTgt) {
+            this.cruiserSamCd = 4.6;
+            const dx = airTgt.gx - ab.gx, dy = airTgt.gy - (ab.gy + 10), dz = airTgt.gz - ab.gz;
+            const l = Math.hypot(dx, dy, dz) || 1;
+            const tgtObj = { id: "fort:" + airTgt.id, source: isJet ? "fortress_interceptor" : "fortress_drone", ref: airTgt };
+            game.planes._spawnGuidedMissile(ab.gx, ab.gy + 10, ab.gz, (dx / l) * 280, Math.max(60, (dy / l) * 280), (dz / l) * 280, "AAM", tgtObj, true, game);
+            if (game.audio && game.audio.playMissileLaunch) game.audio.playMissileLaunch(true);
+            if (game.ui) game.ui.toast(`🛡️ ATLANT-140 FORT-M SAM ENGAGING ${airTgt.label || "HOSTILE AIRCRAFT"}!`);
+          }
+        }
+      }
+    }
+  }
+};

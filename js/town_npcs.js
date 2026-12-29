@@ -16,6 +16,10 @@ KK.TownNPCManager = class TownNPCManager {
     this._thermalMats = [];
 
     for (const town of KK.TOWNS) {
+      // Never spawn civilian NPCs inside Outpost Vostok Allied FOB (-3400, -65700) or Bastion-140!
+      if (town.id === 37 || Math.hypot(town.x + 3400, town.z + 65700) < 1600 || Math.hypot(town.x - 2000, town.z + 67500) < 2600) {
+        continue;
+      }
       const bucket = [];
       this._townBuckets.set(town.id, bucket);
       for (let i = 0; i < 7; i++) {

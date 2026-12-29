@@ -409,10 +409,11 @@ Object.assign(KK.PlaneManager.prototype, {
               { mx: -0.22, w: 0.18, h: 0.16, mat: matMfdC }
             ];
         for (const ms of mfdSpecs) {
+          if (ms.mat) { ms.mat.polygonOffset = true; ms.mat.polygonOffsetFactor = -2; ms.mat.polygonOffsetUnits = -2; }
           const bezel = new THREE.Mesh(new THREE.BoxGeometry(ms.w + 0.028, ms.h + 0.028, 0.024), isPrimitive ? matSeat : matDark);
           bezel.position.set(ps.x + ms.mx, ySeat + 0.23, ps.z + 0.568); root.add(bezel);
           const scr = new THREE.Mesh(new THREE.PlaneGeometry(ms.w, ms.h), ms.mat);
-          scr.position.set(ps.x + ms.mx, ySeat + 0.23, ps.z + 0.554); scr.rotation.y = Math.PI; root.add(scr);
+          scr.position.set(ps.x + ms.mx, ySeat + 0.23, ps.z + 0.548); scr.rotation.y = Math.PI; root.add(scr);
         }
 
         // LIVE 3D TILTING ARTIFICIAL HORIZON BAR mounted directly on the Center PFD / Gyro!

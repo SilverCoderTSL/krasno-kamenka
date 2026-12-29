@@ -1474,6 +1474,8 @@ KK.EntityManager = class EntityManager {
           : (nearTownDist < 1200 ? 2 : 1)));
 
     const isNearRacetrack = (wx, wz) => {
+      // Never spawn or allow NPC traffic / ambient police inside Outpost Vostok FOB or Bastion-140!
+      if (Math.hypot(wx + 3400, wz + 65700) < 1600 || Math.hypot(wx - 2000, wz + 67500) < 2600) return true;
       if (this.world && this.world.getDistanceToAnyCircuit && this.world.getDistanceToAnyCircuit(wx, wz) < 420) return true;
       const zones = KK.SMOOTH_TARMAC_ZONES || [];
       for (let zi = 0; zi < zones.length; zi++) {

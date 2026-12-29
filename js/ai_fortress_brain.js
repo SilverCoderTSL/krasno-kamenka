@@ -431,24 +431,30 @@
     _triggerVostokPreemptiveStrike(game) {
       const f = this.fortress;
       if (f.vaultUnlocked || f.getAliveDefenseCount() <= 0) return;
+      const hasHow = !f._phase1Built || !f.hasAliveKind || f.hasAliveKind("howitzer");
+      const hasBay = !f._phase1Built || !f.hasAliveKind || f.hasAliveKind("drone_bay");
+      if (!hasHow && !hasBay) return; // Both Howitzer Field & Drone Bays destroyed -> Vostok strikes silenced!
+
       const vTgt = this.pickTargetForRole("vostok_strike", VOSTOK_X, 6, VOSTOK_Z, 0, 0, 0);
       this._vostokTarget = { x: vTgt ? vTgt.gx : VOSTOK_X, z: vTgt ? vTgt.gz : VOSTOK_Z };
       const roll = Math.random();
-      if (roll < 0.40) {
-        // 1. Long-Range Rolling 203mm Artillery Barrage across Vostok Staging!
+      if (hasHow && (!hasBay || roll < 0.40)) {
+        // 1. Long-Range Rolling 152mm Howitzer Barrage across Vostok Staging!
         this._vostokBarrageLeft = 6 + (this.memory.adaptationTier >= 2 ? 3 : 0);
         this._vostokBarrageCd = 0.2;
-        if (game.ui) game.ui.toast("🚨 PREEMPTIVE STRIKE ON OUTPOST VOSTOK! INCOMING ROLLING 203mm BARRAGE — TAKE COVER!", true);
-      } else if (roll < 0.78) {
+        if (game.ui) game.ui.toast("🚨 PREEMPTIVE STRIKE ON OUTPOST VOSTOK! MSTA-140 HOWITZER BARRAGE INBOUND — TAKE COVER!", true);
+      } else if (hasBay && (!hasHow || roll < 0.78)) {
         // 2. Geran-140 Loitering Suicide Drone Swarm inbound to Vostok!
         this._launchKamikazeSwarm(3, vTgt, game);
         if (game.ui) game.ui.toast("🚨 PREEMPTIVE STRIKE ON OUTPOST VOSTOK! GERAN-140 SUICIDE DRONE SWARM INBOUND!", true);
       } else {
-        // 3. Long-Range Guided AGM Strike Salvo + Kamikaze Escort!
-        this._launchKamikazeSwarm(2, vTgt, game);
-        this._vostokBarrageLeft = 4;
-        this._vostokBarrageCd = 0.5;
-        if (game.ui) game.ui.toast("🚨 PREEMPTIVE COMBINED STRIKE ON OUTPOST VOSTOK! ARTILLERY + KAMIKAZE DRONES INBOUND!", true);
+        // 3. Combined Howitzer Barrage + Kamikaze Escort!
+        if (hasBay) this._launchKamikazeSwarm(2, vTgt, game);
+        if (hasHow) {
+          this._vostokBarrageLeft = 4;
+          this._vostokBarrageCd = 0.5;
+        }
+        if (game.ui) game.ui.toast("🚨 PREEMPTIVE COMBINED STRIKE ON OUTPOST VOSTOK! HOWITZERS + KAMIKAZE DRONES INBOUND!", true);
       }
     }
 
@@ -479,21 +485,30 @@
       return this._kamikazeTemplate.clone();
     }
 
-    _launchKamikazeSwarm(count, forcedTarget = null, game = null) {
+    _launchKamikazeSwarm(count, forcedTarget = null, game = null, opts = null) {
       const f = this.fortress;
       if (f.vaultUnlocked || f.getAliveDefenseCount() <= 0) return;
       if (this.kamikazes.length >= 6) return;
+      const fromInst = opts && opts.fromInst;
+      const bays = (!fromInst && f.getAliveByKind) ? f.getAliveByKind("drone_bay") : [];
+      if (!fromInst && f.hasAliveKind && !f.hasAliveKind("drone_bay") && f._phase1Built) return; // All 3 Drone Bays destroyed -> swarms silenced!
       const toSpawn = Math.min(count, 6 - this.kamikazes.length);
       for (let k = 0; k < toSpawn; k++) {
         // In MP, spread kamikazes across different raiders if no forced target!
         const tgt = forcedTarget || (this.raiders.length > 0 ? this.raiders[k % this.raiders.length] : null);
         if (!tgt) break;
+        const launcher = fromInst || (bays.length > 0 ? bays[k % bays.length] : null);
         const ang = Math.atan2(tgt.gx - f.cx, tgt.gz - f.cz) + (k - (toSpawn - 1) * 0.5) * 0.24;
-        const sx = f.cx + Math.sin(ang) * 260;
-        const sz = f.cz + Math.cos(ang) * 260;
-        const sy = f.plateauY + 95 + k * 24;
-        const mesh = this._buildKamikazeMesh();
-        f.scene.add(mesh);
+        const sx = launcher ? launcher.gx : (f.cx + Math.sin(ang) * 260);
+        const sz = launcher ? launcher.gz : (f.cz + Math.cos(ang) * 260);
+        const sy = launcher ? (launcher.gy + 12 + k * 6) : (f.plateauY + 95 + k * 24);
+        let mesh = (this._kamikazePool && this._kamikazePool.length > 0) ? this._kamikazePool.pop() : null;
+        if (!mesh) {
+          mesh = this._buildKamikazeMesh();
+          f.scene.add(mesh);
+        } else {
+          mesh.visible = true;
+        }
         f.world.toLocal(sx, sy, sz, mesh.position);
         this.kamikazes.push({
           mesh,
@@ -548,13 +563,25 @@
         const km = this.kamikazes[i];
         km.life -= dt;
         if (km.dead || km.life <= 0) {
-          if (km.mesh) f.scene.remove(km.mesh);
+          if (km.mesh) {
+            if (!this._kamikazePool) this._kamikazePool = [];
+            if (this._kamikazePool.length < 6) {
+              km.mesh.visible = false;
+              this._kamikazePool.push(km.mesh);
+            } else {
+              f.scene.remove(km.mesh);
+            }
+          }
           this.kamikazes.splice(i, 1);
           continue;
         }
 
         // Resolve assigned raider (fallback to nearest raider)
-        let tgt = this.raiders.find((r) => r.id === km.targetId) || this.raiders[0];
+        let tgt = null;
+        for (let ri = 0; ri < this.raiders.length; ri++) {
+          if (this.raiders[ri].id === km.targetId) { tgt = this.raiders[ri]; break; }
+        }
+        if (!tgt) tgt = this.raiders[0];
         if (!tgt) { km.life = 0; continue; }
 
         const d2D = Math.hypot(tgt.gx - km.gx, tgt.gz - km.gz);
@@ -595,10 +622,10 @@
         f.world.toLocal(km.gx, km.gy, km.gz, km.mesh.position);
         km.mesh.rotation.set(km.pitch, km.yaw, Math.max(-0.85, Math.min(0.85, -dYaw * 1.4)), "YXZ");
 
-        // Contrail smoke
+        // Contrail smoke (throttled on low-end & distant kamikazes)
         km.smokeCd -= dt;
-        if (km.smokeCd <= 0 && game.particles && (!game.perfOpts || game.perfOpts.fxTrails !== false)) {
-          km.smokeCd = 0.08;
+        if (km.smokeCd <= 0 && !KK.LOW_END_LOD && d2D < 2400 && game.particles && (!game.perfOpts || game.perfOpts.fxTrails !== false)) {
+          km.smokeCd = this.kamikazes.length > 3 ? 0.16 : 0.09;
           game.particles.emitRGB(km.gx, km.gy, km.gz, 0, 0.4, 0, 0.25, 0.25, 0.27, 1.3, 0.05, 0.75);
         }
 
@@ -619,6 +646,9 @@
           km.dead = true;
           if (game.particles) game.particles.emitCrashBurst(km.gx, Math.max(gh + 1, km.gy), km.gz, 4.4, "rock", game.weather ? game.weather.weather : "clear");
           if (game.audio && game.audio.playArtilleryExplosion) game.audio.playArtilleryExplosion(1.0);
+          if (game.vostokFob && game.vostokFob.applyBastionImpact) {
+            game.vostokFob.applyBastionImpact(km.gx, km.gy, km.gz, 110, game);
+          }
 
           // Apply damage if local player is within blast radius
           const lTgt = this.raiders.find((r) => r.isLocal);
@@ -709,27 +739,38 @@
         this._vostokDwell = Math.max(0, this._vostokDwell - dt * 0.5);
       }
 
-      // Execute rolling long-range 203mm barrage on Outpost Vostok
+      // Execute rolling long-range 152mm MSTA-140 howitzer barrage on Outpost Vostok
       if (this._vostokBarrageLeft > 0) {
-        this._vostokBarrageCd -= dt;
-        if (this._vostokBarrageCd <= 0) {
-          this._vostokBarrageLeft--;
-          this._vostokBarrageCd = 0.85 + Math.random() * 0.55;
-          const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
-          const tx = this._vostokTarget.x + (Math.random() - 0.5) * 140;
-          const tz = this._vostokTarget.z + (Math.random() - 0.5) * 140;
-          const ty = Math.max(seaL, f._groundY(tx, tz));
-          // High-arc plunging shell arriving from Bastion's direction (spawned 650m toward Bastion at altitude so it whistles in realistically!)
-          const angToFort = Math.atan2(f.cx - tx, f.cz - tz);
-          const spX = tx + Math.sin(angToFort) * 620;
-          const spZ = tz + Math.cos(angToFort) * 620;
-          const spY = ty + 240;
-          const tof = 2.6 + Math.random() * 0.4;
-          const vxB = (tx - spX) / tof;
-          const vzB = (tz - spZ) / tof;
-          const vyB = (ty - spY + 0.5 * 18.0 * tof * tof) / tof;
-          f._fireFortressShell(spX, spY, spZ, vxB, vyB, vzB, "coast", game);
-          f._playWw2Sound("shell_whistle", 0.95, 110, game);
+        const aliveHows = (f._phase1Built && f.getAliveByKind) ? f.getAliveByKind("howitzer") : null;
+        if (aliveHows && aliveHows.length === 0) {
+          this._vostokBarrageLeft = 0; // All 6 Howitzers destroyed -> barrage immediately silenced!
+        } else {
+          this._vostokBarrageCd -= dt;
+          if (this._vostokBarrageCd <= 0) {
+            this._vostokBarrageLeft--;
+            this._vostokBarrageCd = 0.85 + Math.random() * 0.55;
+            const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+            const tx = this._vostokTarget.x + (Math.random() - 0.5) * 140;
+            const tz = this._vostokTarget.z + (Math.random() - 0.5) * 140;
+            const ty = Math.max(seaL, f._groundY(tx, tz));
+            if (aliveHows && aliveHows.length > 0) {
+              const hw = aliveHows[this._vostokBarrageLeft % aliveHows.length];
+              hw.recoilOff = 1.8;
+              hw.flashTimer = 0.14;
+              if (hw.muzzleFlashes && hw.muzzleFlashes[0]) hw.muzzleFlashes[0].visible = true;
+            }
+            // High-arc plunging shell arriving from Bastion's Howitzer Ridge direction
+            const angToFort = Math.atan2(f.cx - tx, f.cz - tz);
+            const spX = tx + Math.sin(angToFort) * 620;
+            const spZ = tz + Math.cos(angToFort) * 620;
+            const spY = ty + 240;
+            const tof = 2.6 + Math.random() * 0.4;
+            const vxB = (tx - spX) / tof;
+            const vzB = (tz - spZ) / tof;
+            const vyB = (ty - spY + 0.5 * 18.0 * tof * tof) / tof;
+            f._fireFortressShell(spX, spY, spZ, vxB, vyB, vzB, "coast", game);
+            f._playWw2Sound("shell_whistle", 0.95, 110, game);
+          }
         }
       }
 

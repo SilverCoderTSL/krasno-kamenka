@@ -36,6 +36,7 @@ Object.assign(KK.PlaneManager.prototype, {
     const hpHas = (k) => hasHp && plane.hardpoints.some((h) => h.kind === k);
     if (hpHas("AAM") || (plane.ammoAAM || 0) > 0 || (!hasHp && (plane.spec.ammoAAM || 0) > 0)) modes.push("AAM");
     if (hpHas("AGM") || (plane.ammoAGM || 0) > 0 || (!hasHp && (plane.spec.ammoAGM || 0) > 0)) modes.push("AGM");
+    if ((plane.ammoSead || 0) > 0 || (plane.spec.hasSead && plane.ammoSead === undefined)) modes.push("SEAD");
     if (hpHas("BOMB") || (plane.ammoBombs || 0) > 0 || (!hasHp && (plane.spec.ammoBombs || 0) > 0)) modes.push("BOMB");
     if (hpHas("ROCKET") || (plane.ammoRockets || 0) > 0 || (!hasHp && (plane.spec.ammoRockets || 0) > 0)) modes.push("ROCKET");
     if (forceMode && modes.includes(forceMode)) {
@@ -46,7 +47,7 @@ Object.assign(KK.PlaneManager.prototype, {
       const curIdx = Math.max(0, modes.indexOf(plane.weaponMode || "CANNON"));
       plane.weaponMode = modes[(curIdx + (dir >= 0 ? 1 : -1) + modes.length) % modes.length];
     }
-    if (plane.weaponMode === "AAM" || plane.weaponMode === "AGM") {
+    if (plane.weaponMode === "AAM" || plane.weaponMode === "AGM" || plane.weaponMode === "SEAD") {
       plane.missileMode = plane.weaponMode;
     }
     if (audio && audio.playThermalClick) audio.playThermalClick();
@@ -125,6 +126,39 @@ Object.assign(KK.PlaneManager.prototype, {
     return grp;
   },
 
+  _acquireBombMesh() {
+    if (!this._bombPool) this._bombPool = [];
+    if (this._bombPool.length > 0) {
+      const m = this._bombPool.pop();
+      m.visible = true;
+      return m;
+    }
+    const m = this._buildBombMesh();
+    this.scene.add(m);
+    return m;
+  },
+
+  _releaseProjectileMesh(m) {
+    if (!m || !m.mesh) return;
+    if (m.kind === "BOMB") {
+      if (!this._bombPool) this._bombPool = [];
+      if (this._bombPool.length < 24) {
+        m.mesh.visible = false;
+        this._bombPool.push(m.mesh);
+        return;
+      }
+    } else if (m.kind === "AAM" || m.kind === "AGM" || m.kind === "SEAD") {
+      if (!this._missilePool) this._missilePool = { AAM: [], AGM: [] };
+      const pool = (m.kind === "AAM") ? this._missilePool.AAM : this._missilePool.AGM;
+      if (pool && pool.length < 24) {
+        m.mesh.visible = false;
+        pool.push(m.mesh);
+        return;
+      }
+    }
+    this.scene.remove(m.mesh);
+  },
+
   dropBomb(plane, game) {
     if (!plane || plane.ordnanceCd > 0) return;
     if ((plane.ammoBombs || 0) <= 0) {
@@ -137,8 +171,8 @@ Object.assign(KK.PlaneManager.prototype, {
     } else {
       plane.ammoBombs--;
     }
-    plane.ordnanceCd = 0.38;
-    const mesh = this._buildBombMesh();
+    plane.ordnanceCd = plane.spec.isCarpetBomber ? (plane.spec.bombRippleInterval || 0.12) : 0.38;
+    const mesh = this._acquireBombMesh();
     this._tmpFwd.set(0, 0, 1).applyQuaternion(plane.quat).normalize();
     this._tmpRight.set(1, 0, 0).applyQuaternion(plane.quat).normalize();
     const lx = firedSt ? firedSt.pos[0] : 0;
@@ -148,7 +182,6 @@ Object.assign(KK.PlaneManager.prototype, {
     const gy = plane.gy + ly;
     const gz = plane.gz + this._tmpRight.z * lx + this._tmpFwd.z * lz;
     this.world.toLocal(gx, gy, gz, mesh.position);
-    this.scene.add(mesh);
     this.activeMissiles.push({
       mesh, kind: "BOMB", fromLocal: true, fromPlayer: true, targetRef: null,
       gx, gy, gz,
@@ -2102,7 +2135,9 @@ Object.assign(KK.PlaneManager.prototype, {
 
     const locked = this.getLockedTarget();
     let kind = "AGM";
-    if (plane.missileMode === "AAM") kind = "AAM";
+    let isSead = false;
+    if (plane.missileMode === "SEAD" || plane.weaponMode === "SEAD") { kind = "AGM"; isSead = true; }
+    else if (plane.missileMode === "AAM") kind = "AAM";
     else if (plane.missileMode === "AGM") kind = "AGM";
     else {
       if (locked && locked.kind === "AIR" && plane.ammoAAM > 0) kind = "AAM";
@@ -2112,7 +2147,14 @@ Object.assign(KK.PlaneManager.prototype, {
     }
 
     let firedSt = null;
-    if (kind === "AAM") {
+    if (isSead) {
+      if ((plane.ammoSead || 0) <= 0) {
+        plane.ordnanceCd = 0.4;
+        if (game && game.ui) game.ui.toast(`${plane.spec.seadName || "SEAD ARM"} empty! Rearm at Hangar.`, true);
+        return;
+      }
+      plane.ammoSead--;
+    } else if (kind === "AAM") {
       if (plane.ammoAAM <= 0) {
         plane.ordnanceCd = 0.4;
         if (game && game.ui) game.ui.toast(`${plane.spec.aamName || "AAM"} empty! Switch mode [1/2/3] or rearm at Hangar.`, true);
@@ -2136,7 +2178,7 @@ Object.assign(KK.PlaneManager.prototype, {
       }
     }
     plane.ammoOrdnance = plane.ammoAAM + plane.ammoAGM;
-    plane.ordnanceCd = 0.85;
+    plane.ordnanceCd = isSead ? 0.65 : 0.85;
     if (game && game.progression) game.progression.unlock("air_strike");
 
     this._tmpFwd.set(0, 0, 1).applyQuaternion(plane.quat).normalize();
@@ -2147,11 +2189,25 @@ Object.assign(KK.PlaneManager.prototype, {
     const ox = plane.gx + this._tmpRight.x * lx + this._tmpFwd.x * lz;
     const oy = plane.gy + this._tmpRight.y * lx + this._tmpFwd.y * lz + ly;
     const oz = plane.gz + this._tmpRight.z * lx + this._tmpFwd.z * lz;
-    const initSpd = Math.max(195, plane.speedMs + 95);
+    const initSpd = Math.max(isSead ? 260 : 195, plane.speedMs + (isSead ? 140 : 95));
     const vx = this._tmpFwd.x * initSpd, vy = this._tmpFwd.y * initSpd, vz = this._tmpFwd.z * initSpd;
 
-    const guideTarget = (locked && (locked.kind === "KAIJU" || (kind === "AAM" && locked.kind === "AIR") || (kind === "AGM" && (locked.kind === "GND" || locked.kind === "SURF")))) ? locked : null;
+    let guideTarget = (locked && (locked.kind === "KAIJU" || (kind === "AAM" && locked.kind === "AIR") || (kind === "AGM" && (locked.kind === "GND" || locked.kind === "SURF")))) ? locked : null;
+    if (isSead && game && game.datalink && game.datalink.findBestSeadEmitter) {
+      const em = game.datalink.findBestSeadEmitter(plane.gx, plane.gy, plane.gz, game);
+      if (em) guideTarget = em;
+    }
     this._spawnGuidedMissile(ox, oy, oz, vx, vy, vz, kind, guideTarget, true, game);
+    const lastM = this.activeMissiles[this.activeMissiles.length - 1];
+    if (isSead && lastM) {
+      lastM.isSeadArm = true;
+      lastM.maxSpd = 780;
+      lastM.turnRate = 4.9;
+      lastM.life = 20.0;
+      if (game && game.ui && guideTarget) {
+        game.ui.toast(`⚡ MAGNUM! ${plane.spec.seadName || "SEAD ARM"} HOMING ON ${guideTarget.name || "RADAR EMITTER"}!`, false);
+      }
+    }
 
     if (game && game.audio && game.audio.playMissileLaunch) game.audio.playMissileLaunch(kind === "AAM");
     if (game && game.network && game.network.send) {
@@ -2175,15 +2231,22 @@ Object.assign(KK.PlaneManager.prototype, {
   },
 
   _spawnGuidedMissile(x, y, z, vx, vy, vz, kind, targetObj, fromLocal, game) {
-    const pa = this._getSharedProjectileAssets();
-    const grp = new THREE.Group();
     const isAam = (kind === "AAM");
-    const body = new THREE.Mesh(isAam ? pa.aamBodyGeo : pa.agmBodyGeo, isAam ? pa.aamBodyMat : pa.agmBodyMat);
-    body.rotation.x = Math.PI * 0.5; grp.add(body);
-    const flame = new THREE.Mesh(isAam ? pa.aamFlameGeo : pa.agmFlameGeo, isAam ? pa.aamFlameMat : pa.agmFlameMat);
-    flame.rotation.x = -Math.PI * 0.5; flame.position.z = -2.3; grp.add(flame);
+    if (!this._missilePool) this._missilePool = { AAM: [], AGM: [] };
+    const pool = isAam ? this._missilePool.AAM : this._missilePool.AGM;
+    let grp = pool.length > 0 ? pool.pop() : null;
+    if (!grp) {
+      const pa = this._getSharedProjectileAssets();
+      grp = new THREE.Group();
+      const body = new THREE.Mesh(isAam ? pa.aamBodyGeo : pa.agmBodyGeo, isAam ? pa.aamBodyMat : pa.agmBodyMat);
+      body.rotation.x = Math.PI * 0.5; grp.add(body);
+      const flame = new THREE.Mesh(isAam ? pa.aamFlameGeo : pa.agmFlameGeo, isAam ? pa.aamFlameMat : pa.agmFlameMat);
+      flame.rotation.x = -Math.PI * 0.5; flame.position.z = -2.3; grp.add(flame);
+      this.scene.add(grp);
+    } else {
+      grp.visible = true;
+    }
     this.world.toLocal(x, y, z, grp.position);
-    this.scene.add(grp);
 
     const initSpdMag = Math.hypot(vx, vy, vz);
     const maxSpd = Math.max(isAam ? 540 : 420, initSpdMag + (isAam ? 360 : 220));
@@ -2368,10 +2431,11 @@ Object.assign(KK.PlaneManager.prototype, {
       if (detonated) {
         const hitY = Math.max(gh + 0.5, m.gy);
         const hitWaterM = (thM <= seaL + 0.3 && m.gy <= seaL + 2.5);
-        const blastScale = m.kind === "BOMB" ? 7.8 : (m.kind === "AGM" ? 4.8 : (m.kind === "ROCKET" ? 2.6 : 3.6));
+        const heavySalvo = (this.activeMissiles.length > 6 || !!KK.LOW_END_LOD);
+        const blastScale = m.kind === "BOMB" ? (heavySalvo ? 5.2 : 7.8) : (m.kind === "AGM" ? 4.8 : (m.kind === "ROCKET" ? 2.6 : 3.6));
         if (game && game.particles) {
           if (hitWaterM) {
-            game.particles.emitWaterSplash(m.gx, seaL + 1.0, m.gz, m.kind === "BOMB" ? 13.0 : (m.kind === "AGM" ? 7.5 : 4.0));
+            game.particles.emitWaterSplash(m.gx, seaL + 1.0, m.gz, m.kind === "BOMB" ? (heavySalvo ? 8.5 : 13.0) : (m.kind === "AGM" ? 7.5 : 4.0));
           } else {
             game.particles.emitCrashBurst(m.gx, hitY, m.gz, blastScale, "rock", game.weather ? game.weather.weather : "clear");
           }
@@ -2380,10 +2444,15 @@ Object.assign(KK.PlaneManager.prototype, {
           game.audio.playArtilleryExplosion(m.kind === "BOMB" ? 1.15 : (m.kind === "AGM" ? 0.85 : 0.65));
         }
         if (!hitWaterM && m.gy <= thM + 4.0 && this.world && this.world.addCrater && (m.kind === "BOMB" || m.kind === "AGM" || m.kind === "ROCKET")) {
-          const crR = m.kind === "BOMB" ? 13.5 : (m.kind === "AGM" ? 7.5 : 4.0);
-          const crD = m.kind === "BOMB" ? 3.4  : (m.kind === "AGM" ? 2.0 : 1.1);
-          if (this.world.addCrater(m.gx, m.gz, crR, crD) && m.fromLocal && game && game.network && game.network.send) {
-            game.network.send({ type: "crater_add", x: m.gx, z: m.gz, r: crR, d: crD });
+          const nowCrMs = (typeof performance !== "undefined" ? performance.now() : Date.now());
+          const allowCrater = (m.kind !== "BOMB") || ((nowCrMs - (this._lastBombCraterMs || 0)) >= (KK.LOW_END_LOD ? 280 : 160));
+          if (allowCrater) {
+            if (m.kind === "BOMB") this._lastBombCraterMs = nowCrMs;
+            const crR = m.kind === "BOMB" ? 13.5 : (m.kind === "AGM" ? 7.5 : 4.0);
+            const crD = m.kind === "BOMB" ? 3.4  : (m.kind === "AGM" ? 2.0 : 1.1);
+            if (this.world.addCrater(m.gx, m.gz, crR, crD) && m.fromLocal && game && game.network && game.network.send) {
+              game.network.send({ type: "crater_add", x: m.gx, z: m.gz, r: crR, d: crD });
+            }
           }
         }
         if (m.fromLocal && game) {
@@ -2463,7 +2532,7 @@ Object.assign(KK.PlaneManager.prototype, {
         } else if (!m.fromLocal && game && directTarget && directTarget.source === "local_plane" && this.activePlane) {
           const _engKey = (this.activePlane.modules && (this.activePlane.modules.engineL ? (Math.random() < 0.5 ? "engineL" : "engineR") : (this.activePlane.modules.engine1 ? "engine1" : "engine"))) || null; this.damageLocalPlane(m._fortressSam ? 32 : 54, m._fortressSam ? "BASTION-140 SAM MISSILE" : "INCOMING AAM", game, _engKey);
         }
-        this.scene.remove(m.mesh);
+        this._releaseProjectileMesh(m);
         this.activeMissiles.splice(i, 1);
       }
     }

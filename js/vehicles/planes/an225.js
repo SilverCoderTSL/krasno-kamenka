@@ -1158,137 +1158,44 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
   }
   ckGrp.add(throttleLever);
 
-  const horizonBarPivot = new THREE.Group();
-  horizonBarPivot.position.set(0.76, cY + 0.20, cZ + 1.06);
-  const hBarMat = new THREE.MeshBasicMaterial({ color: 0xffd700 });
-  const hBar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.010, 0.008), hBarMat);
-  horizonBarPivot.add(hBar);
-  ckGrp.add(horizonBarPivot);
+  const horizonBarPivot = null; // Replaced by razor-sharp 1280×360 glass PFD horizon (no clipping!)
 
   const warnMasterMat = new THREE.MeshBasicMaterial({ color: 0x332005 });
   const warnVisorMat  = new THREE.MeshBasicMaterial({ color: 0x22262a });
   const warnGearMat   = new THREE.MeshBasicMaterial({ color: 0x22ff88 });
   const mcBox = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.036, 0.024), warnMasterMat);
-  mcBox.position.set(0.98, cY + 0.51, cZ + 1.05); ckGrp.add(mcBox);
+  mcBox.position.set(0.98, cY + 0.51, cZ + 1.03); ckGrp.add(mcBox);
   const vsBox = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.036, 0.024), warnVisorMat);
-  vsBox.position.set(0.76, cY + 0.51, cZ + 1.05); ckGrp.add(vsBox);
+  vsBox.position.set(0.76, cY + 0.51, cZ + 1.03); ckGrp.add(vsBox);
   const grBox = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.036, 0.024), warnGearMat);
-  grBox.position.set(0.54, cY + 0.51, cZ + 1.05); ckGrp.add(grBox);
+  grBox.position.set(0.54, cY + 0.51, cZ + 1.03); ckGrp.add(grBox);
+
+  // Recessed 3D instrument bezel frame + MCP autopilot glare coaming knobs (ZERO Z-fighting!)
+  const bezelBack = new THREE.Mesh(new THREE.BoxGeometry(3.08, 0.60, 0.03), matDark);
+  bezelBack.position.set(0, cY + 0.16, cZ + 1.072); ckGrp.add(bezelBack);
+  for (let ki = -3; ki <= 3; ki++) {
+    const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.026, 8), matChrome);
+    knob.rotation.x = Math.PI * 0.5;
+    knob.position.set(ki * 0.16, cY + 0.48, cZ + 0.99);
+    ckGrp.add(knob);
+  }
 
   const dashCv = document.createElement("canvas");
-  dashCv.width = 640; dashCv.height = 208;
+  dashCv.width = 1280; dashCv.height = 360;
   const dashCtx = dashCv.getContext("2d");
   const dashTex = new THREE.CanvasTexture(dashCv);
-  const dashScr = new THREE.Mesh(new THREE.PlaneGeometry(3.00, 0.54), new THREE.MeshBasicMaterial({ map: dashTex }));
-  dashScr.position.set(0, cY + 0.16, cZ + 1.075); dashScr.rotation.y = Math.PI;
+  const dashScrMat = new THREE.MeshBasicMaterial({ map: dashTex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const dashScr = new THREE.Mesh(new THREE.PlaneGeometry(3.02, 0.56), dashScrMat);
+  dashScr.position.set(0, cY + 0.16, cZ + 1.042); dashScr.rotation.y = Math.PI;
   ckGrp.add(dashScr);
 
-  if (!KK._drawAn225AnalogDash) {
-    KK._drawAn225AnalogDash = (ctx, p) => {
-      ctx.fillStyle = "#1d4f5c"; ctx.fillRect(0, 0, 640, 208);
-      const drawGauge = (cx, cy, r, frac, col, ticks, redStart) => {
-        ctx.fillStyle = "#091015"; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = "#8aa8b6"; ctx.lineWidth = 2.0; ctx.stroke();
-        const a0 = -Math.PI * 1.25, span = Math.PI * 1.5;
-        for (let i = 0; i <= ticks; i++) {
-          const t = i / ticks, a = a0 + t * span;
-          const rIn = (i % 2 === 0) ? r - 7 : r - 4;
-          ctx.strokeStyle = (redStart && t >= redStart) ? "#ef4444" : "#cbd5e1";
-          ctx.lineWidth = (i % 2 === 0) ? 1.5 : 1.0;
-          ctx.beginPath();
-          ctx.moveTo(cx + Math.cos(a) * rIn, cy + Math.sin(a) * rIn);
-          ctx.lineTo(cx + Math.cos(a) * (r - 2), cy + Math.sin(a) * (r - 2));
-          ctx.stroke();
-        }
-        const na = a0 + Math.max(0, Math.min(1, frac)) * span;
-        ctx.strokeStyle = col; ctx.lineWidth = 2.4;
-        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(na) * (r - 6), cy + Math.sin(na) * (r - 6)); ctx.stroke();
-        ctx.fillStyle = "#e2e8f0"; ctx.beginPath(); ctx.arc(cx, cy, 3, 0, Math.PI * 2); ctx.fill();
-      };
-      // 1. IAS Dial (top-left)
-      drawGauge(52, 56, 40, (p.speedKmh || 0) / 900, "#38bdf8", 12, 0.88);
-      ctx.fillStyle = "#94a3b8"; ctx.font = "bold 8px monospace"; ctx.textAlign = "center"; ctx.fillText("IAS", 52, 42);
-      // 2. Artificial Horizon / ADI (top-center-left)
-      ctx.save(); ctx.beginPath(); ctx.arc(146, 56, 44, 0, Math.PI * 2); ctx.clip();
-      ctx.translate(146, 56); ctx.rotate(-(p.roll || 0));
-      const py = Math.max(-34, Math.min(34, -(p.pitch || 0) * 58));
-      ctx.fillStyle = "#1d70a2"; ctx.fillRect(-52, -52 + py, 104, 52);
-      ctx.fillStyle = "#6e4726"; ctx.fillRect(-52, py, 104, 52);
-      ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.4;
-      for (const dp of [-16, -8, 8, 16]) {
-        ctx.beginPath(); ctx.moveTo(-12, py + dp); ctx.lineTo(12, py + dp); ctx.stroke();
-      }
-      ctx.strokeStyle = "#ffd700"; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(-48, py); ctx.lineTo(48, py); ctx.stroke();
-      ctx.restore();
-      ctx.strokeStyle = "#9fb8c2"; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(146, 56, 44, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = "#ffd700"; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(132, 56); ctx.lineTo(142, 56); ctx.moveTo(150, 56); ctx.lineTo(160, 56); ctx.stroke();
-      // 3. Dual-Needle Altimeter (top-center-right)
-      const altM = Math.max(0, p.gy || p.agl || 0);
-      const ceilM = p.serviceCeilingM || 13500;
-      const altCrit = altM > ceilM * 0.88;
-      drawGauge(240, 56, 40, (altM % 1000) / 1000, altCrit ? "#ef4444" : "#facc15", 10, 0);
-      const a10k = -Math.PI * 0.5 + ((altM / 10000) % 1) * Math.PI * 2;
-      ctx.strokeStyle = "#f8fafc"; ctx.lineWidth = 3.2;
-      ctx.beginPath(); ctx.moveTo(240, 56); ctx.lineTo(240 + Math.cos(a10k) * 20, 56 + Math.sin(a10k) * 20); ctx.stroke();
-      ctx.fillStyle = altCrit ? "#ef4444" : "#94a3b8"; ctx.font = "bold 8px monospace"; ctx.fillText("ALT", 240, 42);
-      // 4. VSI Dial (bottom-left)
-      const vsiFrac = 0.5 + Math.max(-0.5, Math.min(0.5, (p.vy || 0) / 60));
-      drawGauge(52, 152, 38, vsiFrac, "#2de08b", 10, 0);
-      ctx.fillStyle = "#94a3b8"; ctx.font = "bold 8px monospace"; ctx.fillText("VSI", 52, 140);
-      // 5. HSI / Rotating Compass Rose (bottom-center-left)
-      let hdgRad = p.yaw || 0;
-      if (p.quat) {
-        const q = p.quat;
-        hdgRad = Math.atan2(2 * (q.x * q.z + q.w * q.y), -(1 - 2 * (q.x * q.x + q.y * q.y)));
-      }
-      ctx.save(); ctx.translate(146, 152);
-      ctx.fillStyle = "#091015"; ctx.beginPath(); ctx.arc(0, 0, 40, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = "#8aa8b6"; ctx.lineWidth = 2.0; ctx.stroke();
-      ctx.rotate(-hdgRad);
-      ctx.fillStyle = "#e2e8f0"; ctx.font = "bold 9px monospace"; ctx.textAlign = "center";
-      ctx.fillText("N", 0, -26); ctx.fillText("S", 0, 33); ctx.fillText("E", 29, 3); ctx.fillText("W", -29, 3);
-      for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * Math.PI * 2;
-        ctx.strokeStyle = "#64748b"; ctx.lineWidth = 1.2;
-        ctx.beginPath(); ctx.moveTo(Math.cos(a) * 32, Math.sin(a) * 32); ctx.lineTo(Math.cos(a) * 38, Math.sin(a) * 38); ctx.stroke();
-      }
-      ctx.restore();
-      ctx.fillStyle = "#f97316"; ctx.beginPath(); ctx.moveTo(146, 110); ctx.lineTo(141, 118); ctx.lineTo(151, 118); ctx.closePath(); ctx.fill();
-      // 6. Fuel Quantity Dial (bottom-center-right)
-      const fuelPct = p.fuelCapacity ? Math.max(0, Math.min(1, (p.fuel || 0) / p.fuelCapacity)) : 1.0;
-      drawGauge(240, 152, 38, fuelPct, fuelPct < 0.2 ? "#ef4444" : "#38bdf8", 8, 0);
-      ctx.fillStyle = "#94a3b8"; ctx.font = "bold 8px monospace"; ctx.fillText("FUEL", 240, 140);
-      // 7. 6 Individual Circular Engine N1% Dials (3x2 grid)
-      for (let e = 0; e < 6; e++) {
-        const col = e % 3, row = Math.floor(e / 3);
-        const ecx = 326 + col * 62, ecy = 58 + row * 88;
-        const eMod = p.modules && p.modules[`engine${e + 1}`];
-        const eHp = eMod ? (eMod.hp / 100) : 1.0;
-        const n1 = eHp <= 0 ? 0 : (0.24 + (p.throttle || 0) * 0.76) * (0.35 + 0.65 * eHp);
-        const eCol = eHp <= 0 ? "#ef4444" : (eHp < 0.5 ? "#facc15" : "#2de08b");
-        drawGauge(ecx, ecy, 27, n1, eCol, 8, 0.88);
-        ctx.fillStyle = eHp <= 0 ? "#ef4444" : "#cbd5e1"; ctx.font = "bold 8px monospace"; ctx.textAlign = "center";
-        ctx.fillText(`E${e + 1}`, ecx, ecy + 16);
-      }
-      // 8. Annunciator LED Strip + Airframe Silhouette
-      const led = (x, y, on, col, tag) => {
-        ctx.fillStyle = on ? col : "#182329";
-        ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = "#475569"; ctx.lineWidth = 1.2; ctx.stroke();
-        ctx.fillStyle = "#cbd5e1"; ctx.font = "bold 7.5px monospace"; ctx.textAlign = "left";
-        ctx.fillText(tag, x + 11, y + 3);
-      };
-      led(502, 32, !!p.gearDown, "#22c55e", "GEAR");
-      led(502, 58, !!p.rampOpen, "#facc15", "VISOR");
-      led(502, 84, !!p.loadedLocalVehicle, "#38bdf8", "LOCK");
-      led(502, 110, !!p.ceilingFlameout || altCrit, "#ef4444", "CEIL");
-      const hpCol = (k) => { const m = p.modules && p.modules[k]; const h = m ? m.hp : 100; return h <= 0 ? "#ef4444" : (h < 50 ? "#facc15" : "#22c55e"); };
-      ctx.fillStyle = hpCol("fuelTank"); ctx.fillRect(584, 34, 10, 126);
-      ctx.fillStyle = hpCol("wingL"); ctx.fillRect(558, 76, 26, 14);
-      ctx.fillStyle = hpCol("wingR"); ctx.fillRect(594, 76, 26, 14);
-      ctx.fillStyle = hpCol("tail"); ctx.fillRect(566, 148, 46, 8);
-    };
-  }
+  KK._drawAn225AnalogDash = (ctx, p) => {
+    if (KK.drawLargePlaneDash) {
+      KK.drawLargePlaneDash(ctx, p, { engines: 6, title: (p && p.id === "an225_mil") ? "KK-225V FORTRESS" : "AN-225 MRIYA" });
+      return;
+    }
+    ctx.fillStyle = "#1d4f5c"; ctx.fillRect(0, 0, 1280, 360);
+  };
   let _lastAnDashMs = 0;
   const drawAn225Dash = (p) => {
     const now = performance.now();
@@ -1366,8 +1273,10 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
       const yv = (ctrlYaw || 0) * 0.08;
       rudderL.position.z = cZ + 1.02 + yv;
       rudderR.position.z = cZ + 1.02 - yv;
-      horizonBarPivot.rotation.z = -(p.roll || 0);
-      horizonBarPivot.position.y = cY + 0.20 + Math.max(-0.06, Math.min(0.06, -(p.pitch || 0) * 0.12));
+      if (horizonBarPivot) {
+        horizonBarPivot.rotation.z = -(p.roll || 0);
+        horizonBarPivot.position.y = cY + 0.20 + Math.max(-0.06, Math.min(0.06, -(p.pitch || 0) * 0.12));
+      }
       const lowFuel = p.fuelCapacity && ((p.fuel || 0) / p.fuelCapacity) < 0.2;
       const dmgWarn = (p.hp || 100) < (p.maxHp || 100) * 0.75;
       warnMasterMat.color.setHex((lowFuel || dmgWarn) ? 0xff3b30 : 0x332005);
@@ -2458,29 +2367,35 @@ KK.PLANE_BUILDERS.an225_mil = function buildAn225MilMesh(pm, sp) {
   }
   ckGrp.add(throttleLever);
 
-  const horizonBarPivot = new THREE.Group();
-  horizonBarPivot.position.set(0.76, cY + 0.20, cZ + 1.06);
-  const hBarMat = new THREE.MeshBasicMaterial({ color: 0xffd700 });
-  const hBar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.010, 0.008), hBarMat);
-  horizonBarPivot.add(hBar);
-  ckGrp.add(horizonBarPivot);
+  const horizonBarPivot = null; // Replaced by 1280×360 glass PFD horizon (no clipping!)
 
   const warnMasterMat = new THREE.MeshBasicMaterial({ color: 0x332005 });
   const warnVisorMat  = new THREE.MeshBasicMaterial({ color: 0x22262a });
   const warnGearMat   = new THREE.MeshBasicMaterial({ color: 0x22ff88 });
   const mcBox = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.036, 0.024), warnMasterMat);
-  mcBox.position.set(0.98, cY + 0.51, cZ + 1.05); ckGrp.add(mcBox);
+  mcBox.position.set(0.98, cY + 0.51, cZ + 1.03); ckGrp.add(mcBox);
   const vsBox = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.036, 0.024), warnVisorMat);
-  vsBox.position.set(0.76, cY + 0.51, cZ + 1.05); ckGrp.add(vsBox);
+  vsBox.position.set(0.76, cY + 0.51, cZ + 1.03); ckGrp.add(vsBox);
   const grBox = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.036, 0.024), warnGearMat);
-  grBox.position.set(0.54, cY + 0.51, cZ + 1.05); ckGrp.add(grBox);
+  grBox.position.set(0.54, cY + 0.51, cZ + 1.03); ckGrp.add(grBox);
+
+  // Recessed 3D instrument bezel frame + MCP autopilot glare coaming knobs (ZERO Z-fighting!)
+  const bezelBack = new THREE.Mesh(new THREE.BoxGeometry(3.08, 0.60, 0.03), matDark);
+  bezelBack.position.set(0, cY + 0.16, cZ + 1.072); ckGrp.add(bezelBack);
+  for (let ki = -3; ki <= 3; ki++) {
+    const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.026, 8), matChrome);
+    knob.rotation.x = Math.PI * 0.5;
+    knob.position.set(ki * 0.16, cY + 0.48, cZ + 0.99);
+    ckGrp.add(knob);
+  }
 
   const dashCv = document.createElement("canvas");
-  dashCv.width = 640; dashCv.height = 208;
+  dashCv.width = 1280; dashCv.height = 360;
   const dashCtx = dashCv.getContext("2d");
   const dashTex = new THREE.CanvasTexture(dashCv);
-  const dashScr = new THREE.Mesh(new THREE.PlaneGeometry(3.00, 0.54), new THREE.MeshBasicMaterial({ map: dashTex }));
-  dashScr.position.set(0, cY + 0.16, cZ + 1.075); dashScr.rotation.y = Math.PI;
+  const dashScrMat = new THREE.MeshBasicMaterial({ map: dashTex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const dashScr = new THREE.Mesh(new THREE.PlaneGeometry(3.02, 0.56), dashScrMat);
+  dashScr.position.set(0, cY + 0.16, cZ + 1.042); dashScr.rotation.y = Math.PI;
   ckGrp.add(dashScr);
 
   const drawAn225Dash = (p) => {
@@ -2599,40 +2514,17 @@ KK.PLANE_BUILDERS.an225_mil = function buildAn225MilMesh(pm, sp) {
     }
   };
 
+  let _lastMilDashMs = 0;
   const drawMilFortressDash = (p) => {
-    const ctx = dashCtx;
-    ctx.fillStyle = "#141916"; ctx.fillRect(0, 0, 640, 208);
-    ctx.strokeStyle = "#7f1d1d"; ctx.lineWidth = 2;
-    ctx.strokeRect(4, 4, 632, 200);
-    const hullPct = (p.maxHp && p.hp !== undefined) ? Math.max(0, Math.min(100, Math.round((p.hp / p.maxHp) * 100))) : 100;
-    ctx.fillStyle = "#1e1212"; ctx.fillRect(8, 8, 624, 20);
-    ctx.fillStyle = "#ef4444"; ctx.font = "bold 10px monospace"; ctx.textAlign = "left";
-    ctx.fillText(`★ KK-225V FORTRESS // HULL ${hullPct}% (${Math.round(p.hp || 1250)}/${Math.round(p.maxHp || 1250)})`, 14, 21);
-    ctx.fillStyle = "#facc15"; ctx.textAlign = "right";
-    ctx.fillText(`AGM:${p.ammoAGM !== undefined ? p.ammoAGM : 24}  GUN:${p.ammoCannon !== undefined ? p.ammoCannon : 800}  FLR:${p.flares !== undefined ? p.flares : 20}`, 626, 21);
-    for (let e = 0; e < 6; e++) {
-      const bx = 24 + e * 28;
-      const eMod = p.modules && p.modules[`engine${e + 1}`];
-      const eHp = eMod ? (eMod.hp / (eMod.max || 100)) : 1.0;
-      const n1 = eHp <= 0 ? 0 : Math.round((26 + (p.throttle || 0) * 74) * (0.35 + 0.65 * eHp));
-      ctx.fillStyle = "#081014"; ctx.fillRect(bx, 38, 20, 110);
-      ctx.fillStyle = eHp <= 0 ? "#ef4444" : (eHp < 0.5 ? "#facc15" : "#22c55e");
-      const bh = Math.round((n1 / 100) * 110);
-      ctx.fillRect(bx, 38 + (110 - bh), 20, bh);
-      ctx.fillStyle = "#e2e8f0"; ctx.font = "bold 9px monospace"; ctx.textAlign = "center";
-      ctx.fillText(`E${e + 1}`, bx + 10, 160);
-    }
+    const now = performance.now();
+    if (_lastMilDashMs && now - _lastMilDashMs < 100) return;
+    _lastMilDashMs = now;
     const tList = (p && p.turrets) ? p.turrets : gunTurrets;
-    for (let ti = 0; ti < tList.length; ti++) {
-      const tr = tList[ti];
-      const pct = tr.maxHp > 0 ? Math.max(0, Math.min(1, tr.hp / tr.maxHp)) : 0;
-      ctx.fillStyle = tr.dead ? "#ef4444" : (pct < 0.5 ? "#facc15" : "#22c55e");
-      ctx.font = "bold 10px monospace"; ctx.textAlign = "left";
-      ctx.fillText(`${tr.label}: ${tr.dead ? "FAILED" : Math.round(pct * 100) + "%"}`, 210, 56 + ti * 22);
+    if (KK.drawLargePlaneDash) {
+      KK.drawLargePlaneDash(dashCtx, p, { engines: 6, title: "★ KK-225V FORTRESS", military: true, turrets: tList });
+    } else {
+      dashCtx.fillStyle = "#141916"; dashCtx.fillRect(0, 0, 1280, 360);
     }
-    ctx.fillStyle = "#cbd5e1"; ctx.font = "bold 10px monospace";
-    ctx.fillText(`IAS ${Math.round(p.speedKmh || 0)} KM/H  ALT ${Math.round(Math.max(0, p.agl || 0))}M`, 210, 134);
-    ctx.fillText(`THR ${Math.round((p.throttle || 0) * 100)}%  G ${(p.gLoad || 1).toFixed(1)}G`, 210, 154);
     dashTex.needsUpdate = true;
   };
   drawMilFortressDash({ speedKmh: 0, agl: 0, throttle: 0, pitch: 0, roll: 0, gearDown: true, rampOpen: false, onGround: true, fuel: 1, fuelCapacity: 1, turrets: gunTurrets });
@@ -2704,8 +2596,10 @@ KK.PLANE_BUILDERS.an225_mil = function buildAn225MilMesh(pm, sp) {
       const yv = (ctrlYaw || 0) * 0.08;
       rudderL.position.z = cZ + 1.02 + yv;
       rudderR.position.z = cZ + 1.02 - yv;
-      horizonBarPivot.rotation.z = -(p.roll || 0);
-      horizonBarPivot.position.y = cY + 0.20 + Math.max(-0.06, Math.min(0.06, -(p.pitch || 0) * 0.12));
+      if (horizonBarPivot) {
+        horizonBarPivot.rotation.z = -(p.roll || 0);
+        horizonBarPivot.position.y = cY + 0.20 + Math.max(-0.06, Math.min(0.06, -(p.pitch || 0) * 0.12));
+      }
       const lowFuel = p.fuelCapacity && ((p.fuel || 0) / p.fuelCapacity) < 0.2;
       const dmgWarn = (p.hp || 100) < (p.maxHp || 100) * 0.75;
       warnMasterMat.color.setHex((lowFuel || dmgWarn) ? 0xff3b30 : 0x332005);

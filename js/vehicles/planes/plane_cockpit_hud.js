@@ -465,3 +465,218 @@ Object.assign(KK.PlaneManager.prototype, {
     }
   }
 });
+
+// ============================================================================
+// SHARED HIGH-RES (1280×360) STRATEGIC FLIGHT DECK AVIONICS (An-225, IL-76, A-140M AWACS)
+//   • Crisp PFD (Artificial Horizon + Pitch Ladder + IAS/ALT Tapes + VSI)
+//   • Rotating 360° ND / HSI (or Live SHMEL-140 AWACS ECCM Radar Scope!)
+//   • 4-Engine / 6-Engine EICAS N1% + EGT°C Bars + Fuel Gauge
+//   • Illuminated Annunciator Matrix + Live Top-Down Airframe Health Schematic
+// ============================================================================
+KK.drawLargePlaneDash = function drawLargePlaneDash(ctx, p, opts = {}) {
+  const W = 1280, H = 360;
+  const engCount = opts.engines || 6;
+  const isAwacs = !!(p && p.spec && p.spec.isAwacs);
+  const isMil = !!opts.military;
+  const title = isAwacs ? "A-140M SHMEL AWACS" : (opts.title || (engCount === 6 ? "AN-225 MRIYA" : "IL-76MD CANDID"));
+
+  // Dark slate-turquoise Soviet strategic flight deck backing with subtle bezel frame
+  ctx.fillStyle = isAwacs ? "#0f172a" : (isMil ? "#141916" : "#183e49");
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = isMil ? "#7f1d1d" : "#334155";
+  ctx.lineWidth = 4;
+  ctx.strokeRect(2, 2, W - 4, H - 4);
+
+  const mfdBox = (x, y, w, h, hdr) => {
+    ctx.fillStyle = "#060b10";
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = isAwacs ? "#0284c7" : (isMil ? "#991b1b" : "#476a75");
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x, y, w, h);
+    if (hdr) {
+      ctx.fillStyle = isMil ? "#1c1010" : "#0d1b24";
+      ctx.fillRect(x + 2, y + 2, w - 4, 22);
+      ctx.fillStyle = isAwacs ? "#38bdf8" : (isMil ? "#f87171" : "#94a3b8");
+      ctx.font = "bold 12px monospace";
+      ctx.textAlign = "left";
+      ctx.fillText(hdr, x + 8, y + 17);
+    }
+  };
+
+  // --- MFD 1 (x=14..326): PRIMARY FLIGHT DISPLAY (PFD) ---
+  mfdBox(14, 14, 312, 332, "PFD // ATTITUDE & AIR DATA");
+  const pfdCx = 170, pfdCy = 188, pfdR = 104;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(86, 52, 168, 252);
+  ctx.clip();
+  ctx.translate(pfdCx, pfdCy);
+  ctx.rotate(-(p.roll || 0));
+  const pitchPx = Math.max(-96, Math.min(96, -(p.pitch || 0) * 165));
+  ctx.fillStyle = "#0c5a8a"; ctx.fillRect(-160, -180 + pitchPx, 320, 180);
+  ctx.fillStyle = "#5c3c1e"; ctx.fillRect(-160, pitchPx, 320, 180);
+  ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.moveTo(-140, pitchPx); ctx.lineTo(140, pitchPx); ctx.stroke();
+  ctx.lineWidth = 1.6;
+  for (let dp = -4; dp <= 4; dp++) {
+    if (dp === 0) continue;
+    const ly = pitchPx + dp * 24;
+    const lw = (dp % 2 === 0) ? 34 : 18;
+    ctx.beginPath(); ctx.moveTo(-lw, ly); ctx.lineTo(lw, ly); ctx.stroke();
+  }
+  ctx.restore();
+  // Fixed golden aircraft flight director wings
+  ctx.strokeStyle = "#facc15"; ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.moveTo(pfdCx - 42, pfdCy); ctx.lineTo(pfdCx - 12, pfdCy); ctx.lineTo(pfdCx - 12, pfdCy + 9);
+  ctx.moveTo(pfdCx + 42, pfdCy); ctx.lineTo(pfdCx + 12, pfdCy); ctx.lineTo(pfdCx + 12, pfdCy + 9);
+  ctx.stroke();
+  ctx.fillStyle = "#facc15"; ctx.fillRect(pfdCx - 3, pfdCy - 3, 6, 6);
+
+  // Left IAS Speed Tape + Right Altitude / AGL Tape
+  const spdKmh = Math.round(p.speedKmh || 0);
+  const altM = Math.round(Math.max(0, p.gy || p.agl || 0));
+  const aglM = Math.round(Math.max(0, p.agl || 0));
+  const vsiMs = Math.round(p.vy || 0);
+  ctx.fillStyle = "rgba(8, 18, 26, 0.92)";
+  ctx.fillRect(22, 52, 60, 252);
+  ctx.fillRect(258, 52, 60, 252);
+  ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 1.8;
+  ctx.strokeRect(22, 164, 60, 32);
+  ctx.strokeStyle = "#facc15";
+  ctx.strokeRect(258, 164, 60, 32);
+  ctx.fillStyle = "#38bdf8"; ctx.font = "bold 17px monospace"; ctx.textAlign = "center";
+  ctx.fillText(`${spdKmh}`, 52, 186);
+  ctx.fillStyle = "#94a3b8"; ctx.font = "bold 10px monospace";
+  ctx.fillText("KM/H", 52, 68);
+  ctx.fillText(`M ${(spdKmh / 1225).toFixed(2)}`, 52, 294);
+  ctx.fillStyle = "#facc15"; ctx.font = "bold 16px monospace";
+  ctx.fillText(`${altM}`, 288, 186);
+  ctx.fillStyle = "#94a3b8"; ctx.font = "bold 10px monospace";
+  ctx.fillText("ALT M", 288, 68);
+  ctx.fillStyle = aglM < 80 && !p.onGround ? "#ef4444" : "#22c55e";
+  ctx.fillText(`R ${aglM}m`, 288, 294);
+  ctx.fillStyle = vsiMs >= 0 ? "#22c55e" : "#fb923c";
+  ctx.font = "bold 12px monospace"; ctx.textAlign = "center";
+  ctx.fillText(`VSI ${vsiMs >= 0 ? "+" : ""}${vsiMs} m/s   THR ${Math.round((p.throttle || 0) * 100)}%`, 170, 330);
+
+  // --- MFD 2 (x=338..620): NAVIGATION DISPLAY / HSI OR SHMEL-140 AWACS RADAR ---
+  mfdBox(338, 14, 282, 332, isAwacs ? "SHMEL-140 // 360° AWACS ECCM" : (isMil ? "TACTICAL // HSI & WEAPONS" : "ND // COMPASS HSI & NAV"));
+  const ndCx = 479, ndCy = 186, ndR = 112;
+  let hdgRad = p.yaw || 0;
+  if (p.quat) {
+    const q = p.quat;
+    hdgRad = Math.atan2(2 * (q.x * q.z + q.w * q.y), -(1 - 2 * (q.x * q.x + q.y * q.y)));
+  }
+  const hdgDeg = ((Math.round((-hdgRad * 180) / Math.PI) % 360) + 360) % 360;
+  ctx.strokeStyle = isAwacs ? "#0ea5e9" : (isMil ? "#7f1d1d" : "#2e5463"); ctx.lineWidth = 1.6;
+  for (const rMul of [0.35, 0.68, 1.0]) {
+    ctx.beginPath(); ctx.arc(ndCx, ndCy, ndR * rMul, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.save();
+  ctx.translate(ndCx, ndCy);
+  ctx.rotate(hdgRad);
+  const dirs = [["N", 0, "#ef4444"], ["E", Math.PI * 0.5, "#e2e8f0"], ["S", Math.PI, "#e2e8f0"], ["W", Math.PI * 1.5, "#e2e8f0"]];
+  ctx.font = "bold 14px monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (const [dl, da, dc] of dirs) {
+    ctx.fillStyle = dc;
+    ctx.fillText(dl, Math.sin(da) * (ndR - 14), -Math.cos(da) * (ndR - 14));
+  }
+  ctx.restore();
+  ctx.textBaseline = "alphabetic";
+  if (isAwacs) {
+    const sw = ((typeof performance !== "undefined" ? performance.now() : Date.now()) * 0.0022) % (Math.PI * 2);
+    ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(ndCx, ndCy); ctx.lineTo(ndCx + Math.sin(sw) * ndR, ndCy - Math.cos(sw) * ndR); ctx.stroke();
+    ctx.fillStyle = "#22c55e"; ctx.font = "bold 12px monospace"; ctx.textAlign = "center";
+    ctx.fillText("ECCM BURN-THROUGH ACTIVE • [T] PAINT", ndCx, 330);
+  } else if (isMil) {
+    ctx.fillStyle = "#facc15"; ctx.font = "bold 12px monospace"; ctx.textAlign = "center";
+    ctx.fillText(`HDG ${String(hdgDeg).padStart(3, "0")}°  AGM:${p.ammoAGM !== undefined ? p.ammoAGM : 48}  GUN:${p.ammoCannon !== undefined ? p.ammoCannon : 3000}`, ndCx, 330);
+  } else {
+    ctx.fillStyle = "#38bdf8"; ctx.font = "bold 13px monospace"; ctx.textAlign = "center";
+    ctx.fillText(`HDG ${String(hdgDeg).padStart(3, "0")}°`, ndCx, 330);
+  }
+  ctx.fillStyle = "#facc15";
+  ctx.beginPath(); ctx.moveTo(ndCx, ndCy - 12); ctx.lineTo(ndCx - 7, ndCy + 8); ctx.lineTo(ndCx + 7, ndCy + 8); ctx.closePath(); ctx.fill();
+
+  // --- MFD 3 (x=632..920): MULTI-ENGINE EICAS (4 OR 6 ENGINES) + FUEL ---
+  mfdBox(632, 14, 288, 332, `EICAS // ${engCount}× TURBOFAN & FUEL`);
+  const barW = engCount === 6 ? 34 : 52;
+  const barGap = engCount === 6 ? 10 : 14;
+  const startX = 632 + Math.floor((288 - (engCount * barW + (engCount - 1) * barGap)) * 0.5);
+  for (let e = 0; e < engCount; e++) {
+    const bx = startX + e * (barW + barGap);
+    const eMod = p.modules && p.modules[`engine${e + 1}`];
+    const eHp = eMod ? (eMod.hp / (eMod.max || 100)) : 1.0;
+    const n1 = eHp <= 0 ? 0 : Math.round((24 + (p.throttle || 0) * 76) * (0.35 + 0.65 * eHp));
+    ctx.fillStyle = "#0b161c"; ctx.fillRect(bx, 56, barW, 178);
+    ctx.strokeStyle = "#334155"; ctx.lineWidth = 1.5; ctx.strokeRect(bx, 56, barW, 178);
+    const fillH = Math.round((n1 / 100) * 174);
+    ctx.fillStyle = eHp <= 0 ? "#ef4444" : (eHp < 0.5 ? "#facc15" : (n1 > 92 ? "#fb923c" : "#22c55e"));
+    ctx.fillRect(bx + 2, 56 + (176 - fillH), barW - 4, fillH);
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "bold 11px monospace"; ctx.textAlign = "center";
+    ctx.fillText(eHp <= 0 ? "FAIL" : `${n1}%`, bx + barW * 0.5, 50);
+    ctx.fillStyle = eHp <= 0 ? "#ef4444" : "#94a3b8";
+    ctx.fillText(`E${e + 1}`, bx + barW * 0.5, 250);
+  }
+  const fuelPct = p.fuelCapacity ? Math.max(0, Math.min(1, (p.fuel || 0) / p.fuelCapacity)) : 1.0;
+  ctx.fillStyle = "#0b161c"; ctx.fillRect(648, 272, 256, 30);
+  ctx.strokeStyle = "#334155"; ctx.strokeRect(648, 272, 256, 30);
+  ctx.fillStyle = fuelPct < 0.2 ? "#ef4444" : "#38bdf8";
+  ctx.fillRect(650, 274, Math.round(252 * fuelPct), 26);
+  ctx.fillStyle = "#ffffff"; ctx.font = "bold 13px monospace"; ctx.textAlign = "center";
+  ctx.fillText(`TOTAL FUEL ${Math.round(fuelPct * 100)}%`, 776, 292);
+  ctx.fillStyle = isMil ? "#f87171" : "#94a3b8"; ctx.font = "bold 11px monospace";
+  ctx.fillText(title, 776, 330);
+
+  // --- MFD 4 (x=932..1266): ANNUNCIATORS + LIVE AIRFRAME HEALTH SCHEMATIC ---
+  mfdBox(932, 14, 334, 332, isMil ? "FORTRESS // SYSTEMS & TURRETS" : "SYSTEMS // STATUS & DAMAGE");
+  const pill = (x, y, w, txt, on, col) => {
+    ctx.fillStyle = on ? col : "#131e26";
+    ctx.fillRect(x, y, w, 34);
+    ctx.strokeStyle = on ? "#ffffff" : "#2d3f4a"; ctx.lineWidth = 1.4;
+    ctx.strokeRect(x, y, w, 34);
+    ctx.fillStyle = on ? "#050a0e" : "#556873";
+    ctx.font = "bold 11px monospace"; ctx.textAlign = "center";
+    ctx.fillText(txt, x + w * 0.5, y + 21);
+  };
+  pill(944, 52,  144, p.gearDown ? "GEAR DOWN" : "GEAR UP", p.gearDown, "#22c55e");
+  pill(944, 96,  144, p.rampOpen ? "RAMP/VISOR OPEN" : "RAMP SHUT", p.rampOpen, "#f59e0b");
+  pill(944, 140, 144, isAwacs ? "DATALINK ON" : (p.loadedLocalVehicle ? "CARGO LOCKED" : "HOLD READY"), isAwacs || !!p.loadedLocalVehicle, "#38bdf8");
+  pill(944, 184, 144, p.onGround ? "ON GROUND" : "AIRBORNE", !p.onGround, "#a78bfa");
+  const stallWarn = !p.onGround && (p.speedKmh || 0) < ((p.spec && p.spec.stallKmh) || 150) * 1.08;
+  pill(944, 228, 144, stallWarn ? "STALL WARN!" : "FLT ENVELOPE OK", stallWarn, "#ef4444");
+  pill(944, 272, 144, `FLARES: ${p.flares || 0}`, (p.flares || 0) > 0, "#facc15");
+
+  // Crisp Top-Down Airframe Health Schematic (right half of MFD 4)
+  const hpCol = (k) => {
+    const m = p.modules && p.modules[k];
+    const h = m ? (m.hp / (m.max || 100)) : 1.0;
+    return h <= 0 ? "#ef4444" : (h < 0.5 ? "#facc15" : "#22c55e");
+  };
+  const sx = 1178, sy = (opts.turrets && opts.turrets.length) ? 156 : 178;
+  ctx.fillStyle = hpCol("fuelTank"); ctx.fillRect(sx - 10, sy - 92, 20, 176);
+  ctx.fillStyle = hpCol("wingL"); ctx.fillRect(sx - 76, sy - 24, 66, 24);
+  ctx.fillStyle = hpCol("wingR"); ctx.fillRect(sx + 10, sy - 24, 66, 24);
+  ctx.fillStyle = hpCol("tail"); ctx.fillRect(sx - 38, sy + 72, 76, 15);
+  const eOffs = engCount === 6 ? [-64, -44, -24, 24, 44, 64] : [-56, -30, 30, 56];
+  for (let i = 0; i < eOffs.length; i++) {
+    ctx.fillStyle = hpCol(`engine${i + 1}`);
+    ctx.fillRect(sx + eOffs[i] - 4, sy - 2, 8, 16);
+  }
+  if (opts.turrets && opts.turrets.length) {
+    for (let ti = 0; ti < Math.min(3, opts.turrets.length); ti++) {
+      const tr = opts.turrets[ti];
+      const pct = tr.maxHp > 0 ? Math.max(0, Math.min(1, tr.hp / tr.maxHp)) : 0;
+      ctx.fillStyle = tr.dead ? "#ef4444" : (pct < 0.5 ? "#facc15" : "#22c55e");
+      ctx.font = "bold 10px monospace"; ctx.textAlign = "center";
+      const shortLbl = ti === 0 ? "FWD-TUR" : (ti === 1 ? "AFT-TUR" : "BLY-TUR");
+      ctx.fillText(`${shortLbl}: ${tr.dead ? "FAIL" : Math.round(pct * 100) + "%"}`, sx, 282 + ti * 16);
+    }
+  } else {
+    ctx.fillStyle = "#94a3b8"; ctx.font = "bold 11px monospace"; ctx.textAlign = "center";
+    ctx.fillText("AIRFRAME HP", sx, 326);
+  }
+};
+
