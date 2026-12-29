@@ -875,6 +875,32 @@ test("Phase 4 registers Atlant-140 Cruiser, 2S35 Koalitsiya-SV SPG & TOS-1A MLRS
   assert.strictEqual(spawnedMissiles, 2, "Expected 2 VLS cruise missiles spawned via existing pooled _spawnGuidedMissile");
 });
 
+test("KK.computePlaneAero derives realistic heavy vs fighter handling & dynamic ordnance/fuel weight from airframe stats", () => {
+  const sb = {
+    window: {},
+    KK: { PlaneManager: function () {} },
+    THREE: { Vector3: function () {}, Quaternion: function () {}, Euler: function () {} },
+    Math, console, performance: { now: () => 0 }
+  };
+  sb.window = sb;
+  vm.createContext(sb);
+  vm.runInContext(fs.readFileSync(path.join(root, "js/config/weapons_and_planes.js"), "utf8"), sb);
+  vm.runInContext(fs.readFileSync(path.join(root, "js/vehicles/planes/plane_physics.js"), "utf8"), sb);
+
+  const P = sb.KK.PLANES;
+  const f15 = sb.KK.computePlaneAero(P.f15e, null);
+  const sok = sb.KK.computePlaneAero(P.sokol700, null);
+  const k160Full = sb.KK.computePlaneAero(P.k160_bomber, { fuel: P.k160_bomber.fuelCapacity, ammoBombs: 36, ammoAGM: 6 });
+  const k160Empty = sb.KK.computePlaneAero(P.k160_bomber, { fuel: 4000, ammoBombs: 0, ammoAGM: 0 });
+  const an225 = sb.KK.computePlaneAero(P.an225, null);
+
+  assert(f15.rollRate > sok.rollRate * 1.6, `Expected F-15E roll (${f15.rollRate}) >> Sokol-700 (${sok.rollRate})`);
+  assert(sok.rollRate > k160Full.rollRate * 3.0, `Expected Sokol-700 roll (${sok.rollRate}) >> K-160 (${k160Full.rollRate})`);
+  assert(k160Full.rollRate > an225.rollRate * 1.2, `Expected K-160 roll (${k160Full.rollRate}) > An-225 (${an225.rollRate})`);
+  assert(f15.rollResp > k160Full.rollResp * 2.5 && k160Full.rollResp > an225.rollResp, "Expected rotational inertia hierarchy F-15E > K-160 > An-225");
+  assert(k160Empty.twr > k160Full.twr && k160Empty.weightStallMult < k160Full.weightStallMult, "Expected dropping 36 bombs + fuel to improve T/W and lower stall speed");
+});
+
 if (process.exitCode) {
   console.error("\nCONTRACT CHECK FAILED.");
   process.exit(1);

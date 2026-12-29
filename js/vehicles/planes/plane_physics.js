@@ -3,6 +3,88 @@
 // ============================================================================
 window.KK = window.KK || {};
 
+// ============================================================================
+// PHYSICS-DERIVED FIXED-WING AERODYNAMICS SOLVER (Zero Per-Frame Allocations!)
+// Derives roll/pitch/yaw rates, rotational inertia (Ixx ~ m*b², Iyy ~ m*L²),
+// thrust-to-weight (T/W), dynamic wing-loading stall speed & braking directly
+// from real physical specs (emptyMassKg, wingspan, length, wingAreaM2, thrustKN)
+// plus live fuel, ordnance & cargo mass — ZERO hardcoded plane-ID overrides!
+// ============================================================================
+KK.computePlaneAero = function computePlaneAero(sp, p, out) {
+  const res = out || {};
+  const span = Math.max(6.0, (sp && sp.wingspan) || 14.0);
+  const len  = Math.max(6.0, (sp && sp.length) || 14.0);
+  const emptyKg = (sp && sp.emptyMassKg) || (span > 60 ? 285000 : (span > 32 ? 92000 : 14000));
+  const wingArea = Math.max(12.0, (sp && sp.wingAreaM2) || (span * len * 0.22));
+  const thrustKN = (sp && sp.thrustKN) || Math.max(12, emptyKg * 0.0085);
+  const ctrlPwr  = (sp && sp.controlPower) || (sp && sp.military ? 1.15 : 0.92);
+
+  // Live dynamic mass: empty + fuel (Jet-A1 ~0.8 kg/L) + live ordnance + carried cargo
+  const fuelL = p ? Math.max(0, p.fuel || 0) : ((sp && sp.fuelCapacity) || 2400) * 0.75;
+  const fuelKg = fuelL * 0.80;
+  let ordKg = 0;
+  if (p) {
+    if (typeof p.ordnanceMassKg === "number" && p.ordnanceMassKg > 0) {
+      ordKg = p.ordnanceMassKg;
+    } else {
+      ordKg = (p.ammoBombs || 0) * 500 + (p.ammoAGM || 0) * 650 + (p.ammoAAM || 0) * 180 + (p.ammoSead || 0) * 360 + (p.ammoRockets || 0) * 18;
+    }
+  } else if (sp) {
+    ordKg = (sp.ammoBombs || 0) * 500 + (sp.ammoAGM || 0) * 650 + (sp.ammoAAM || 0) * 180 + (sp.ammoSead || 0) * 360;
+  }
+  const cargoKg = p ? ((p.slungMassKg || 0) + (p.loadedLocalVehicle ? 18000 : 0)) : 0;
+  const massKg = Math.max(900, emptyKg + fuelKg + ordKg + cargoKg);
+
+  // Reference nominal combat/cruise mass (empty + 55% fuel + 50% ordnance) for clean baseline stall ratio
+  const refFuelKg = ((sp && sp.fuelCapacity) || 2400) * 0.55 * 0.80;
+  const refMassKg = Math.max(900, emptyKg + refFuelKg);
+
+  // Thrust-to-Weight ratio & longitudinal acceleration (m/s²)
+  const thrustN = thrustKN * 1000.0;
+  const twr = thrustN / (massKg * 9.81);
+  const accelMs2 = Math.max(4.2, (thrustN / massKg) * 1.85);
+
+  // Wing loading (kg/m²) & dynamic mass-adjusted stall / takeoff speed multiplier
+  const wingLoading = massKg / wingArea;
+  const weightStallMult = Math.max(0.84, Math.min(1.28, Math.sqrt(massKg / refMassKg)));
+
+  // Strictly realistic angular rates from wingspan b, length L, live mass m, and airspeed envelope
+  const speedAuthCap = Math.min(1.0, Math.pow(((sp && sp.maxKmh) || 850) / 850, 0.42));
+  const massRollFactor  = Math.min(1.08, Math.pow(18000 / massKg, 0.26));
+  const massPitchFactor = Math.min(1.08, Math.pow(18000 / massKg, 0.22));
+  const rollRate  = Math.max(0.17, Math.min(3.55, 2.45 * ctrlPwr * speedAuthCap * Math.pow(13.5 / span, 1.10) * massRollFactor));
+  const pitchRate = Math.max(0.22, Math.min(2.05, 1.48 * ctrlPwr * speedAuthCap * Math.pow(17.5 / len,  0.82) * massPitchFactor));
+  const turnRate  = Math.max(0.24, Math.min(1.55, 1.18 * ctrlPwr * Math.pow(15.0 / span, 0.65) * Math.min(1.08, Math.pow(18000 / massKg, 0.20))));
+
+  // Rotational moments of inertia response rates (Ixx ~ m*b², Iyy ~ m*L²)
+  const iRollRatio  = (massKg * span * span) / (18000 * 13.5 * 13.5);
+  const iPitchRatio = (massKg * len  * len)  / (18000 * 18.0 * 18.0);
+  const rollResp  = Math.max(1.25, Math.min(8.2, 7.8 / Math.pow(Math.max(0.35, iRollRatio),  0.28)));
+  const pitchResp = Math.max(1.20, Math.min(7.6, 7.2 / Math.pow(Math.max(0.35, iPitchRatio), 0.26)));
+  const yawResp   = Math.max(1.05, Math.min(6.4, pitchResp * 0.84));
+
+  // Ground braking & takeoff rotation authority scaled by mass
+  const brakeMassScale = Math.max(0.18, Math.min(1.15, Math.pow(18000 / massKg, 0.42)));
+  const rotThreshold   = Math.min(0.95, 0.72 + Math.max(0, (massKg - 20000) / 300000) * 0.22);
+  const rotRateMult    = Math.max(0.22, Math.min(0.68, 0.68 * Math.pow(18000 / massKg, 0.30)));
+
+  res.massKg = massKg;
+  res.twr = twr;
+  res.wingLoading = wingLoading;
+  res.accelMs2 = accelMs2;
+  res.weightStallMult = weightStallMult;
+  res.rollRate = rollRate;
+  res.pitchRate = pitchRate;
+  res.turnRate = turnRate;
+  res.rollResp = rollResp;
+  res.pitchResp = pitchResp;
+  res.yawResp = yawResp;
+  res.brakeMassScale = brakeMassScale;
+  res.rotThreshold = rotThreshold;
+  res.rotRateMult = rotRateMult;
+  return res;
+};
+
 Object.assign(KK.PlaneManager.prototype, {
   // ==========================================================================
   // REVAMPED 6-DOF QUATERNION FLIGHT PHYSICS, SUSPENSION, FUEL, BRAKES & CRASHES!
@@ -370,7 +452,8 @@ Object.assign(KK.PlaneManager.prototype, {
           p.speedKmh = p.speedMs * 3.6;
           p.gLoad = 1.0;
         } else {
-          // TRUE 6-DOF QUATERNION AERODYNAMICS + PER-MODULE DAMAGE PHYSICS (Wings, Engines, Tail, Special Modules!)
+          // TRUE 6-DOF QUATERNION AERODYNAMICS + PHYSICS-DERIVED MASS, INERTIA, WING LOADING & T/W!
+          const aero = KK.computePlaneAero(sp, p, this._tmpAero || (this._tmpAero = {}));
           const tvcSpeedMult = (mods && mods.tvcCore && tvcFrac < 0.45) ? (0.80 + tvcFrac * 0.44) : 1.0;
           const tvcAgilMult  = (mods && mods.tvcCore && tvcFrac < 0.45) ? (0.68 + tvcFrac * 0.70) : 1.0;
           const maxMs = ((sp.maxKmh || 300) / 3.6) * tvcSpeedMult;
@@ -389,9 +472,9 @@ Object.assign(KK.PlaneManager.prototype, {
 
           const geSpan = Math.max(8.0, (sp.wingspan || 14.0) * 0.65);
           const geProx = (!p.onGround && (p.agl || 0) < geSpan) ? Math.max(0, 1.0 - (p.agl || 0) / geSpan) : 0.0;
-          const baseStallMs = ((sp.stallKmh || 70) / 3.6) * flapStallMult * (1.0 - geProx * 0.12);
+          const baseStallMs = ((sp.stallKmh || 70) / 3.6) * aero.weightStallMult * flapStallMult * (1.0 - geProx * 0.12);
           const stallMs = baseStallMs / Math.max(0.46, Math.sqrt(Math.max(0.18, wingLiftFrac)));
-          const takeoffMs = (sp.takeoffKmh || 95) / 3.6;
+          const takeoffMs = ((sp.takeoffKmh || 95) / 3.6) * aero.weightStallMult;
 
           // War Thunder Corner-Speed Authority Bell Curve + High-Speed Control Compression!
           let ctrlAuth;
@@ -411,11 +494,8 @@ Object.assign(KK.PlaneManager.prototype, {
             this._tmpQ2.setFromAxisAngle(this._tmpUp.set(0, 1, 0), steer);
             p.quat.premultiply(this._tmpQ2).normalize();
 
-            const isMriyaClass = (p.id === "an225" || p.id === "an225_mil");
-            const rotThreshold = isMriyaClass ? 0.92 : 0.72;
-            const rotRateMult = isMriyaClass ? 0.25 : 0.62;
-            if (p.speedMs >= takeoffMs * rotThreshold && ctrlPitch < 0) {
-              const dp = ctrlPitch * sp.pitchRate * rotRateMult * tailAuth * stepDt;
+            if (p.speedMs >= takeoffMs * aero.rotThreshold && ctrlPitch < 0) {
+              const dp = ctrlPitch * aero.pitchRate * aero.rotRateMult * tailAuth * stepDt;
               this._tmpQ2.setFromAxisAngle(this._tmpRight.set(1, 0, 0), dp);
               p.quat.multiply(this._tmpQ2).normalize();
             }
@@ -425,16 +505,13 @@ Object.assign(KK.PlaneManager.prototype, {
             p.redoutLevel = Math.max(0, (p.redoutLevel || 0) - stepDt * 1.5);
             p.aoaDeg = 0; p.buffetLevel = 0; p._velDir = null;
           } else {
-            // FULL 360° UNRESTRICTED FLIGHT ROTATIONS IN LOCAL AIRCRAFT FRAME!
-            const isMriyaClass = (p.id === "an225" || p.id === "an225_mil");
-            const isIl76Class  = (p.id === "il76");
+            // FULL 360° UNRESTRICTED FLIGHT ROTATIONS IN LOCAL AIRCRAFT FRAME (Physics-Derived Inertia & Authority!)
             const wingDiff = wLFrac - wRFrac;
             const wingRollTorque = wingDiff * (sp.military ? 0.78 : 0.92) * (0.60 + 0.40 * Math.min(1.2, stallMs / Math.max(12, p.speedMs)));
             const engYawPull = p.isTwinEng ? engAsymTorque * 0.30 * Math.max(0.15, p.throttle) : 0;
             const tailFlutter = (tailFrac < 0.45 ? Math.sin(performance.now() * 0.014) * (0.45 - tailFrac) * 0.50 : 0)
               + ((mods && mods.avionics && avionicsFrac < 0.40) ? Math.sin(performance.now() * 0.009) * 0.12 : 0);
 
-            const heavyInertia = isMriyaClass ? 0.30 : (isIl76Class ? 0.46 : ((sp.wingspan || 14) > 24 ? 0.65 : 1.0));
             // Real G-LOC / Blackout control authority loss
             if (p.glocTimer === undefined) p.glocTimer = 0;
             if (p.glocRecoveryCd === undefined) p.glocRecoveryCd = 0;
@@ -458,13 +535,13 @@ Object.assign(KK.PlaneManager.prototype, {
             const effYaw   = ctrlYaw   * gCtrlScale;
 
             const rollCtrlScale = (0.45 + 0.55 * wingLiftFrac) * tvcAgilMult;
-            const tRollRate  = effRoll  * (sp.rollRate || 2.2) * ctrlAuth * rollCtrlScale + wingRollTorque;
-            const tPitchRate = effPitch * (sp.pitchRate || 1.5) * ctrlAuth * tailAuth * flapTurnBoost * tvcAgilMult + tailFlutter;
-            const tYawRate   = effYaw   * (sp.turnRate || 1.1) * 0.72 * ctrlAuth * tailAuth + engYawPull;
+            const tRollRate  = effRoll  * aero.rollRate  * ctrlAuth * rollCtrlScale + wingRollTorque;
+            const tPitchRate = effPitch * aero.pitchRate * ctrlAuth * tailAuth * flapTurnBoost * tvcAgilMult + tailFlutter;
+            const tYawRate   = effYaw   * aero.turnRate  * 0.72 * ctrlAuth * tailAuth + engYawPull;
 
-            p.angRoll  += (tRollRate  - p.angRoll)  * Math.min(1, stepDt * 7.8 * heavyInertia);
-            p.angPitch += (tPitchRate - p.angPitch) * Math.min(1, stepDt * 7.2 * heavyInertia);
-            p.angYaw   += (tYawRate   - p.angYaw)   * Math.min(1, stepDt * 6.0 * heavyInertia);
+            p.angRoll  += (tRollRate  - p.angRoll)  * Math.min(1, stepDt * aero.rollResp);
+            p.angPitch += (tPitchRate - p.angPitch) * Math.min(1, stepDt * aero.pitchResp);
+            p.angYaw   += (tYawRate   - p.angYaw)   * Math.min(1, stepDt * aero.yawResp);
 
             this._tmpQ2.setFromEuler(this._tmpE.set(p.angPitch * stepDt, p.angYaw * stepDt, p.angRoll * stepDt, "YXZ"));
             p.quat.multiply(this._tmpQ2).normalize();
@@ -478,9 +555,9 @@ Object.assign(KK.PlaneManager.prototype, {
 
             this._tmpFwd.set(0, 0, 1).applyQuaternion(p.quat).normalize();
             this._tmpUp.set(0, 1, 0).applyQuaternion(p.quat).normalize();
-            // Subtle coordinated bank turn assist (reduced from 0.95 -> 0.35 so lift-vector pulling drives real turns!)
+            // Subtle coordinated bank turn assist scaled by physics-derived turnRate
             const liftYawDelta = (this._tmpUp.x * this._tmpFwd.z - this._tmpUp.z * this._tmpFwd.x);
-            this._tmpQ2.setFromAxisAngle(this._tmpV3.set(0, 1, 0), +liftYawDelta * (sp.turnRate || 1.1) * 0.35 * ctrlAuth * Math.max(0.35, wingLiftFrac) * stepDt);
+            this._tmpQ2.setFromAxisAngle(this._tmpV3.set(0, 1, 0), +liftYawDelta * aero.turnRate * 0.35 * ctrlAuth * Math.max(0.35, wingLiftFrac) * stepDt);
             p.quat.premultiply(this._tmpQ2).normalize();
 
             // TRUE SIGNED NORMAL G-LOAD (-5G to +12.5G) & GRADUAL PILOT G-LOC / REDOUT!
@@ -525,10 +602,8 @@ Object.assign(KK.PlaneManager.prototype, {
           this._tmpFwd.set(0, 0, 1).applyQuaternion(p.quat).normalize();
           this._tmpUp.set(0, 1, 0).applyQuaternion(p.quat).normalize();
 
-          // REALISTIC ENERGY FIGHTING: 9.81 m/s² Gravity, Quadratic Parasitic Drag (v²), Induced Turn Drag & Vne Dive Energy!
-          const isMriyaMass = (p.id === "an225" || p.id === "an225_mil");
-          const isIl76Mass  = (p.id === "il76");
-          const brakeMassScale = isMriyaMass ? 0.24 : (isIl76Mass ? 0.44 : 1.0);
+          // REALISTIC ENERGY FIGHTING: 9.81 m/s² Gravity, T/W Thrust, Quadratic Drag (v²) & Induced Turn Drag!
+          const brakeMassScale = aero.brakeMassScale;
           const gearDrag = p.gearDown ? 0.15 : 0.0;
           const dmgDrag = (1.0 - wingLiftFrac) * 0.22 + ((p.onWater && mods && mods.pontoons && pontoonFrac < 0.45) ? 0.55 : 0);
           const airbrakeDrag = p.airbraking ? (11.5 + 20.0 * Math.min(1.0, p.speedMs / 100.0)) * (0.45 + 0.55 * brakeMassScale) : 0.0;
@@ -538,9 +613,7 @@ Object.assign(KK.PlaneManager.prototype, {
           const energyRet = sp.energyRetention || 0.80;
           const gBleedDrag = (!p.onGround && gAbs > 1.45) ? Math.pow(gAbs - 1.35, 1.55) * (4.6 - energyRet * 1.9) : 0.0;
           const ordDrag = Math.min(0.28, p.ordnanceDrag || 0); // Internal bays contribute 0.000 drag!
-          const ordMassMult = Math.max(0.80, 1.0 - (p.ordnanceMassKg || 0) / 28000);
           const effMaxMs = maxMs * Math.max(0.35, 1.0 - gearDrag - flapDrag - dmgDrag - ordDrag * 0.55);
-          const heavyAccelMult = (isMriyaMass ? 0.46 : (isIl76Mass ? 0.68 : 1.0)) * ordMassMult;
           // Fixed Bug #1: use sp.maxKmh (not sp.maxSpeedKmh!)
           const ceilM = sp.serviceCeilingM || (sp.devOnly || (sp.maxKmh || 0) >= 2400 ? 26000 : (sp.military ? 18500 : ((sp.wingspan || 16) > 35 ? 13500 : 7500)));
           p.serviceCeilingM = ceilM;
@@ -555,10 +628,10 @@ Object.assign(KK.PlaneManager.prototype, {
             p._ceilOverSec = Math.max(0, (p._ceilOverSec || 0) - stepDt * 2.0);
             if (p.ceilingFlameout && altRatio < 0.94) p.ceilingFlameout = false;
           }
-          const thrustAcc = (p.fuel > 0 && !p.ceilingFlameout ? p.throttle * (sp.accel || 24) * heavyAccelMult * avgEngFrac * airDensMult : 0);
+          const thrustAcc = (p.fuel > 0 && !p.ceilingFlameout ? p.throttle * aero.accelMs2 * avgEngFrac * airDensMult : 0);
           const vRatio = p.speedMs / Math.max(1, effMaxMs);
           // Quadratic parasitic drag (v²): gliding & boom-and-zoom dives retain speed realistically!
-          const aeroDrag = (vRatio * vRatio) * (sp.accel || 24) * (0.94 + gearDrag + flapDrag + dmgDrag + ordDrag * 1.35) * (1.16 - energyRet * 0.26);
+          const aeroDrag = (vRatio * vRatio) * aero.accelMs2 * (0.94 + gearDrag + flapDrag + dmgDrag + ordDrag * 1.35) * (1.16 - energyRet * 0.26);
           const gravAcc = p.onGround ? 0 : (-this._tmpFwd.y * 9.81);
           const totalAcc = thrustAcc - aeroDrag - gBleedDrag - rudderSlipDrag - airbrakeDrag - wheelBrakeDrag + gravAcc;
 
