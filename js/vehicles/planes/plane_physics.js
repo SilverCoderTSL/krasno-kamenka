@@ -2126,7 +2126,7 @@ Object.assign(KK.PlaneManager.prototype, {
             h0.u = rib.totalDist; h0.age = 0; h0.active = true;
             rib.count = 1;
           } else {
-            if (dMoved >= stepDist) {
+            if (rib.count === 1 || dMoved >= stepDist) {
               const newCount = Math.min(MAX_PTS, rib.count + 1);
               for (let i = newCount - 1; i > 0; i--) {
                 const dst = rib.pts[i], src = rib.pts[i - 1];
