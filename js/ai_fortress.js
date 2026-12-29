@@ -1839,7 +1839,7 @@ KK.AiFortressSystem = class AiFortressSystem {
     // ========================================================================
     // UPDATE ACTIVE FORTRESS SHELLS — POOLED + ALTITUDE-CULLED COVER & TERRAIN!
     // ========================================================================
-    const coverCeilY = this.plateauY + 38.0;
+    const coverCeilY = this.plateauY + 60.0;
     const terrainCheckY = this.plateauY + 42.0;
     for (let i = this.activeShells.length - 1; i >= 0; i--) {
       const sh = this.activeShells[i];

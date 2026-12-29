@@ -967,6 +967,37 @@ Object.assign(KK.BoatManager.prototype, {
         }
       }
 
+      // Swept-segment Wall / Building / Fortress Curtain Wall impact!
+      let wallHitSh = null;
+      if (!exploded && this.world && this.world.raycastBuildingColliders) {
+        const sdx = sh.gx - prevShX, sdy = sh.gy - prevShY, sdz = sh.gz - prevShZ;
+        const stepDist = Math.hypot(sdx, sdy, sdz);
+        if (stepDist > 0.05) {
+          wallHitSh = this.world.raycastBuildingColliders(prevShX, prevShY, prevShZ, sdx / stepDist, sdy / stepDist, sdz / stepDist, stepDist + 0.5);
+        }
+      }
+      if (!exploded && wallHitSh) {
+        exploded = true;
+        sh.gx = wallHitSh.x; sh.gy = wallHitSh.y; sh.gz = wallHitSh.z;
+        if (game && game.particles) {
+          const isBBSh = sh.cal >= 300;
+          const isCrSh = sh.cal >= 150;
+          game.particles.emitCrashBurst(sh.gx, sh.gy, sh.gz, isBBSh ? 9.5 : (isCrSh ? 5.8 : (sh.cal >= 100 ? 3.4 : 1.8)), "rock", "clear");
+        }
+        if (game && game.audio && game.audio.playArtilleryExplosion) {
+          const lp = game._getLiveListenerPos ? game._getLiveListenerPos() : (game.vehicle ? game.vehicle.pos : null);
+          const distM = lp ? Math.hypot(sh.gx - lp.x, sh.gz - lp.z) : 120;
+          if (distM < 900) {
+            const vol = Math.max(0.18, Math.min(1.15, (sh.cal >= 300 ? 1.15 : 0.72) * (1.0 - distM / 950)));
+            game.audio.playArtilleryExplosion(vol);
+          }
+        }
+        if (sh.fromPlayer && game && game.aiFortress && game.aiFortress.applyExplosionAt) {
+          const bbDmg = sh.cal >= 380 ? (sh.shellType === "AP" ? 580 : 460) : (sh.cal >= 200 ? (sh.shellType === "AP" ? 410 : 320) : (sh.cal >= 75 ? (sh.shellType === "AP" ? 210 : 155) : 45));
+          game.aiFortress.applyExplosionAt(sh.gx, sh.gy, sh.gz, sh.cal >= 200 ? 42 : (sh.cal >= 75 ? 24 : 10), bbDmg * 1.2, game);
+        }
+      }
+
       // Sea surface / Terrain impact
       const th = this.world.getTerrainInfo(sh.gx, sh.gz, false).height;
       if (!exploded && (sh.gy <= seaL + 0.3 || sh.gy <= th + 0.3)) {

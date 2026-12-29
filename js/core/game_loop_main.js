@@ -2254,9 +2254,15 @@ Object.assign(KK.Game.prototype, {
             hitOwnObb = bestB;
           }
         }
-        // 5. Buildings
-        if (!vehDirect && this.world && this.world.getBuildingCollision) {
-          if (this.world.getBuildingCollision(rk.gx, rk.gz, rk.gy, 0.8)) {
+        // 5. Buildings & Fortress Curtain Walls (swept segment prevents high-speed rocket tunneling!)
+        if (!vehDirect && this.world) {
+          const rdxW = rk.gx - prevGx, rdyW = rk.gy - prevGy, rdzW = rk.gz - prevGz;
+          const rLenW = Math.hypot(rdxW, rdyW, rdzW);
+          if (rLenW > 0.05 && this.world.raycastBuildingColliders) {
+            const wHitRk = this.world.raycastBuildingColliders(prevGx, prevGy, prevGz, rdxW / rLenW, rdyW / rLenW, rdzW / rLenW, rLenW + 0.5);
+            if (wHitRk) vehDirect = { x: wHitRk.x, y: wHitRk.y, z: wHitRk.z };
+          }
+          if (!vehDirect && this.world.getBuildingCollision && this.world.getBuildingCollision(rk.gx, rk.gz, rk.gy, 0.8)) {
             vehDirect = { x: rk.gx, y: rk.gy, z: rk.gz };
           }
         }

@@ -109,6 +109,7 @@ Object.assign(KK.AiFortressSystem.prototype, {
     // 1. HIGH PERIMETER CURTAIN WALLS & WATCHTOWERS (ringing the 2km island with Southern D-Day Sea-Gate!)
     const wallSegs = 20;
     const wallR = 1480;
+    const wallSegTops = new Array(wallSegs).fill(null);
     for (let i = 0; i < wallSegs; i++) {
       const a0 = (i / wallSegs) * Math.PI * 2;
       const a1 = ((i + 1) / wallSegs) * Math.PI * 2;
@@ -129,6 +130,23 @@ Object.assign(KK.AiFortressSystem.prototype, {
       cap.rotation.y = aMid;
       this.root.add(cap);
 
+      const wallTopY = gy + 28.75;
+      wallSegTops[i] = wallTopY;
+
+      // Register tight subdivided world-space AABBs along the rotated curtain wall
+      // so bullets, shells, rockets, missiles, and vehicles collide solidly with zero gaps!
+      const subSegs = 20;
+      const subLen = segLen / subSegs;
+      const halfThick = 9.2;
+      const subHw = Math.abs(subLen * 0.52 * cosM) + Math.abs(halfThick * sinM);
+      const subHd = Math.abs(subLen * 0.52 * sinM) + Math.abs(halfThick * cosM);
+      for (let s = 0; s < subSegs; s++) {
+        const tOff = -segLen * 0.5 + (s + 0.5) * subLen;
+        const wx = this.cx + lx + tOff * cosM;
+        const wz = this.cz + lz - tOff * sinM;
+        this._registerCoverBox(wx, gy - 4.5, wz, subHw, 33.25, subHd, "Bastion Curtain Wall");
+      }
+
       if (i % 2 === 0) {
         const bx = Math.sin(a0) * wallR, bz = Math.cos(a0) * wallR;
         const bgy = this._groundY(this.cx + bx, this.cz + bz);
@@ -139,6 +157,7 @@ Object.assign(KK.AiFortressSystem.prototype, {
         const lightTop = new THREE.Mesh(new THREE.SphereGeometry(2.2, 8, 8), matRed);
         lightTop.position.set(bx, bgy + 39.5, bz);
         this.root.add(lightTop);
+        this._registerCoverBox(this.cx + bx, bgy - 4.5, this.cz + bz, 14.5, 42.5, 14.5, "Bastion Watchtower");
       }
     }
 
@@ -665,29 +684,91 @@ Object.assign(KK.AiFortressSystem.prototype, {
     // Helper: Build 1 of the 15 Gritty WW2 Core Defense Installations
     const addInstallation = (id, kind, label, lx, lz, maxHp, range, fireCdMin, fireCdMax, bounty) => {
       const gx = this.cx + lx, gz = this.cz + lz;
-      const gy = this._groundY(gx, gz);
+      const gyGround = this._groundY(gx, gz);
+      let baseY = gyGround;
       const grp = new THREE.Group();
-      grp.position.set(lx, gy, lz);
 
-      // Sloped earthwork embankment + stepped reinforced concrete barbette
-      const earthBerms = new THREE.Mesh(
-        new THREE.CylinderGeometry(kind === "coast" ? 17.5 : 13.5, kind === "coast" ? 22.0 : 17.0, kind === "coast" ? 4.5 : 3.5, 8),
-        matDirt
-      );
-      earthBerms.position.y = kind === "coast" ? 2.1 : 1.6;
-      grp.add(earthBerms);
+      if (kind === "coast") {
+        // Seat coastal battery on a cantilevered fortified barbette platform ON TOP of the perimeter curtain wall!
+        let angNorm = Math.atan2(lx, lz);
+        if (angNorm < 0) angNorm += Math.PI * 2;
+        const segIdx = Math.floor((angNorm / (Math.PI * 2)) * wallSegs) % wallSegs;
+        const segTopY = (wallSegTops[segIdx] !== null && wallSegTops[segIdx] !== undefined)
+          ? wallSegTops[segIdx]
+          : (gyGround + 28.75);
+        const wallTopY = Math.max(segTopY, gyGround + 28.75);
+        baseY = wallTopY + 2.6; // Top surface of the cantilevered bastion platform deck
+        grp.position.set(lx, baseY, lz);
 
-      const base = new THREE.Mesh(
-        new THREE.CylinderGeometry(kind === "coast" ? 13.8 : 10.2, kind === "coast" ? 16.5 : 12.6, kind === "coast" ? 8.8 : 6.6, 8),
-        matConcDk
-      );
-      base.position.y = kind === "coast" ? 4.4 : 3.3;
-      grp.add(base);
+        // Deep concrete support pier anchored straight down into the curtain wall body (zero floating!)
+        const supportPier = new THREE.Mesh(new THREE.CylinderGeometry(14.5, 16.5, 16.0, 8), matConc);
+        supportPier.position.y = -10.4;
+        grp.add(supportPier);
 
-      // Sandbagged parapet ring & ammo boxes around base rim
+        // Heavy octagonal cantilevered bastion deck slab + dark armored rim collar
+        const platDeck = new THREE.Mesh(new THREE.CylinderGeometry(19.6, 21.8, 3.0, 8), matConcDk);
+        platDeck.position.y = -1.5;
+        grp.add(platDeck);
+        const rimCollar = new THREE.Mesh(new THREE.CylinderGeometry(20.1, 20.1, 0.7, 8), matArmor);
+        rimCollar.position.y = 0.05;
+        grp.add(rimCollar);
+
+        // 8 angled steel/concrete corbel buttresses tying the overhanging deck into the curtain wall
+        for (let bi = 0; bi < 8; bi++) {
+          const ba = (bi / 8) * Math.PI * 2 + Math.PI * 0.125;
+          const strut = new THREE.Mesh(new THREE.BoxGeometry(2.4, 9.5, 3.6), matConc);
+          strut.position.set(Math.sin(ba) * 15.8, -5.6, Math.cos(ba) * 15.8);
+          strut.rotation.y = ba;
+          strut.rotation.x = 0.42;
+          grp.add(strut);
+        }
+
+        // Perimeter armored blast merlons around the platform rim (walkway gap between merlons & barbette)
+        for (let mi = 0; mi < 8; mi++) {
+          const ma = (mi / 8) * Math.PI * 2;
+          const merlon = new THREE.Mesh(new THREE.BoxGeometry(6.8, 1.9, 1.4), matConc);
+          merlon.position.set(Math.sin(ma) * 18.2, 1.05, Math.cos(ma) * 18.2);
+          merlon.rotation.y = ma;
+          grp.add(merlon);
+          const capRail = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.35, 1.6), matArmor);
+          capRail.position.set(Math.sin(ma) * 18.2, 2.1, Math.cos(ma) * 18.2);
+          capRail.rotation.y = ma;
+          grp.add(capRail);
+        }
+
+        // Register walkable/landable elevated platform deck
+        if (this.world) {
+          this.world.customPlatforms = this.world.customPlatforms || [];
+          this.world.customPlatforms.push({ cx: gx, cz: gz, rTop: 19.6, rBot: 21.8, topY: baseY + 0.1, surface: "asphalt" });
+        }
+
+        // Reinforced concrete barbette seated directly on top of the wall platform
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(13.2, 15.2, 6.2, 8), matConcDk);
+        base.position.y = 3.1;
+        grp.add(base);
+      } else {
+        grp.position.set(lx, baseY, lz);
+
+        // Sloped earthwork embankment + stepped reinforced concrete barbette
+        const earthBerms = new THREE.Mesh(
+          new THREE.CylinderGeometry(13.5, 17.0, 3.5, 8),
+          matDirt
+        );
+        earthBerms.position.y = 1.6;
+        grp.add(earthBerms);
+
+        const base = new THREE.Mesh(
+          new THREE.CylinderGeometry(10.2, 12.6, 6.6, 8),
+          matConcDk
+        );
+        base.position.y = 3.3;
+        grp.add(base);
+      }
+
+      // Sandbagged parapet ring around base rim
       const bagRingCount = kind === "coast" ? 16 : 12;
-      const bagR = kind === "coast" ? 14.4 : 10.6;
-      const bagY = kind === "coast" ? 9.0 : 6.8;
+      const bagR = kind === "coast" ? 13.8 : 10.6;
+      const bagY = kind === "coast" ? 6.4 : 6.8;
       for (let b = 0; b < bagRingCount; b++) {
         const ba = (b / bagRingCount) * Math.PI * 2;
         const sb = new THREE.Mesh(geoBag, matSandbag);
@@ -697,7 +778,7 @@ Object.assign(KK.AiFortressSystem.prototype, {
       }
 
       const turret = new THREE.Group();
-      turret.position.y = kind === "coast" ? 9.0 : 7.0;
+      turret.position.y = kind === "coast" ? 6.4 : 7.0;
       const barrelPiv = new THREE.Group();
       turret.add(barrelPiv);
 
@@ -879,12 +960,16 @@ Object.assign(KK.AiFortressSystem.prototype, {
       this.root.add(grp);
 
       const instRad = kind === "coast" ? 14.5 : (kind === "sam" ? 11.5 : 10.5);
-      const instH = kind === "coast" ? 18.0 : 14.0;
-      this._registerCoverBox(gx, gy, gz, instRad, instH, instRad, label, true);
+      const instH = kind === "coast" ? 17.5 : 14.0;
+      if (kind === "coast") {
+        // Solid collider for the cantilevered bastion platform deck & support pier on top of the wall
+        this._registerCoverBox(gx, baseY - 3.0, gz, 19.6, 3.2, 19.6, `${label} Platform`, true);
+      }
+      this._registerCoverBox(gx, baseY, gz, instRad, instH, instRad, label, true);
 
       this.installations.push({
         id, kind, label,
-        lx, lz, gx, gy: gy + 9.0, gz,
+        lx, lz, gx, gy: baseY + (kind === "coast" ? 10.5 : 9.0), gz,
         hp: maxHp, maxHp, dead: false,
         range, fireCdMin, fireCdMax,
         fireCd: 1.0 + Math.random() * 1.8,

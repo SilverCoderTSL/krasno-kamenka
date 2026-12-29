@@ -2475,6 +2475,18 @@ Object.assign(KK.PlaneManager.prototype, {
         }
       }
 
+      if (!detonated && m._prevGx !== undefined && (m.age || 0) > 0.10 && this.world && this.world.raycastBuildingColliders) {
+        const mdx = m.gx - m._prevGx, mdy = m.gy - m._prevGy, mdz = m.gz - m._prevGz;
+        const mStep = Math.hypot(mdx, mdy, mdz);
+        if (mStep > 0.05) {
+          const wHitM = this.world.raycastBuildingColliders(m._prevGx, m._prevGy, m._prevGz, mdx / mStep, mdy / mStep, mdz / mStep, mStep + 0.6);
+          if (wHitM) {
+            m.gx = wHitM.x; m.gy = wHitM.y; m.gz = wHitM.z;
+            detonated = true;
+          }
+        }
+      }
+
       if (detonated) {
         const hitY = Math.max(gh + 0.5, m.gy);
         const hitWaterM = (thM <= seaL + 0.3 && m.gy <= seaL + 2.5);
