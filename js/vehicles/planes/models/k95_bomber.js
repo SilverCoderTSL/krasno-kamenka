@@ -69,19 +69,16 @@
       [ -9.0,  1.80, 1.40, 1.44, 1.38, 0.05],
       [-15.2,  1.94, 0.90, 0.98, 0.90, 0.03],
       [-18.8,  2.08, 0.38, 0.48, 0.38, 0.0 ]
-    ], 22, matBear, { zF: 14.8, zR: 11.4, yFloor: 1.32, halfW: 1.25 }));
+    ], 22, matBear, { zF: 15.0, zR: 11.2, yFloor: 1.98, halfW: 1.26 }));
 
-    // Chin Obzor mushroom radome, IFR refueling probe, framed cockpit & dorsal astro-dome
+    // Chin Obzor mushroom radome, IFR refueling probe, forward-sloping sculpted cockpit & dorsal astro-dome
     const chinRadome = new THREE.Mesh(new THREE.SphereGeometry(0.96, 14, 10), matDark);
     chinRadome.scale.set(1.05, 0.68, 1.85); chinRadome.position.set(0, 0.68, 15.9); exteriorGroup.add(chinRadome);
     const ifrProbe = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 2.4, 8), matChrome);
     ifrProbe.rotation.x = Math.PI * 0.46; ifrProbe.position.set(0, 2.18, 18.8); exteriorGroup.add(ifrProbe);
 
-    const greenhouse = new THREE.Mesh(new THREE.BoxGeometry(2.42, 0.90, 2.35), matGlass);
-    greenhouse.position.set(0, 2.58, 13.6); greenhouse.rotation.x = -0.28; exteriorGroup.add(greenhouse);
-    const frameBar = new THREE.Mesh(new THREE.BoxGeometry(2.48, 0.10, 0.14), matDark);
-    frameBar.position.set(0, 2.95, 13.2); exteriorGroup.add(frameBar);
-    addDetailedCockpit(12.8, 1.95, true, "side");
+    exteriorGroup.add(this._makeSculptedCanopy(15.0, 11.4, 2.56, 1.24, 0.78, matGlass, matDark, 3));
+    addDetailedCockpit(13.1, 2.30, true, "side");
 
     const astroDome = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), matGlass);
     astroDome.position.set(0, 3.28, 9.2); exteriorGroup.add(astroDome);

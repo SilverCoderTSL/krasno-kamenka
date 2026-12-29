@@ -67,7 +67,7 @@
       [ -6.8,  1.66, 2.38, 1.56, 1.36, 0.22],
       [-14.5,  1.76, 1.32, 1.18, 0.96, 0.10],
       [-19.2,  1.92, 0.32, 0.44, 0.32, 0.0 ]
-    ], 24, matSwan, { zF: 14.0, zR: 10.0, yFloor: 1.24, halfW: 1.28 }));
+    ], 24, matSwan, { zF: 14.2, zR: 10.0, yFloor: 1.94, halfW: 1.28 }));
 
     // Dielectric nose radome tip, supersonic pitot boom & retractable IFR probe fairing
     const noseTip = new THREE.Mesh(new THREE.ConeGeometry(0.58, 2.6, 14), matRadome);
@@ -75,11 +75,11 @@
     const pitot = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.095, 2.4, 8), matChrome);
     pitot.rotation.x = Math.PI * 0.5; pitot.position.set(0, 1.22, 20.8); exteriorGroup.add(pitot);
 
-    // Sculpted 4-Crew Bomber Canopy + Anti-Glare Black Nose Panel + Red Nose Stripe
-    const antiGlare = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.08, 3.2), matDark);
-    antiGlare.position.set(0, 2.12, 14.6); antiGlare.rotation.x = 0.14; exteriorGroup.add(antiGlare);
-    exteriorGroup.add(this._makeSculptedCanopy(13.8, 10.2, 2.46, 1.24, 0.74, matGlass, matDark, 3));
-    addDetailedCockpit(12.2, 1.72, true, "side");
+    // Sculpted 4-Crew Bomber Canopy + Anti-Glare Black Nose Panel
+    const antiGlare = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.08, 2.8), matDark);
+    antiGlare.position.set(0, 2.40, 14.8); antiGlare.rotation.x = 0.16; exteriorGroup.add(antiGlare);
+    exteriorGroup.add(this._makeSculptedCanopy(14.0, 10.2, 2.48, 1.26, 0.80, matGlass, matDark, 3));
+    addDetailedCockpit(12.1, 2.22, true, "side");
 
     // Dorsal avionics spine & twin ventral rotary bomb-bay doors
     const spine = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.48, 18.5), matSwan);

@@ -1341,6 +1341,17 @@ Object.assign(KK.PlaneManager.prototype, {
     const batched = this._batchAircraftExterior(root);
     if (sp && typeof sp.modelScale === "number" && sp.modelScale > 0 && Math.abs(sp.modelScale - 1.0) > 1e-4) {
       const sc = sp.modelScale;
+      // Scale ALL direct cockpit children on root (tub, seats, pilots, MFDs, HUD, sticks) in lockstep with exterior/internal!
+      const cockpitScaleGroup = new THREE.Group();
+      const origChildren = root.children.slice();
+      for (let i = 0; i < origChildren.length; i++) {
+        const ch = origChildren[i];
+        if (ch !== exteriorGroup && ch !== internalGroup) {
+          cockpitScaleGroup.add(ch);
+        }
+      }
+      cockpitScaleGroup.scale.setScalar(sc);
+      root.add(cockpitScaleGroup);
       if (exteriorGroup) exteriorGroup.scale.setScalar(sc);
       if (internalGroup) internalGroup.scale.setScalar(sc);
       if (cockpitEye) {
