@@ -1894,7 +1894,11 @@ KK.AiFortressSystem = class AiFortressSystem {
 
       // 0. PHYSICAL COVER INTERCEPTION — SKIP COMPLETELY FOR HIGH-ALTITUDE AIRBORNE SHELLS (massive CPU win!)
       const nearCoverAlt = (prevGy <= coverCeilY || sh.gy <= coverCeilY);
-      const coverHit = (nearCoverAlt && sh.traveled > 14.0) ? this._checkCoverSegmentHit(prevGx, prevGy, prevGz, sh.gx, sh.gy, sh.gz) : null;
+      let coverHit = (nearCoverAlt && sh.traveled > 14.0) ? this._checkCoverSegmentHit(prevGx, prevGy, prevGz, sh.gx, sh.gy, sh.gz) : null;
+      if (coverHit && sh.kind === "coast" && sh.traveled < 95.0 && coverHit.box && coverHit.box.label &&
+          (coverHit.box.label.indexOf("Bastion Curtain Wall") === 0 || coverHit.box.label.indexOf("Bastion Watchtower") === 0 || coverHit.box.label.indexOf("COASTAL GUN") === 0)) {
+        coverHit = null;
+      }
       if (coverHit) {
         hit = true;
         if (game.particles && segDistToPlayer < 240) {

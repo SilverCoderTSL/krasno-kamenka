@@ -549,7 +549,7 @@
         const ang = Math.atan2(tgt.gx - f.cx, tgt.gz - f.cz) + (k - (toSpawn - 1) * 0.5) * 0.24;
         const sx = launcher ? launcher.gx : (f.cx + Math.sin(ang) * 260);
         const sz = launcher ? launcher.gz : (f.cz + Math.cos(ang) * 260);
-        const sy = launcher ? (launcher.gy + 12 + k * 6) : (f.plateauY + 95 + k * 24);
+        const sy = launcher ? (launcher.gy + 18 + k * 6) : (f.plateauY + 95 + k * 24);
         let mesh = (this._kamikazePool && this._kamikazePool.length > 0) ? this._kamikazePool.pop() : null;
         if (!mesh) {
           mesh = this._buildKamikazeMesh();
@@ -562,14 +562,15 @@
           id: "km_" + (this._kmSeq = (this._kmSeq || 0) + 1),
           mesh,
           gx: sx, gy: sy, gz: sz,
-          vx: Math.sin(ang) * 145, vy: 18, vz: Math.cos(ang) * 145,
-          yaw: ang, pitch: -0.1,
+          vx: Math.sin(ang) * 115, vy: 110, vz: Math.cos(ang) * 115,
+          yaw: ang, pitch: -0.65,
           hp: tgt.isVostokFac ? 75 : 55, maxHp: tgt.isVostokFac ? 75 : 55,
           dead: false,
           phase: "cruise", // cruise -> terminal_dive
           targetId: tgt.id,
           fixedTarget: tgt.isVostokFac ? tgt : null,
           cruiseAlt: Math.max(f.plateauY + 185, (tgt.gy || 20) + 160 + k * 22),
+          age: 0,
           life: 48.0,
           smokeCd: 0
         });
@@ -611,6 +612,7 @@
 
       for (let i = this.kamikazes.length - 1; i >= 0; i--) {
         const km = this.kamikazes[i];
+        km.age = (km.age || 0) + dt;
         km.life -= dt;
         if (km.dead || km.life <= 0) {
           if (km.mesh) {
@@ -693,10 +695,10 @@
           }
         }
 
-        // Detonation check against target or terrain
+        // Detonation check against target or terrain (2.0s launch-climb grace prevents self-crash on Bastion ridges!)
         const dHit = Math.hypot(km.gx - tgt.gx, km.gy - tgt.gy, km.gz - tgt.gz);
         const gh = Math.max(seaL, f._groundY(km.gx, km.gz));
-        if (dHit < 14.0 || km.gy <= gh + 1.2) {
+        if (dHit < 14.0 || ((km.age || 0) > 2.0 && km.gy <= gh + 1.2)) {
           km.dead = true;
           if (game.particles) game.particles.emitCrashBurst(km.gx, Math.max(gh + 1, km.gy), km.gz, 4.4, "rock", game.weather ? game.weather.weather : "clear");
           if (game.audio && game.audio.playArtilleryExplosion) game.audio.playArtilleryExplosion(1.0);

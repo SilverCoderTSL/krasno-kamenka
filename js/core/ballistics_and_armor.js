@@ -2270,7 +2270,7 @@ Object.assign(KK.Game.prototype, {
     if (this.planes && Array.isArray(this.planes.activeMissiles)) {
       for (let i = 0; i < this.planes.activeMissiles.length; i++) {
         const ms = this.planes.activeMissiles[i];
-        if (!ms || ms.fromLocalTank) continue;
+        if (!ms || ms.fromLocalTank || ms.fromLocal || ms.fromPlayer) continue;
         const mx = ms.gx !== undefined ? ms.gx : (ms.x || 0);
         const my = ms.gy !== undefined ? ms.gy : (ms.y || vy + 2);
         const mz = ms.gz !== undefined ? ms.gz : (ms.z || 0);

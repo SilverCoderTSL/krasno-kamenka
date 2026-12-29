@@ -2298,6 +2298,7 @@ Object.assign(KK.PlaneManager.prototype, {
   _updateGuidedMissiles(dt, game) {
     for (let i = this.activeMissiles.length - 1; i >= 0; i--) {
       const m = this.activeMissiles[i];
+      m.age = (m.age || 0) + dt;
       m.life -= dt;
       const curSpd = Math.hypot(m.vx, m.vy, m.vz) || 1;
       const newSpd = Math.min(m.maxSpd, curSpd + 190 * dt);
@@ -2475,7 +2476,8 @@ Object.assign(KK.PlaneManager.prototype, {
         }
       }
 
-      if (!detonated && m._prevGx !== undefined && (m.age || 0) > 0.10 && this.world && this.world.raycastBuildingColliders) {
+      const wallGrace = m._fortressSam ? 0.45 : 0.10;
+      if (!detonated && m._prevGx !== undefined && (m.age || 0) > wallGrace && this.world && this.world.raycastBuildingColliders) {
         const mdx = m.gx - m._prevGx, mdy = m.gy - m._prevGy, mdz = m.gz - m._prevGz;
         const mStep = Math.hypot(mdx, mdy, mdz);
         if (mStep > 0.05) {
