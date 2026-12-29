@@ -188,13 +188,14 @@ Object.assign(KK.Game.prototype, {
 
   toggleT72ShellType() {
     if (this.onFoot) return;
-    if (this.vehicle.vState.vehicleId === "bm21") {
+    if (this.vehicle.vState.vehicleId === "bm21" || this.vehicle.vState.vehicleId === "tos1a") {
       const vs = this.vehicle.vState;
+      const isTos = (vs.vehicleId === "tos1a");
       vs.bm21FireMode = (vs.bm21FireMode === "salvo") ? "single" : "salvo";
       this.audio.playWrench();
       this.ui.toast(vs.bm21FireMode === "salvo"
-        ? "BM-21 GRAD FIRE MODE [R]: FULL KATYUSHA RIPPLE SALVO (10-Rocket Barrage!)"
-        : "BM-21 GRAD FIRE MODE [R]: PRECISION SINGLE ROCKET");
+        ? (isTos ? "TOS-1A FIRE MODE [R]: 8-ROCKET THERMOBARIC SALVO!" : "BM-21 GRAD FIRE MODE [R]: FULL KATYUSHA RIPPLE SALVO (10-Rocket Barrage!)")
+        : (isTos ? "TOS-1A FIRE MODE [R]: PRECISION SINGLE 220mm ROCKET" : "BM-21 GRAD FIRE MODE [R]: PRECISION SINGLE ROCKET"));
       return;
     }
     if (this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) {

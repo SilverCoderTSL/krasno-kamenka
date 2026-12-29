@@ -185,11 +185,21 @@
     addNavLight( 8.4, 13.5, 16, matNavGrn, 0.38);
     addNavLight( 0.0, 24.2, 11, matNavWht, 0.42);
 
-    // Rescale hull & superstructure cleanly to exact 1:1 IRL Project 1164 Slava/Atlant (186.4m L × 20.8m B)
+    // Rescale static hull & superstructure to exact 1:1 IRL Project 1164 Slava/Atlant (186.4m L × 20.8m B)
+    // Keep rotating AK-130 turret & radar dishes as direct children of grp with UNIFORM 1.15× scale so they never shear when spinning 360°!
     const scaleRoot = new THREE.Group();
     scaleRoot.scale.set(1.13, 1.15, 1.26);
-    while (grp.children.length > 0) {
-      scaleRoot.add(grp.children[0]);
+    const rotSkip = new Set(radars);
+    rotSkip.add(yawPiv);
+    const origChildren = grp.children.slice();
+    for (let i = 0; i < origChildren.length; i++) {
+      const ch = origChildren[i];
+      if (rotSkip.has(ch)) {
+        ch.position.set(ch.position.x * 1.13, ch.position.y * 1.15, ch.position.z * 1.26);
+        ch.scale.setScalar(1.15);
+      } else {
+        scaleRoot.add(ch);
+      }
     }
     grp.add(scaleRoot);
 

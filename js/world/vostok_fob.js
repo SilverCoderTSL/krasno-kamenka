@@ -369,14 +369,15 @@ KK.VostokFobSystem = class VostokFobSystem {
         }
         if (typeof vs.fuel === "number") vs.fuel = 100;
         if (vs.vehicleId === "spg_koalitsiya" || typeof vs.spgShells === "number") vs.spgShells = 32;
+        if (vs.vehicleId === "tos1a") vs.bm21Rockets = 24;
+        else if (vs.vehicleId === "bm21" || typeof vs.bm21Rockets === "number") vs.bm21Rockets = Math.max(vs.bm21Rockets || 0, 40);
         if (typeof vs.tankShells === "number") vs.tankShells = Math.max(vs.tankShells, 40);
-        if (typeof vs.mlrsRockets === "number") vs.mlrsRockets = Math.max(vs.mlrsRockets, 24);
         if (typeof vs.apsRounds === "number") vs.apsRounds = Math.max(vs.apsRounds, 16);
       }
       if (game.boats && game.boats.activeBoat && !game.boats.activeBoat.sunk) {
         const ab = game.boats.activeBoat;
         if (ab.maxHp) ab.hp = ab.maxHp;
-        if (ab.spec && ab.spec.hasVls) ab.vlsMissiles = ab.spec.vlsCount || 16;
+        if (ab.spec && ab.spec.hasVlsCruise) ab.vlsAmmo = ab.spec.vlsAmmoMax || 16;
         ab.fireActive = false;
         ab.floodRate = 0;
       }
