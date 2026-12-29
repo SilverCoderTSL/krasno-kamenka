@@ -867,9 +867,10 @@ Object.assign(KK.PlaneManager.prototype, {
         // SAFE TOUCHDOWN -> 3-POINT UNEVEN TERRAIN SLOPE ALIGNMENT & SPRING-DAMPER OLEO COMPRESSION!
         if (!p.onGround && impactVy > 1.2) {
           const shock = Math.min(1.0, impactVy / 10.5);
+          const rollBias = Math.max(-0.35, Math.min(0.35, p.roll || 0));
           p.gearComp.nose = Math.min(1.0, p.gearComp.nose + shock * 0.85);
-          p.gearComp.left = Math.min(1.0, p.gearComp.left + shock * 0.95);
-          p.gearComp.right = Math.min(1.0, p.gearComp.right + shock * 0.95);
+          p.gearComp.left = Math.min(1.0, p.gearComp.left + shock * (0.95 + rollBias));
+          p.gearComp.right = Math.min(1.0, p.gearComp.right + shock * (0.95 - rollBias));
           if (game && game.audio && game.audio.playImpact) game.audio.playImpact(Math.min(0.65, impactVy * 0.06));
           if (game && game.particles && (!game.perfOpts || game.perfOpts.fxTrails !== false)) {
             // Twin main-gear touchdown rubber smoke puffs!
@@ -1235,19 +1236,106 @@ Object.assign(KK.PlaneManager.prototype, {
             ab.mesh.rotation[ab.axis] = ab.openAngle * p.airbrakeAnim;
           }
         }
-        // Animate Spring-Damper Oleo Landing Gear Legs + Gear Retraction [G]
-        if (ud.gearLegs) {
+        // Revamped Kinematic Landing Gear: 3-Stage Bay Doors + Swing-Fold Struts, Spinning Tires,
+        // Nose Steering, Folding V-Scissors, Bogie Pitch-Leveling & Silent Per-Plane Overspeed Shear!
+        if (sp.retractableGear) {
+          const targetG = (p.gearDown && !p.gearShorn) ? 1.0 : 0.0;
+          const gearSpeed = p.gearShorn ? 14.0 : 1.65;
+          p.gearAnim += (targetG - p.gearAnim) * Math.min(1, stepDt * gearSpeed);
+          if (Math.abs(targetG - p.gearAnim) < 0.004) p.gearAnim = targetG;
+
+          // Silent per-plane aerodynamic overspeed gear stress & shear-off (NO toast, NO warning!)
+          if (!p.onGround && !p.gearShorn && p.gearAnim > 0.35) {
+            const engT = sp.engineType || "jet";
+            const vMax = sp.maxKmh || 650;
+            const gearLimitKmh = sp.gearLimitKmh || (
+              engT === "prop"
+                ? Math.max(320, Math.min(430, vMax * 0.52))
+                : (vMax >= 1200 ? Math.max(540, Math.min(680, vMax * 0.36)) : Math.max(460, Math.min(540, vMax * 0.58)))
+            );
+            const spdKmh = p.speedKmh || 0;
+            if (spdKmh > gearLimitKmh) {
+              const over = (spdKmh - gearLimitKmh) / 135;
+              p.gearStress = (p.gearStress || 0) + (0.18 + over * over * 0.85) * stepDt;
+              if (game && this.activePlane === p) {
+                game.cameraShake = Math.max(game.cameraShake || 0, Math.min(0.45, 0.08 + over * 0.22));
+              }
+              if (p.gearStress >= 1.0) {
+                p.gearShorn = true;
+                p.gearDown = false;
+                p.gearAnim = 0;
+                p.hp = Math.max(1, (p.hp !== undefined ? p.hp : (p.maxHp || 150)) - Math.round((p.maxHp || 150) * 0.08));
+                if (game && this.activePlane === p) game.cameraShake = Math.max(game.cameraShake || 0, 0.95);
+                if (game && game.audio && game.audio.playImpact) game.audio.playImpact(0.95);
+                if (game && game.particles) {
+                  for (let sk = 0; sk < 12; sk++) {
+                    game.particles.emitRGB(
+                      p.gx + (Math.random() - 0.5) * 3.2, p.gy - 1.2, p.gz + (Math.random() - 0.5) * 3.2,
+                      (p.vx || 0) * 0.55 + (Math.random() - 0.5) * 14, -4 - Math.random() * 8, (p.vz || 0) * 0.55 + (Math.random() - 0.5) * 14,
+                      sk < 7 ? 1.0 : 0.22, sk < 7 ? 0.68 : 0.22, sk < 7 ? 0.18 : 0.24,
+                      sk < 7 ? 1.3 : 1.8, -11.0, 1.4
+                    );
+                  }
+                }
+              }
+            } else if (p.gearStress > 0) {
+              p.gearStress = Math.max(0, p.gearStress - stepDt * 0.12);
+            }
+          }
+        }
+
+        // Track tire angular speed (rolls on tarmac, coasts down smoothly after liftoff!)
+        const tgtSpin = p.onGround ? (p.speedMs || 0) : 0;
+        p._wheelRollMs = p.onGround
+          ? tgtSpin
+          : ((p._wheelRollMs || 0) * Math.max(0, 1 - stepDt * 1.35));
+
+        const gA = sp.retractableGear ? (p.gearShorn ? 0 : p.gearAnim) : 1.0;
+        // 3-stage kinematic curves: doors open 0..0.32, legs swing down 0.20..0.92
+        const doorOpenFrac = Math.max(0, Math.min(1, gA / 0.32));
+        const legDeployFrac = Math.max(0, Math.min(1, (gA - 0.20) / 0.72));
+        const legEase = legDeployFrac * legDeployFrac * (3 - 2 * legDeployFrac); // Smoothstep!
+        const stressJitter = (!p.onGround && (p.gearStress || 0) > 0.15) ? (Math.sin((p._animT || 0) * 58) * 0.055 * p.gearStress) : 0;
+
+        let hasKinematicLegs = false;
+        if (ud.gearLegs && ud.gearLegs.length > 0) {
+          const steerTarget = (p.onGround && gA > 0.85) ? (ctrlYaw * 0.56) : 0;
+          p._noseSteer = (p._noseSteer || 0) + (steerTarget - (p._noseSteer || 0)) * Math.min(1, stepDt * 10);
           for (let k = 0; k < ud.gearLegs.length; k++) {
             const gl = ud.gearLegs[k];
             const comp = p.gearComp[gl.role] || 0;
-            gl.lowerGrp.position.y = comp * gl.travel;
+            if (gl.lowerGrp) gl.lowerGrp.position.y = comp * gl.travel;
+            if (gl.scissorTop) gl.scissorTop.rotation.x = 0.52 + comp * 0.55;
+            if (gl.scissorBot) gl.scissorBot.rotation.x = -0.52 - comp * 0.55;
+            if (gl.steerPivot) gl.steerPivot.rotation.y = p._noseSteer;
+            if (gl.bogiePivot && gl.isBogie) {
+              const tgtPitch = p.onGround ? 0 : 0.22;
+              gl.bogiePivot.rotation.x += (tgtPitch - gl.bogiePivot.rotation.x) * Math.min(1, stepDt * 5.5);
+            }
+            if (gl.wheels && gl.wheels.length > 0 && p._wheelRollMs > 0.05) {
+              const dTheta = (p._wheelRollMs / Math.max(0.22, gl.wheelR || 0.4)) * stepDt;
+              for (let wi = 0; wi < gl.wheels.length; wi++) gl.wheels[wi].rotation.x += dTheta;
+            }
+            if (gl.legPivot) {
+              hasKinematicLegs = true;
+              const foldAng = (1 - legEase) * (Math.PI * 0.50) * (gl.foldSign || 1) + stressJitter;
+              if (gl.foldAxis === "x") gl.legPivot.rotation.x = foldAng;
+              else gl.legPivot.rotation.z = foldAng;
+              gl.legPivot.visible = gA > 0.14;
+            }
+            if (gl.doorPivot) {
+              gl.doorPivot.rotation.z = (gl.side || 1) * 1.48 * doorOpenFrac;
+            }
           }
         }
         if (ud.gearGroup && sp.retractableGear) {
-          const targetG = p.gearDown ? 1.0 : 0.0;
-          p.gearAnim += (targetG - p.gearAnim) * Math.min(1, stepDt * 4.5);
-          ud.gearGroup.scale.y = Math.max(0.01, p.gearAnim);
-          ud.gearGroup.visible = p.gearAnim > 0.04;
+          if (hasKinematicLegs) {
+            ud.gearGroup.scale.y = 1.0;
+            ud.gearGroup.visible = !p.gearShorn && gA > 0.01;
+          } else {
+            ud.gearGroup.scale.y = Math.max(0.01, gA);
+            ud.gearGroup.visible = !p.gearShorn && gA > 0.04;
+          }
         }
         if (ud.vtolNozzles && ud.vtolNozzles.length > 0) {
           const tRot = p.vtolMode ? -Math.PI * 0.48 : 0;

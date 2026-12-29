@@ -122,33 +122,130 @@ Object.assign(KK.PlaneManager.prototype, {
     exteriorGroup.add(gearGroup);
     root.add(navLightsGroup);
 
-    // Helper: Articulated Spring-Damper Oleo Gear Leg (Lower piston + tire physically compresses on landing!)
-    const addOleoGear = (x, yTop, z, h, wheelR = 0.38, dualWheel = false, role = "nose", invertStrut = false) => {
-      const gLeg = new THREE.Group();
-      gLeg.position.set(x, yTop, z);
-      const upper = new THREE.Mesh(new THREE.CylinderGeometry(invertStrut ? 0.095 : 0.11, invertStrut ? 0.11 : 0.095, h * 0.56, 8), matDark);
-      upper.position.y = invertStrut ? -h * 0.72 : -h * 0.28; gLeg.add(upper);
-      const brace = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, h * 0.65, 6), matTi);
-      brace.position.set(0, invertStrut ? -h * 0.68 : -h * 0.32, -0.28); brace.rotation.x = invertStrut ? -0.42 : 0.42; gLeg.add(brace);
-      const door = new THREE.Mesh(new THREE.BoxGeometry(0.06, h * 0.54, 0.64), matBodyAlt);
-      door.position.set(x >= 0 ? 0.18 : -0.18, invertStrut ? -h * 0.74 : -h * 0.26, 0); gLeg.add(door);
+    // Helper: Revamped Articulated Oleo Landing Gear (Hinged Bay Doors, Swing-Fold Kinematics,
+    // Nose Steering, Spinning Wheels, Folding V-Scissor Torque Links & 4/6-Wheel Heavy Bogies!)
+    const addOleoGear = (x, yTop, z, h, wheelR = 0.38, dualWheel = false, role = "nose", invertStrut = false, opts = null) => {
+      const cfg = opts || {};
+      const bogieCount = cfg.bogie || (dualWheel ? 2 : 1);
+      const isNose = (role === "nose");
+      const side = x >= 0 ? 1 : -1;
+      const foldAxis = cfg.foldAxis || (isNose ? "x" : "z");
+      const foldSign = (cfg.foldSign !== undefined) ? cfg.foldSign : (isNose ? -1 : side);
 
-      // Animated spring-damper lower oleo piston + scissor torque link + dual/single tires!
-      const lowerGrp = new THREE.Group();
-      const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, h * 0.52, 8), matChrome);
-      piston.position.y = invertStrut ? -h * 0.28 : -h * 0.72; lowerGrp.add(piston);
-      const torque = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.28, 0.22), matTi);
-      torque.position.set(0, invertStrut ? -h * 0.32 : -h * 0.68, -0.14); lowerGrp.add(torque);
-      const offs = dualWheel ? [-0.24, 0.24] : [0];
-      for (const ox of offs) {
-        const wh = new THREE.Mesh(new THREE.CylinderGeometry(wheelR, wheelR, 0.26, 14), matTire);
-        wh.rotation.z = Math.PI * 0.5; wh.position.set(ox, -h, 0); lowerGrp.add(wh);
-        const hub = new THREE.Mesh(new THREE.CylinderGeometry(wheelR * 0.50, wheelR * 0.50, 0.29, 10), matChrome);
-        hub.rotation.z = Math.PI * 0.5; hub.position.set(ox, -h, 0); lowerGrp.add(hub);
+      const wellGrp = new THREE.Group();
+      wellGrp.position.set(x, yTop, z);
+
+      // 1. Hinged Wheel-Well Bay Door (swings open before leg extends; closes flush when retracted!)
+      const doorPivot = new THREE.Group();
+      const doorW = Math.min(0.95, Math.max(0.42, wheelR * (bogieCount >= 4 ? 1.85 : 1.35)));
+      const doorL = Math.min(2.6, Math.max(0.75, h * 0.62));
+      doorPivot.position.set(side * (doorW * 0.5), -0.02, 0);
+      const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(doorW, 0.055, doorL), matBodyAlt);
+      doorLeaf.position.set(-side * (doorW * 0.5), 0, 0);
+      doorPivot.add(doorLeaf);
+      const doorInner = new THREE.Mesh(new THREE.BoxGeometry(doorW * 0.88, 0.03, doorL * 0.90), matDark);
+      doorInner.position.set(-side * (doorW * 0.5), 0.035, 0);
+      doorPivot.add(doorInner);
+      wellGrp.add(doorPivot);
+
+      // 2. Kinematic Swinging Strut Pivot (folds 90° into fuselage/wing well!)
+      const legPivot = new THREE.Group();
+      const upper = new THREE.Mesh(new THREE.CylinderGeometry(invertStrut ? 0.095 : 0.115, invertStrut ? 0.115 : 0.095, h * 0.56, 8), matDark);
+      upper.position.y = invertStrut ? -h * 0.72 : -h * 0.28; legPivot.add(upper);
+      const brace = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, h * 0.65, 6), matTi);
+      brace.position.set(0, invertStrut ? -h * 0.68 : -h * 0.32, -0.28); brace.rotation.x = invertStrut ? -0.42 : 0.42; legPivot.add(brace);
+      const actuator = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, h * 0.46, 6), matChrome);
+      actuator.position.set(-side * 0.16, -h * 0.20, 0.14); actuator.rotation.z = side * 0.48; legPivot.add(actuator);
+
+      // Nose-strut taxi/landing headlight lens!
+      if (isNose) {
+        const lampHousing = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.11, 0.12, 8), matDark);
+        lampHousing.rotation.x = Math.PI * 0.5; lampHousing.position.set(0, -h * 0.42, 0.14); legPivot.add(lampHousing);
+        const lampLens = new THREE.Mesh(new THREE.CircleGeometry(0.082, 8), matWhtL);
+        lampLens.position.set(0, -h * 0.42, 0.205); legPivot.add(lampLens);
       }
-      gLeg.add(lowerGrp);
-      gearGroup.add(gLeg);
-      gearLegs.push({ lowerGrp, role, travel: Math.min(0.45, h * 0.28) });
+
+      // 3. Nose-Wheel Steering Pivot (steers ±32° on ground with rudder/taxi input!)
+      const steerPivot = isNose ? new THREE.Group() : null;
+      const steerParent = steerPivot || legPivot;
+      if (steerPivot) legPivot.add(steerPivot);
+
+      // 4. Spring-Damper Lower Oleo Piston + Folding V-Scissor Torque Links
+      const lowerGrp = new THREE.Group();
+      const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, h * 0.52, 8), matChrome);
+      piston.position.y = invertStrut ? -h * 0.28 : -h * 0.72; lowerGrp.add(piston);
+
+      const scissorTop = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.24, 0.055), matTi);
+      scissorTop.position.set(0, -h * 0.52, -0.13); scissorTop.rotation.x = 0.52;
+      lowerGrp.add(scissorTop);
+      const scissorBot = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.24, 0.055), matTi);
+      scissorBot.position.set(0, -h * 0.68, -0.13); scissorBot.rotation.x = -0.52;
+      lowerGrp.add(scissorBot);
+
+      // 5. Wheel Axle / Articulated 4- or 6-Wheel Heavy Bomber Bogie Truck + Spinning Wheels!
+      const isBogie = (bogieCount >= 4);
+      const bogiePivot = new THREE.Group();
+      bogiePivot.position.set(0, -h, 0);
+      lowerGrp.add(bogiePivot);
+
+      const wheels = [];
+      const addSpinningWheel = (wx, wz, r, wWidth) => {
+        const wGrp = new THREE.Group();
+        wGrp.position.set(wx, 0, wz);
+        const tire = new THREE.Mesh(new THREE.CylinderGeometry(r, r, wWidth, 14), matTire);
+        tire.rotation.z = Math.PI * 0.5; wGrp.add(tire);
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.52, r * 0.52, wWidth + 0.025, 10), matChrome);
+        rim.rotation.z = Math.PI * 0.5; wGrp.add(rim);
+        const brake = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.34, r * 0.34, wWidth + 0.04, 8), matDark);
+        brake.rotation.z = Math.PI * 0.5; wGrp.add(brake);
+        // Subtle tread lug bar so tire rotation is visibly readable at taxi speeds!
+        const lug = new THREE.Mesh(new THREE.BoxGeometry(wWidth + 0.01, r * 0.36, 0.05), matDark);
+        lug.position.set(0, r * 0.32, 0); wGrp.add(lug);
+        bogiePivot.add(wGrp);
+        wheels.push(wGrp);
+      };
+
+      const wWid = Math.max(0.22, wheelR * 0.62);
+      if (bogieCount === 6) {
+        // 6-Wheel Strategic Bomber Truck (Tu-160M: 3 tandem axles × 2 wheels!)
+        const zStep = wheelR * 2.18;
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.20, zStep * 2.15), matTi);
+        bogiePivot.add(beam);
+        for (const bz of [-zStep, 0, zStep]) {
+          const ax = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, wheelR * 2.1, 8), matDark);
+          ax.rotation.z = Math.PI * 0.5; ax.position.z = bz; bogiePivot.add(ax);
+          addSpinningWheel(-wheelR * 0.82, bz, wheelR, wWid);
+          addSpinningWheel( wheelR * 0.82, bz, wheelR, wWid);
+        }
+      } else if (bogieCount === 4) {
+        // 4-Wheel Heavy Bomber Truck (Tu-95MS: 2 tandem axles × 2 wheels!)
+        const zHalf = wheelR * 1.15;
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, zHalf * 2.25), matTi);
+        bogiePivot.add(beam);
+        for (const bz of [-zHalf, zHalf]) {
+          const ax = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, wheelR * 1.95, 8), matDark);
+          ax.rotation.z = Math.PI * 0.5; ax.position.z = bz; bogiePivot.add(ax);
+          addSpinningWheel(-wheelR * 0.78, bz, wheelR, wWid);
+          addSpinningWheel( wheelR * 0.78, bz, wheelR, wWid);
+        }
+      } else if (bogieCount === 2) {
+        const ax = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, wheelR * 1.65, 8), matDark);
+        ax.rotation.z = Math.PI * 0.5; bogiePivot.add(ax);
+        addSpinningWheel(-Math.max(0.24, wheelR * 0.64), 0, wheelR, wWid);
+        addSpinningWheel( Math.max(0.24, wheelR * 0.64), 0, wheelR, wWid);
+      } else {
+        addSpinningWheel(0, 0, wheelR, wWid);
+      }
+
+      steerParent.add(lowerGrp);
+      wellGrp.add(legPivot);
+      gearGroup.add(wellGrp);
+      gearLegs.push({
+        legPivot, doorPivot, steerPivot, lowerGrp, bogiePivot, scissorTop, scissorBot, wheels,
+        role, side, foldAxis, foldSign, wheelR, isBogie,
+        travel: Math.min(0.48, h * 0.28),
+        x, yTop, z, h
+      });
     };
 
     // Helper: Aviation-Standard Nav Lights + Anti-Collision Beacon + Volumetric Landing Beam Cones!

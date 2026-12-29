@@ -795,15 +795,25 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
   // 5. 14-WHEEL TWIN-ROW MAIN GEAR BOGIES + TWIN NOSE GEAR STRUTS (Flush at -4.95m!)
   // ==========================================================================
   const addMriyaGear = (x, yTop, z, h, wR, role) => {
-    const g = new THREE.Group();
-    g.position.set(x, yTop, z);
-    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.18, h * 0.56, 10), matTi);
-    upper.position.y = -h * 0.28; g.add(upper);
-    const brace = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, h * 0.62, 6), matDark);
-    brace.position.set(0, -h * 0.30, -0.48); brace.rotation.x = 0.44; g.add(brace);
-    const door = new THREE.Mesh(new THREE.BoxGeometry(0.09, h * 0.52, 1.25), matBelly);
-    door.position.set(x >= 0 ? 0.55 : -0.55, -h * 0.24, 0); g.add(door);
+    const isNose = (role === "nose");
+    const side = x >= 0 ? 1 : -1;
+    const well = new THREE.Group();
+    well.position.set(x, yTop, z);
 
+    const doorPivot = new THREE.Group();
+    doorPivot.position.set(side * 0.62, -0.02, 0);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.09, 1.55), matBelly);
+    door.position.set(-side * 0.62, 0, 0); doorPivot.add(door);
+    well.add(doorPivot);
+
+    const legPivot = new THREE.Group();
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.18, h * 0.56, 10), matTi);
+    upper.position.y = -h * 0.28; legPivot.add(upper);
+    const brace = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, h * 0.62, 6), matDark);
+    brace.position.set(0, -h * 0.30, -0.48); brace.rotation.x = 0.44; legPivot.add(brace);
+
+    const steerPivot = isNose ? new THREE.Group() : null;
+    if (steerPivot) legPivot.add(steerPivot);
     const lowerGrp = new THREE.Group();
     const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, h * 0.50, 10), matChrome);
     piston.position.y = -h * 0.72; lowerGrp.add(piston);
@@ -811,15 +821,25 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
     torque.position.set(0, -h * 0.68, -0.24); lowerGrp.add(torque);
     const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.12, 8), matDark);
     axle.rotation.z = Math.PI * 0.5; axle.position.set(0, -h, 0); lowerGrp.add(axle);
+    const wheels = [];
     for (const ox of [-0.46, 0.46]) {
-      const wh = new THREE.Mesh(new THREE.CylinderGeometry(wR, wR, 0.42, 16), matTire);
-      wh.rotation.z = Math.PI * 0.5; wh.position.set(ox, -h, 0); lowerGrp.add(wh);
+      const wGrp = new THREE.Group();
+      wGrp.position.set(ox, -h, 0);
+      const wh = new THREE.Mesh(new THREE.CylinderGeometry(wR, wR, 0.42, 14), matTire);
+      wh.rotation.z = Math.PI * 0.5; wGrp.add(wh);
       const hub = new THREE.Mesh(new THREE.CylinderGeometry(wR * 0.48, wR * 0.48, 0.46, 10), matChrome);
-      hub.rotation.z = Math.PI * 0.5; hub.position.set(ox, -h, 0); lowerGrp.add(hub);
+      hub.rotation.z = Math.PI * 0.5; wGrp.add(hub);
+      lowerGrp.add(wGrp);
+      wheels.push(wGrp);
     }
-    g.add(lowerGrp);
-    gearGroup.add(g);
-    gearLegs.push({ lowerGrp, role, travel: Math.min(0.55, h * 0.20) });
+    (steerPivot || legPivot).add(lowerGrp);
+    well.add(legPivot);
+    gearGroup.add(well);
+    gearLegs.push({
+      legPivot, doorPivot, steerPivot, lowerGrp, wheels,
+      role, side, foldAxis: isNose ? "x" : "z", foldSign: isNose ? -1 : side,
+      wheelR: wR, travel: Math.min(0.55, h * 0.20), x, yTop, z, h
+    });
   };
   for (const nx of [-1.45, 1.45]) addMriyaGear(nx, fY - 2.95, 22.8, 2.97, 0.68, "nose");
   for (const sx of [-1, 1]) {
@@ -1307,7 +1327,7 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
     if (cargoRampPivot) _skip.add(cargoRampPivot);
     if (noseVisorPivot) _skip.add(noseVisorPivot);
     KK.mergeStaticGroup(exteriorGroup, _skip, { castShadow: true, receiveShadow: true });
-    if (gearGroup) KK.mergeStaticGroup(gearGroup, null, { castShadow: false, receiveShadow: true });
+    // Keep gearGroup articulated for hinged doors, folding struts, nose steering & spinning tires
     root.userData._exteriorMerged = true;
   }
   return root;
@@ -2004,15 +2024,25 @@ KK.PLANE_BUILDERS.an225_mil = function buildAn225MilMesh(pm, sp) {
   // 5. 14-WHEEL TWIN-ROW MAIN GEAR BOGIES + TWIN NOSE GEAR STRUTS (Flush at -4.95m!)
   // ==========================================================================
   const addMriyaGear = (x, yTop, z, h, wR, role) => {
-    const g = new THREE.Group();
-    g.position.set(x, yTop, z);
-    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.18, h * 0.56, 10), matTi);
-    upper.position.y = -h * 0.28; g.add(upper);
-    const brace = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, h * 0.62, 6), matDark);
-    brace.position.set(0, -h * 0.30, -0.48); brace.rotation.x = 0.44; g.add(brace);
-    const door = new THREE.Mesh(new THREE.BoxGeometry(0.09, h * 0.52, 1.25), matBelly);
-    door.position.set(x >= 0 ? 0.55 : -0.55, -h * 0.24, 0); g.add(door);
+    const isNose = (role === "nose");
+    const side = x >= 0 ? 1 : -1;
+    const well = new THREE.Group();
+    well.position.set(x, yTop, z);
 
+    const doorPivot = new THREE.Group();
+    doorPivot.position.set(side * 0.62, -0.02, 0);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.09, 1.55), matBelly);
+    door.position.set(-side * 0.62, 0, 0); doorPivot.add(door);
+    well.add(doorPivot);
+
+    const legPivot = new THREE.Group();
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.18, h * 0.56, 10), matTi);
+    upper.position.y = -h * 0.28; legPivot.add(upper);
+    const brace = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, h * 0.62, 6), matDark);
+    brace.position.set(0, -h * 0.30, -0.48); brace.rotation.x = 0.44; legPivot.add(brace);
+
+    const steerPivot = isNose ? new THREE.Group() : null;
+    if (steerPivot) legPivot.add(steerPivot);
     const lowerGrp = new THREE.Group();
     const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, h * 0.50, 10), matChrome);
     piston.position.y = -h * 0.72; lowerGrp.add(piston);
@@ -2020,15 +2050,25 @@ KK.PLANE_BUILDERS.an225_mil = function buildAn225MilMesh(pm, sp) {
     torque.position.set(0, -h * 0.68, -0.24); lowerGrp.add(torque);
     const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.12, 8), matDark);
     axle.rotation.z = Math.PI * 0.5; axle.position.set(0, -h, 0); lowerGrp.add(axle);
+    const wheels = [];
     for (const ox of [-0.46, 0.46]) {
-      const wh = new THREE.Mesh(new THREE.CylinderGeometry(wR, wR, 0.42, 16), matTire);
-      wh.rotation.z = Math.PI * 0.5; wh.position.set(ox, -h, 0); lowerGrp.add(wh);
+      const wGrp = new THREE.Group();
+      wGrp.position.set(ox, -h, 0);
+      const wh = new THREE.Mesh(new THREE.CylinderGeometry(wR, wR, 0.42, 14), matTire);
+      wh.rotation.z = Math.PI * 0.5; wGrp.add(wh);
       const hub = new THREE.Mesh(new THREE.CylinderGeometry(wR * 0.48, wR * 0.48, 0.46, 10), matChrome);
-      hub.rotation.z = Math.PI * 0.5; hub.position.set(ox, -h, 0); lowerGrp.add(hub);
+      hub.rotation.z = Math.PI * 0.5; wGrp.add(hub);
+      lowerGrp.add(wGrp);
+      wheels.push(wGrp);
     }
-    g.add(lowerGrp);
-    gearGroup.add(g);
-    gearLegs.push({ lowerGrp, role, travel: Math.min(0.55, h * 0.20) });
+    (steerPivot || legPivot).add(lowerGrp);
+    well.add(legPivot);
+    gearGroup.add(well);
+    gearLegs.push({
+      legPivot, doorPivot, steerPivot, lowerGrp, wheels,
+      role, side, foldAxis: isNose ? "x" : "z", foldSign: isNose ? -1 : side,
+      wheelR: wR, travel: Math.min(0.55, h * 0.20), x, yTop, z, h
+    });
   };
   for (const nx of [-1.45, 1.45]) addMriyaGear(nx, fY - 2.95, 22.8, 2.97, 0.68, "nose");
   for (const sx of [-1, 1]) {
@@ -2641,7 +2681,7 @@ KK.PLANE_BUILDERS.an225_mil = function buildAn225MilMesh(pm, sp) {
     if (noseVisorPivot) _skip.add(noseVisorPivot);
     if (gunTurrets) for (const t of gunTurrets) { if (t.yawPivot) _skip.add(t.yawPivot); if (t.pitchPivot) _skip.add(t.pitchPivot); }
     KK.mergeStaticGroup(exteriorGroup, _skip, { castShadow: true, receiveShadow: true });
-    if (gearGroup) KK.mergeStaticGroup(gearGroup, null, { castShadow: false, receiveShadow: true });
+    // Keep gearGroup articulated for hinged doors, folding struts, nose steering & spinning tires
     root.userData._exteriorMerged = true;
   }
   return root;

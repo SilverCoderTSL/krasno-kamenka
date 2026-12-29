@@ -626,14 +626,25 @@ KK.PLANE_BUILDERS.il76 = function buildIl76Mesh(pm, sp) {
   // 5. ARTICULATED MULTI-BOGIE OLEO LANDING GEAR (Quad Nose + Twin 4-Wheel Main Bogies!)
   // ==========================================================================
   const addMultiGear = (x, yTop, z, h, wR, wheelOffsets, role) => {
-    const g = new THREE.Group();
-    g.position.set(x, yTop, z);
+    const isNose = (role === "nose");
+    const side = x >= 0 ? 1 : -1;
+    const well = new THREE.Group();
+    well.position.set(x, yTop, z);
+
+    const doorPivot = new THREE.Group();
+    doorPivot.position.set(side * 0.56, -0.02, 0);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.08, 1.35), matBelly);
+    door.position.set(-side * 0.56, 0, 0); doorPivot.add(door);
+    well.add(doorPivot);
+
+    const legPivot = new THREE.Group();
     const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, h * 0.56, 10), matTi);
-    upper.position.y = -h * 0.28; g.add(upper);
+    upper.position.y = -h * 0.28; legPivot.add(upper);
     const brace = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, h * 0.65, 8), matDark);
-    brace.position.set(0, -h * 0.30, -0.45); brace.rotation.x = 0.42; g.add(brace);
-    const door = new THREE.Mesh(new THREE.BoxGeometry(0.08, h * 0.48, 1.05), matBelly);
-    door.position.set(x >= 0 ? 0.48 : -0.48, -h * 0.22, 0); g.add(door);
+    brace.position.set(0, -h * 0.30, -0.45); brace.rotation.x = 0.42; legPivot.add(brace);
+
+    const steerPivot = isNose ? new THREE.Group() : null;
+    if (steerPivot) legPivot.add(steerPivot);
     const lowerGrp = new THREE.Group();
     const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, h * 0.50, 10), matChrome);
     piston.position.y = -h * 0.72; lowerGrp.add(piston);
@@ -641,15 +652,25 @@ KK.PLANE_BUILDERS.il76 = function buildIl76Mesh(pm, sp) {
     torque.position.set(0, -h * 0.66, -0.20); lowerGrp.add(torque);
     const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.65, 8), matTi);
     axle.rotation.z = Math.PI * 0.5; axle.position.y = -h; lowerGrp.add(axle);
+    const wheels = [];
     for (const [ox, oz] of wheelOffsets) {
-      const wh = new THREE.Mesh(new THREE.CylinderGeometry(wR, wR, 0.34, 16), matTire);
-      wh.rotation.z = Math.PI * 0.5; wh.position.set(ox, -h, oz); lowerGrp.add(wh);
+      const wGrp = new THREE.Group();
+      wGrp.position.set(ox, -h, oz);
+      const wh = new THREE.Mesh(new THREE.CylinderGeometry(wR, wR, 0.34, 14), matTire);
+      wh.rotation.z = Math.PI * 0.5; wGrp.add(wh);
       const hub = new THREE.Mesh(new THREE.CylinderGeometry(wR * 0.48, wR * 0.48, 0.38, 10), matChrome);
-      hub.rotation.z = Math.PI * 0.5; hub.position.set(ox, -h, oz); lowerGrp.add(hub);
+      hub.rotation.z = Math.PI * 0.5; wGrp.add(hub);
+      lowerGrp.add(wGrp);
+      wheels.push(wGrp);
     }
-    g.add(lowerGrp);
-    gearGroup.add(g);
-    gearLegs.push({ lowerGrp, role, travel: Math.min(0.45, h * 0.22) });
+    (steerPivot || legPivot).add(lowerGrp);
+    well.add(legPivot);
+    gearGroup.add(well);
+    gearLegs.push({
+      legPivot, doorPivot, steerPivot, lowerGrp, wheels,
+      role, side, foldAxis: isNose ? "x" : "z", foldSign: isNose ? -1 : side,
+      wheelR: wR, travel: Math.min(0.45, h * 0.22), x, yTop, z, h
+    });
   };
   addMultiGear( 0.0,  fY - 1.68, 12.6, 1.90, 0.46, [[-0.58, 0], [-0.22, 0], [0.22, 0], [0.58, 0]], "nose");
   addMultiGear( 2.38, fY - 1.62,  0.6, 1.88, 0.54, [[-0.56, 0], [-0.18, 0], [0.18, 0], [0.56, 0]], "left");

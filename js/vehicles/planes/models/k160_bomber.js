@@ -176,10 +176,10 @@
       elevators.push({ mesh: elev, isCanard: false });
     }
 
-    // 4. Retractable Gear + Nav Lights + Museum-Grade 4-Engine NK-32 + Rotary Bomb Bay X-Ray
-    addOleoGear(0, 0.35, 11.8, 3.1, 0.54, true, "nose");
-    addOleoGear(-3.3, 0.38, -2.4, 3.15, 0.64, true, "left");
-    addOleoGear( 3.3, 0.38, -2.4, 3.15, 0.64, true, "right");
+    // 4. Retractable 6-Wheel Heavy Bogie Gear + Nav Lights + Museum-Grade 4-Engine NK-32 + Rotary Bomb Bay X-Ray
+    addOleoGear(0, 0.35, 11.8, 3.1, 0.54, true, "nose", false, { bogie: 2, foldAxis: "x", foldSign: -1 });
+    addOleoGear(-3.3, 0.38, -2.4, 3.15, 0.58, true, "left", false, { bogie: 6, foldAxis: "z", foldSign: -1 });
+    addOleoGear( 3.3, 0.38, -2.4, 3.15, 0.58, true, "right", false, { bogie: 6, foldAxis: "z", foldSign: 1 });
     addNavLights(19.6, 1.72, -9.4, -19.6, 9.8, 19.6, 1.0);
     addInternalXrayModules({
       engType: "afterburner", twinEng: true, engX: 3.35, engR: 0.62, engLen: 8.6, engY: 0.84, engZ: -4.2,

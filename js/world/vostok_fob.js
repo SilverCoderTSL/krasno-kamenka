@@ -385,6 +385,8 @@ KK.VostokFobSystem = class VostokFobSystem {
         const ap = game.planes.activePlane;
         if (ap.maxHp) ap.hp = ap.maxHp;
         if (ap.fuelCapacity) ap.fuel = ap.fuelCapacity;
+        ap.gearShorn = false;
+        ap.gearStress = 0;
         if (ap.spec) {
           if (ap.spec.flaresMax) ap.flares = ap.spec.flaresMax;
           if (ap.spec.ammoCannon) ap.ammoCannon = ap.spec.ammoCannon;

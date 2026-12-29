@@ -1180,6 +1180,8 @@ KK.PlaneManager = class PlaneManager {
       }
     }
     plane.fuel = plane.fuelCapacity || 2400;
+    plane.gearShorn = false;
+    plane.gearStress = 0;
     plane.lowFuelWarned = false;
     if (Array.isArray(plane.turrets)) {
       for (let ti = 0; ti < plane.turrets.length; ti++) {
@@ -1290,6 +1292,10 @@ KK.PlaneManager = class PlaneManager {
     }
     if (plane.onGround && plane.gearDown) {
       if (ui) ui.toast("⚠ Cannot retract landing gear while on the ground!", true);
+      return;
+    }
+    if (plane.gearShorn) {
+      plane.gearDown = false;
       return;
     }
     plane.gearDown = !plane.gearDown;

@@ -177,10 +177,10 @@
       }
     }
 
-    // 5. Retractable Gear + Nav Lights + Museum-Grade 4-Engine NK-12 Turboprop + Bomb Bay X-Ray
-    addOleoGear(0, 0.35, 13.4, 3.05, 0.52, true, "nose");
-    addOleoGear(-5.2, 0.40, 0.6, 3.15, 0.62, true, "left");
-    addOleoGear( 5.2, 0.40, 0.6, 3.15, 0.62, true, "right");
+    // 5. Retractable 4-Wheel Heavy Bogie Gear + Nav Lights + Museum-Grade 4-Engine NK-12 Turboprop + Bomb Bay X-Ray
+    addOleoGear(0, 0.35, 13.4, 3.05, 0.52, true, "nose", false, { bogie: 2, foldAxis: "x", foldSign: -1 });
+    addOleoGear(-5.2, 0.40, 0.6, 3.15, 0.58, true, "left", false, { bogie: 4, foldAxis: "x", foldSign: -1 });
+    addOleoGear( 5.2, 0.40, 0.6, 3.15, 0.58, true, "right", false, { bogie: 4, foldAxis: "x", foldSign: -1 });
     addNavLights(20.9, 2.22, -5.8, -19.0, 9.6, 18.6, 1.0);
     addInternalXrayModules({
       engType: "turboprop", twinEng: true, engX: 5.2, engR: 0.62, engLen: 6.2, engY: 1.92, engZ: 3.5,
