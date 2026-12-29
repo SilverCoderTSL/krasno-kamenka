@@ -711,7 +711,7 @@ Object.assign(KK.PlaneManager.prototype, {
           }
           // Hurricane & Tornado aerodynamic forces on aircraft (#27)!
           let wxDrift = 0, wyDrift = 0, wzDrift = 0;
-          const massResist = isMriyaMass ? 0.42 : (isIl76Mass ? 0.62 : 1.0);
+          const massResist = Math.max(0.32, Math.min(1.0, Math.pow(20000 / Math.max(1000, aero.massKg), 0.30)));
           if (game && game.weather && !p.onGround) {
             const effH = game.weather.effHurr || 0;
             if (effH > 0.08) {
