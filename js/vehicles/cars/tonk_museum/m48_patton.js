@@ -371,25 +371,28 @@ KK.VehicleBuilder.registerCar("tm_m48_patton", function(ctx) {
   // Armored turret race ring & splash guard collar
   tankTurretPivot.add(TM.makeCyl(1.12, 1.18, 0.10, 28, matSteelDk, 0, 0.05, 0));
 
-  // 10-Station Sculpted Cast Patton Turret Shell (length 3.52m, max W 2.34m, roof H 0.86m)
+  // 11-Station True Blueprint M48A3 "Turtle-Shell" Cast Elliptical Dome Turret
+  // (Broad rounded cheeks w=1.30m, smooth domed roof eTop~0.88, compact rounded bustle z=-1.76m!)
   const turretStations = [
-    { z:  1.46, yc: 0.46, w: 0.52, ht: 0.26, hb: 0.24, eTop: 0.52, eBot: 0.62, wExp: 0.56 }, // Narrow gun-mantlet nose collar
-    { z:  1.16, yc: 0.46, w: 0.78, ht: 0.34, hb: 0.32, eTop: 0.48, eBot: 0.68, wExp: 0.64 }, // Pinched cast front cheeks
-    { z:  0.72, yc: 0.46, w: 1.04, ht: 0.39, hb: 0.38, eTop: 0.42, eBot: 0.68, wExp: 0.66 }, // Flaring cheek armor
-    { z:  0.18, yc: 0.46, w: 1.17, ht: 0.41, hb: 0.40, eTop: 0.38, eBot: 0.66, wExp: 0.64 }, // Widest cast turret waist
-    { z: -0.44, yc: 0.48, w: 1.14, ht: 0.39, hb: 0.38, eTop: 0.38, eBot: 0.64, wExp: 0.62 }, // Rear fighting compartment
-    { z: -1.04, yc: 0.54, w: 1.02, ht: 0.33, hb: 0.28, eTop: 0.36, eBot: 0.58, wExp: 0.58 }, // Undercut bustle neck
-    { z: -1.58, yc: 0.58, w: 0.88, ht: 0.28, hb: 0.22, eTop: 0.36, eBot: 0.54, wExp: 0.54 }, // Tapered overhanging bustle
-    { z: -1.96, yc: 0.60, w: 0.72, ht: 0.23, hb: 0.18, eTop: 0.40, eBot: 0.54, wExp: 0.56 }, // Bustle tail taper
-    { z: -2.08, yc: 0.60, w: 0.52, ht: 0.15, hb: 0.12, eTop: 0.50, eBot: 0.58, wExp: 0.62 }  // Rounded cast bustle rear
+    { z:  1.42, yc: 0.44, w: 0.56, ht: 0.25, hb: 0.24, eTop: 0.82, eBot: 0.80, wExp: 0.88 }, // Mantlet collar ring
+    { z:  1.22, yc: 0.44, w: 0.88, ht: 0.36, hb: 0.32, eTop: 0.86, eBot: 0.82, wExp: 0.92 }, // Steep sloped forehead
+    { z:  0.86, yc: 0.44, w: 1.16, ht: 0.46, hb: 0.38, eTop: 0.90, eBot: 0.80, wExp: 0.94 }, // Broad rounded front cheeks
+    { z:  0.42, yc: 0.45, w: 1.28, ht: 0.51, hb: 0.41, eTop: 0.92, eBot: 0.78, wExp: 0.95 }, // Forward waist
+    { z: -0.06, yc: 0.46, w: 1.31, ht: 0.52, hb: 0.41, eTop: 0.92, eBot: 0.76, wExp: 0.95 }, // Widest turtle-shell crown
+    { z: -0.58, yc: 0.48, w: 1.24, ht: 0.48, hb: 0.38, eTop: 0.90, eBot: 0.74, wExp: 0.94 }, // Rear fighting compartment
+    { z: -1.04, yc: 0.54, w: 1.10, ht: 0.40, hb: 0.28, eTop: 0.86, eBot: 0.68, wExp: 0.92 }, // Undercut bustle chin
+    { z: -1.42, yc: 0.59, w: 0.90, ht: 0.31, hb: 0.21, eTop: 0.84, eBot: 0.66, wExp: 0.90 }, // Compact rounded bustle
+    { z: -1.66, yc: 0.61, w: 0.66, ht: 0.22, hb: 0.16, eTop: 0.84, eBot: 0.68, wExp: 0.90 }, // Rounded bustle rear
+    { z: -1.78, yc: 0.61, w: 0.38, ht: 0.13, hb: 0.10, eTop: 0.88, eBot: 0.74, wExp: 0.92 }  // Rear cap blend
   ];
-  tankTurretPivot.add(buildLoftedCastShell(turretStations, 32, matCastTurret, 0.46));
+  tankTurretPivot.add(buildLoftedCastShell(turretStations, 36, matCastTurret, 0.46));
 
   // Crisp Flush US Army White Stars on Turret Flanks + "US ARMY 9A4071" Sponson Stencil (Blueprint Guide A!)
   for (const sx of [-1, 1]) {
     const dec = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.46), matUsStar);
-    dec.position.set(sx * 1.155, 0.50, -0.05);
-    dec.rotation.y = sx > 0 ? Math.PI * 0.5 + 0.08 : -Math.PI * 0.5 - 0.08;
+    dec.position.set(sx * 1.275, 0.48, 0.04);
+    dec.rotation.y = sx > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+    dec.rotation.x = sx > 0 ? -0.22 : 0.22;
     tankTurretPivot.add(dec);
 
     const ser = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.16), matUsSerial);
@@ -405,35 +408,35 @@ KK.VehicleBuilder.registerCar("tm_m48_patton", function(ctx) {
   }
 
   // Sculpted Cast-In Lifting Lugs + Turret Grab Rails + Roof Ventilator Dome
-  tankTurretPivot.add(TM.makeCyl(0.16, 0.20, 0.09, 14, matCastTurret, 0, 0.88, -1.26));
+  tankTurretPivot.add(TM.makeCyl(0.15, 0.19, 0.09, 14, matCastTurret, 0, 0.92, -1.04));
   for (const sx of [-1, 1]) {
-    tankTurretPivot.add(TM.makeBox(0.06, 0.11, 0.12, matSteelDk, sx * 0.96, 0.72,  0.66, 0, sx * 0.32, 0));
-    tankTurretPivot.add(TM.makeBox(0.06, 0.11, 0.12, matSteelDk, sx * 0.86, 0.74, -1.56, 0, -sx * 0.24, 0));
-    tankTurretPivot.add(TM.makeCyl(0.014, 0.014, 1.08, 8, matSteelDk, sx * 1.12, 0.52, -0.78, Math.PI * 0.5, 0, 0));
-    for (const rz of [-0.30, -0.78, -1.26]) {
-      tankTurretPivot.add(TM.makeBox(0.12, 0.022, 0.022, matSteelDk, sx * 1.05, 0.52, rz));
+    tankTurretPivot.add(TM.makeBox(0.06, 0.11, 0.12, matSteelDk, sx * 1.04, 0.72,  0.66, 0, sx * 0.36, 0));
+    tankTurretPivot.add(TM.makeBox(0.06, 0.11, 0.12, matSteelDk, sx * 0.88, 0.74, -1.32, 0, -sx * 0.30, 0));
+    tankTurretPivot.add(TM.makeCyl(0.014, 0.014, 0.96, 8, matSteelDk, sx * 1.24, 0.50, -0.52, Math.PI * 0.5, 0, 0));
+    for (const rz of [-0.08, -0.52, -0.96]) {
+      tankTurretPivot.add(TM.makeBox(0.12, 0.022, 0.022, matSteelDk, sx * 1.16, 0.50, rz));
     }
   }
 
   // Faired M17C Stereoscopic Rangefinder Blisters ("Ears") Blended Into Upper Cheeks
   for (const sx of [-1, 1]) {
     const earGrp = new THREE.Group();
-    earGrp.position.set(sx * 1.08, 0.62, 0.22);
-    earGrp.add(TM.makeCyl(0.145, 0.175, 0.36, 16, matCastTurret, sx * 0.08, 0, 0, 0, 0, Math.PI * 0.5));
-    earGrp.add(TM.makeBox(0.14, 0.20, 0.22, matCastTurret, sx * 0.20, 0, 0.04));
-    earGrp.add(TM.makeBox(0.11, 0.13, 0.04, matDark, sx * 0.20, 0, 0.15));
-    earGrp.add(TM.makeBox(0.085, 0.095, 0.02, matOpticGreen, sx * 0.20, 0, 0.17));
+    earGrp.position.set(sx * 1.16, 0.68, 0.24);
+    earGrp.add(TM.makeCyl(0.14, 0.17, 0.34, 16, matCastTurret, sx * 0.08, 0, 0, 0, 0, Math.PI * 0.5));
+    earGrp.add(TM.makeBox(0.14, 0.19, 0.22, matCastTurret, sx * 0.19, 0, 0.04));
+    earGrp.add(TM.makeBox(0.11, 0.13, 0.04, matDark, sx * 0.19, 0, 0.15));
+    earGrp.add(TM.makeBox(0.085, 0.095, 0.02, matOpticGreen, sx * 0.19, 0, 0.17));
     tankTurretPivot.add(earGrp);
   }
 
-  // Iconic M48A3 Curved Horseshoe Wrap-Around Bustle Wire-Mesh Stowage Rack (Blueprint Top & Rear Views!)
+  // Iconic M48A3 Curved Horseshoe Wrap-Around Bustle Wire-Mesh Stowage Rack (Hugged tightly to z=-1.76 bustle!)
   const bustleArc = new THREE.Group();
-  bustleArc.position.set(0, 0.62, -1.52);
+  bustleArc.position.set(0, 0.64, -1.24);
   const arcSteps = 8;
-  const arcR = 0.84;
+  const arcR = 0.78;
   for (let ai = 0; ai < arcSteps; ai++) {
-    const a0 = -Math.PI * 0.44 + (ai / arcSteps) * (Math.PI * 0.88);
-    const a1 = -Math.PI * 0.44 + ((ai + 1) / arcSteps) * (Math.PI * 0.88);
+    const a0 = -Math.PI * 0.45 + (ai / arcSteps) * (Math.PI * 0.90);
+    const a1 = -Math.PI * 0.45 + ((ai + 1) / arcSteps) * (Math.PI * 0.90);
     const aM = (a0 + a1) * 0.5;
     const segW = 2 * arcR * Math.sin((a1 - a0) * 0.5) + 0.03;
     const bx = Math.sin(aM) * arcR;
@@ -441,50 +444,43 @@ KK.VehicleBuilder.registerCar("tm_m48_patton", function(ctx) {
     const panel = new THREE.Group();
     panel.position.set(bx, 0, bz);
     panel.rotation.y = -aM;
-    panel.rotation.x = 0.36; // Classic M48A3 upward-tilted bustle basket angle!
-    // Top, mid, bottom tubular frame rails + vertical wire slats
+    panel.rotation.x = 0.34;
     panel.add(TM.makeBox(segW, 0.024, 0.024, matSteelDk, 0,  0.19, 0));
     panel.add(TM.makeBox(segW, 0.018, 0.018, matSteelDk, 0,  0.00, 0));
     panel.add(TM.makeBox(segW, 0.024, 0.024, matSteelDk, 0, -0.19, 0));
     panel.add(TM.makeBox(0.022, 0.39, 0.022, matSteelDk, -segW * 0.48, 0, 0));
     panel.add(TM.makeBox(0.014, 0.38, 0.014, matSteelDk, 0, 0, 0));
-    // Floor mesh shelf tying back into rear bustle wall
-    panel.add(TM.makeBox(segW, 0.018, 0.34, matSteelDk, 0, -0.19, 0.16));
+    panel.add(TM.makeBox(segW, 0.018, 0.32, matSteelDk, 0, -0.19, 0.15));
     bustleArc.add(panel);
   }
-  // Stowage tucked cleanly inside the horseshoe rack (rolled olive tarp & ammo box)
-  bustleArc.add(TM.makeCyl(0.115, 0.115, 0.64, 12, matCanvas, -0.18, 0.02, -0.62, 0, 0, Math.PI * 0.5));
-  bustleArc.add(TM.makeBox(0.28, 0.22, 0.26, matHull, 0.34, 0.02, -0.60));
+  bustleArc.add(TM.makeCyl(0.11, 0.11, 0.58, 12, matCanvas, -0.16, 0.02, -0.58, 0, 0, Math.PI * 0.5));
+  bustleArc.add(TM.makeBox(0.26, 0.21, 0.24, matHull, 0.30, 0.02, -0.56));
   tankTurretPivot.add(bustleArc);
 
   // AUTHENTIC M48A3 MOD B 8-BLOCK VISION-RISER RING + DOMED M1 COMMANDER'S CUPOLA (.50-CAL M2HB!)
   p140RwsPivot = new THREE.Group();
-  p140RwsPivot.position.set(0.32, 0.86, -0.22);
+  p140RwsPivot.position.set(0.28, 0.91, -0.22);
   tankTurretPivot.add(p140RwsPivot);
-  // 1) M48A3 Mod B Armored Vision-Block Riser Ring (8 perimeter periscope blocks around cupola base!)
-  p140RwsPivot.add(TM.makeCyl(0.45, 0.49, 0.16, 16, matCastTurret, 0, 0.08, 0));
+  p140RwsPivot.add(TM.makeCyl(0.44, 0.48, 0.16, 16, matCastTurret, 0, 0.08, 0));
   for (let vb = 0; vb < 8; vb++) {
     const a = (vb / 8) * Math.PI * 2;
     const vGrp = new THREE.Group();
-    vGrp.position.set(Math.sin(a) * 0.45, 0.10, Math.cos(a) * 0.45);
+    vGrp.position.set(Math.sin(a) * 0.44, 0.10, Math.cos(a) * 0.44);
     vGrp.rotation.y = a;
     vGrp.add(TM.makeBox(0.14, 0.10, 0.08, matSteelDk, 0, 0, 0));
     vGrp.add(TM.makeBox(0.10, 0.055, 0.025, matOpticGreen, 0, 0, 0.042));
     p140RwsPivot.add(vGrp);
   }
-  // 2) Iconic Domed M1 Cupola Turret (rounded sloped rear clamshell dome + front .50-cal gun nose!)
-  p140RwsPivot.add(TM.makeCyl(0.38, 0.43, 0.18, 20, matCastTurret, 0, 0.24, 0));
-  const domeGeo = new THREE.SphereGeometry(0.37, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.54);
+  p140RwsPivot.add(TM.makeCyl(0.37, 0.42, 0.18, 20, matCastTurret, 0, 0.24, 0));
+  const domeGeo = new THREE.SphereGeometry(0.36, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.54);
   const domeMesh = new THREE.Mesh(domeGeo, matCastTurret);
   domeMesh.scale.set(0.96, 0.68, 1.18);
   domeMesh.position.set(0, 0.30, -0.05);
   p140RwsPivot.add(domeMesh);
-  // Top cupola periscope sight blister
-  p140RwsPivot.add(TM.makeBox(0.12, 0.10, 0.14, matSteelDk, 0, 0.56, 0.06));
-  p140RwsPivot.add(TM.makeBox(0.08, 0.05, 0.03, matOpticGreen, 0, 0.57, 0.13));
-  // Front armored .50-cal gun-port blister + working M2HB barrel protruding directly from cupola nose!
+  p140RwsPivot.add(TM.makeBox(0.12, 0.10, 0.14, matSteelDk, 0, 0.55, 0.06));
+  p140RwsPivot.add(TM.makeBox(0.08, 0.05, 0.03, matOpticGreen, 0, 0.56, 0.13));
   p140RwsGunPitch = new THREE.Group();
-  p140RwsGunPitch.position.set(0, 0.33, 0.34);
+  p140RwsGunPitch.position.set(0, 0.33, 0.33);
   p140RwsPivot.add(p140RwsGunPitch);
   p140RwsGunPitch.add(TM.makeBox(0.18, 0.15, 0.24, matCastTurret, 0, 0, 0.04));
   p140RwsGunPitch.add(TM.makeCyl(0.042, 0.048, 0.24, 12, matSteelDk, 0, 0, 0.22, Math.PI * 0.5, 0, 0));
@@ -503,22 +499,22 @@ KK.VehicleBuilder.registerCar("tm_m48_patton", function(ctx) {
   p140RwsGunPitch.add(roofMgFlash);
 
   // Loader's Oval Hatch (left roof) + Gunner's M31 Periscope Housing + Twin Rear Whip Antennas
-  tankTurretPivot.add(TM.makeCyl(0.26, 0.29, 0.08, 18, matCastTurret, -0.44, 0.87, -0.22));
-  tankTurretPivot.add(TM.makeCyl(0.22, 0.23, 0.03, 16, matSteelDk, -0.44, 0.92, -0.22));
-  tankTurretPivot.add(TM.makeBox(0.16, 0.13, 0.18, matCastTurret, 0.38, 0.88, 0.66));
-  tankTurretPivot.add(TM.makeBox(0.11, 0.07, 0.03, matOpticGreen, 0.38, 0.89, 0.76));
+  tankTurretPivot.add(TM.makeCyl(0.25, 0.28, 0.08, 18, matCastTurret, -0.46, 0.91, -0.20));
+  tankTurretPivot.add(TM.makeCyl(0.21, 0.22, 0.03, 16, matSteelDk, -0.46, 0.96, -0.20));
+  tankTurretPivot.add(TM.makeBox(0.16, 0.13, 0.18, matCastTurret, 0.36, 0.91, 0.58));
+  tankTurretPivot.add(TM.makeBox(0.11, 0.07, 0.03, matOpticGreen, 0.36, 0.92, 0.68));
 
-  tankTurretPivot.add(TM.makeCyl(0.038, 0.045, 0.14, 10, matSteelDk, -0.62, 0.86, -1.68));
-  tankTurretPivot.add(TM.makeCyl(0.038, 0.045, 0.14, 10, matSteelDk,  0.62, 0.86, -1.68));
-  const ant  = TM.addWhipAntenna(tankTurretPivot, matSteelDk, -0.62, 0.92, -1.68, 2.35);
-  const ant2 = TM.addWhipAntenna(tankTurretPivot, matSteelDk,  0.62, 0.92, -1.68, 2.35);
+  tankTurretPivot.add(TM.makeCyl(0.038, 0.045, 0.14, 10, matSteelDk, -0.64, 0.86, -1.42));
+  tankTurretPivot.add(TM.makeCyl(0.038, 0.045, 0.14, 10, matSteelDk,  0.64, 0.86, -1.42));
+  const ant  = TM.addWhipAntenna(tankTurretPivot, matSteelDk, -0.64, 0.92, -1.42, 2.35);
+  const ant2 = TM.addWhipAntenna(tankTurretPivot, matSteelDk,  0.64, 0.92, -1.42, 2.35);
 
   // =========================================================================
   // 4. 90mm M41 RIFLED GUN w/ ACCORDION-PLEATED CANVAS BELLOWS BOOT,
   //    MANTLET-MOUNTED AN/VSS-1 SEARCHLIGHT, BORE EVACUATOR & HOLLOW T-BRAKE!
   // =========================================================================
   tankGunPitch = new THREE.Group();
-  tankGunPitch.position.set(0, 0.46, 1.48);
+  tankGunPitch.position.set(0, 0.45, 1.44);
   tankTurretPivot.add(tankGunPitch);
   // Heavy sculpted M87A1 cast-steel mantlet housing + bolted canvas retaining frame
   tankGunPitch.add(TM.makeBox(0.84, 0.50, 0.38, matCastTurret, 0, 0, 0.02));
