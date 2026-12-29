@@ -177,9 +177,9 @@ KK.VostokFobSystem = class VostokFobSystem {
       });
     };
 
-    // 2× Allied Point-Defense CIWS on East flank facing Bastion-140
-    addFac({ id: "vostok_ciws_1", kind: "ciws", label: "VOSTOK AK-630M CIWS NORTH", dx: 155, dz: -85, hp: 350, range: 1180 });
-    addFac({ id: "vostok_ciws_2", kind: "ciws", label: "VOSTOK AK-630M CIWS SOUTH", dx: 155, dz: 85, hp: 350, range: 1180 });
+    // 2× Minor Allied Point-Defense CIWS on East flank facing Bastion-140
+    addFac({ id: "vostok_ciws_1", kind: "ciws", label: "VOSTOK AK-630M CIWS NORTH", dx: 155, dz: -85, hp: 220, range: 620 });
+    addFac({ id: "vostok_ciws_2", kind: "ciws", label: "VOSTOK AK-630M CIWS SOUTH", dx: 155, dz: 85, hp: 220, range: 620 });
     // 1× Allied Early-Warning Radar Tower
     addFac({ id: "vostok_radar", kind: "ew_radar", label: "VOSTOK EARLY-WARNING RADAR", dx: 80, dz: -115, hp: 300, range: 6500 });
     // 1× Allied Short-Range SAM Pad
@@ -535,11 +535,11 @@ KK.VostokFobSystem = class VostokFobSystem {
           }
           if (target) {
             f._burstCount = (f._burstCount || 0) + 1;
-            if (f._burstCount >= 10) {
+            if (f._burstCount >= 6) {
               f._burstCount = 0;
-              f.fireCd = 2.4; // Realistic AK-630M barrel cooling / belt cycle pause (can be saturated by Overmind salvos!)
+              f.fireCd = 3.8; // Minor point-defense CIWS overheats quickly under saturation!
             } else {
-              f.fireCd = 0.24;
+              f.fireCd = 0.42;
             }
             const dx = target.gx - f.gx, dy = target.gy - (f.gy + 4.4), dz = target.gz - f.gz;
             f.yaw = Math.atan2(dx, dz);
@@ -549,14 +549,14 @@ KK.VostokFobSystem = class VostokFobSystem {
             if (game.audio && game.audio.playKPVTShot) game.audio.playKPVTShot(30, bestD);
 
             if (tgtKind === "kamikaze") {
-              target.hp -= 22;
+              target.hp -= 14;
               if (target.hp <= 0) {
                 target.dead = true;
                 if (game.particles) game.particles.emitCrashBurst(target.gx, target.gy, target.gz, 2.2, "rock", "clear");
                 if (game.ui) game.ui.toast("🛡️ VOSTOK CIWS SHOT DOWN INCOMING GERAN-140 KAMIKAZE!");
                 if (fort.brain && fort.brain.recordVostokIntercept) fort.brain.recordVostokIntercept("ciws", game);
               }
-            } else if (tgtKind === "shell" && Math.random() < 0.38) {
+            } else if (tgtKind === "shell" && Math.random() < 0.16) {
               // Mid-air shell intercept! Return mesh to Bastion shell pool
               const idx = fort.activeShells.indexOf(target);
               if (idx !== -1) {
