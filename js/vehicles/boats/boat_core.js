@@ -402,9 +402,9 @@ KK.BoatManager = class BoatManager {
     const c = Math.cos(yaw), s = Math.sin(yaw);
     // Exact front lip of each port's pier deck, plus generous deep-water offshore clearance so ships never ground!
     const pierLipZ = (pt.islandId === 2) ? 52.0 : ((pt.islandId === 4) ? 30.0 : ((pt.islandId === 1) ? 36.0 : ((pt.islandId === 5) ? 34.0 : 38.0)));
-    if (boatSpec && (boatSpec.id === "marat" || boatSpec.id === "sovetsky_soyuz")) {
-      // 184m–269m Capital Battleships launch well offshore in deep open water facing out to sea!
-      const centerZ = pierLipZ + (boatSpec.id === "sovetsky_soyuz" ? 260.0 : 195.0);
+    if (boatSpec && (boatSpec.id === "marat" || boatSpec.id === "sovetsky_soyuz" || boatSpec.id === "cruiser_atlant")) {
+      // 184m–269m Capital Warships launch well offshore in deep open water facing out to sea!
+      const centerZ = pierLipZ + (boatSpec.id === "sovetsky_soyuz" ? 260.0 : 205.0);
       return { x: pt.x + centerZ * s, z: pt.z + centerZ * c, yaw: yaw };
     }
     if (boatSpec && (boatSpec.id === "liberty" || boatSpec.id === "lun_ekranoplan")) {
@@ -1824,15 +1824,16 @@ KK.BoatManager = class BoatManager {
         b.turretAlignErrDeg = Math.round(maxAlignErr * 180 / Math.PI);
       }
 
-      // Liberty Ship & Soviet Battleships authentic coal/oil funnel smoke plumes when underway!
-      if ((b.id === "liberty" || b.id === "marat" || b.id === "sovetsky_soyuz") && particles && !b.anchored && b.mesh.visible) {
+      // Liberty Ship, Soviet Battleships & Atlant-140 Cruiser authentic funnel exhaust plumes when underway!
+      if ((b.id === "liberty" || b.id === "marat" || b.id === "sovetsky_soyuz" || b.id === "cruiser_atlant") && particles && !b.anchored && b.mesh.visible) {
         b._smokeCd = (b._smokeCd || 0) - dt;
         if (b._smokeCd <= 0) {
           b._smokeCd = 0.16;
           const th = Math.abs(throttle) + 0.25;
           const stacks = b.id === "sovetsky_soyuz"
             ? [[0, 33.2, 6.6], [0, 33.2, -23.4]]
-            : (b.id === "marat" ? [[0, 25.0, 17.8], [0, 25.4, -7.5]] : [[0, 19.8, -5.8]]);
+            : (b.id === "marat" ? [[0, 25.0, 17.8], [0, 25.4, -7.5]]
+              : (b.id === "cruiser_atlant" ? [[0, 20.6, -7.5], [0, 20.2, -18.5]] : [[0, 19.8, -5.8]]));
           for (const [fx, fy, fz] of stacks) {
             this.boatLocalToWorld(b, fx, fy, fz, this._tmpV);
             const sz = b.id === "sovetsky_soyuz" ? (4.4 + th * 2.4) : (b.id === "marat" ? (3.2 + th * 1.8) : (2.2 + th * 1.4));

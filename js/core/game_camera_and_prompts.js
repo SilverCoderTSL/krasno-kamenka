@@ -396,12 +396,13 @@ Object.assign(KK.Game.prototype, {
         // MODE 1: WORKING FIRST-PERSON BRIDGE HELM OR WAR THUNDER NAVAL DIRECTOR BINOCULARS!
         const hl = (b.id === "sovetsky_soyuz") ? { x: 0, y: navSight ? 38.5 : 29.8, z: 33.4 }
           : (b.id === "marat" ? { x: 0, y: navSight ? 29.0 : 20.9, z: 35.6 }
+          : (b.id === "cruiser_atlant" ? { x: 0, y: navSight ? 28.5 : 19.4, z: 24.5 }
           : (b.id === "lun_ekranoplan" ? { x: 0, y: navSight ? 10.5 : 7.8, z: 24.5 }
           : (b.id === "liberty" ? { x: 0, y: navSight ? 16.5 : 12.75, z: 2.35 }
           : (b.id === "zubr" ? { x: 7.8, y: navSight ? 12.2 : 9.85, z: 8.6 }
           : (b.id === "serna" ? { x: 0, y: navSight ? 6.8 : 4.90, z: -10.4 }
           : (b.id === "patrol" ? { x: 0, y: navSight ? 4.8 : 3.22, z: 2.8 }
-          : { x: 0, y: 1.55, z: -0.5 }))))));
+          : { x: 0, y: 1.55, z: -0.5 })))))));
         const eyeW = this.boats.boatLocalToWorld(b, hl.x, hl.y, hl.z);
         const eyeL = this.world.toLocal(eyeW.x, eyeW.y, eyeW.z, this._tmpBoatEye);
         const lookYaw = b.yaw + this.camOrbitYaw;

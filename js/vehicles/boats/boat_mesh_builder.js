@@ -186,7 +186,7 @@ Object.assign(KK.BoatManager.prototype, {
 
     // v32.11.2 HIGH-FPS DRAW-CALL BATCHING: Collapse 600+ battleship/Liberty static meshes into ~13 draw calls
     // and each moving turret's 30+ sub-meshes into ~4 draw calls — 100% identical visuals at locked 60+ FPS!
-    if (boatId === "sovetsky_soyuz" || boatId === "marat" || boatId === "liberty") {
+    if (boatId === "sovetsky_soyuz" || boatId === "marat" || boatId === "cruiser_atlant" || boatId === "liberty") {
       const extSkip = new Set();
       for (const r of radars) if (r) extSkip.add(r);
       if (helmWheel) extSkip.add(helmWheel);
@@ -258,9 +258,9 @@ Object.assign(KK.BoatManager.prototype, {
     const nComp = sp.compartments || 3;
     const compLen = (L * 0.78) / nComp;
     const startZ = (L * 0.39);
-    const isBB = (boatId === "marat" || boatId === "sovetsky_soyuz");
+    const isBB = (boatId === "marat" || boatId === "sovetsky_soyuz" || boatId === "cruiser_atlant");
     const baseY = isBB ? -0.8 : (boatId === "liberty" ? 0.2 : (boatId === "zubr" ? 0.5 : -0.4));
-    const compH = boatId === "sovetsky_soyuz" ? 7.2 : (boatId === "marat" ? 5.6 : (boatId === "liberty" ? 4.2 : (boatId === "zubr" ? 2.2 : 1.4)));
+    const compH = boatId === "sovetsky_soyuz" ? 7.2 : ((boatId === "marat" || boatId === "cruiser_atlant") ? 5.6 : (boatId === "liberty" ? 4.2 : (boatId === "zubr" ? 2.2 : 1.4)));
 
     // 1. Transverse Watertight Bulkheads & Dynamic Rising Compartment Floodwater Volumes!
     for (let ci = 0; ci < nComp; ci++) {
@@ -281,16 +281,17 @@ Object.assign(KK.BoatManager.prototype, {
       xrayFloodMeshes.push(fMesh);
     }
 
-    if (boatId === "marat" || boatId === "sovetsky_soyuz") {
-      // MUSEUM-GRADE SOVIET BATTLESHIP CUTAWAY X-RAY (v32.10.2):
-      // Multi-Deck Barbettes, Brass 305mm/406mm AP Shell Racks, Propellant Magazines, Animated Hoists,
-      // Boiler Rooms + Steam-Header Pipes + Funnel Uptakes, Geared Turbines, Reduction Gearboxes & Plotting Room!
+    if (boatId === "marat" || boatId === "sovetsky_soyuz" || boatId === "cruiser_atlant") {
+      // MUSEUM-GRADE SOVIET CAPITAL WARSHIP CUTAWAY X-RAY (v32.10.2):
+      // Multi-Deck Barbettes, Shell/VLS Missile Magazines, Animated Hoists,
+      // Boiler/Gas-Turbine Rooms + Uptakes, Geared Turbines, Reduction Gearboxes & CIC Plotting Room!
       const isSoyuz = (boatId === "sovetsky_soyuz");
+      const isAtlant = (boatId === "cruiser_atlant");
       const mBrassShell = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0x92400e, emissiveIntensity: 0.45, roughness: 0.3, metalness: 0.8 });
       const mCopperPipe = new THREE.MeshStandardMaterial({ color: 0xe07a5f, emissive: 0x7c2d12, emissiveIntensity: 0.35, roughness: 0.4, metalness: 0.7 });
       const mPlotCyan   = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 });
-      const turretZs = isSoyuz ? [80.0, 55.0, -74.0] : [55.0, 11.0, -26.0, -64.0];
-      const magR = isSoyuz ? 6.2 : 4.4;
+      const turretZs = isSoyuz ? [80.0, 55.0, -74.0] : (isAtlant ? [60.0, -37.0] : [55.0, 11.0, -26.0, -64.0]);
+      const magR = isSoyuz ? 6.2 : (isAtlant ? 3.8 : 4.4);
 
       // 1. Armored Turret Barbettes, Stacked Brass AP Shell Handling Rooms, Silk Powder Magazines & Animated Shell Hoists!
       for (let ti = 0; ti < turretZs.length; ti++) {
