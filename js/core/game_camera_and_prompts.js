@@ -554,8 +554,8 @@ Object.assign(KK.Game.prototype, {
     const aVid = this.vehicle.vState.vehicleId;
     const _camCaps = KK.getVehicleCaps ? KK.getVehicleCaps(aVid) : null;
     const isShilkaAim = (aVid === "shilka" || !!(_camCaps && _camCaps.isAaVehicle));
-    const isTankAim = (!isShilkaAim && (aVid === "t72" || aVid === "harimau" || !!(this.vehicle && this.vehicle.spec && (this.vehicle.spec.isSchreckensfurst || this.vehicle.spec.isTonkMuseum))));
-    const isBm21Aim = (aVid === "bm21");
+    const isTankAim = (!isShilkaAim && (aVid === "t72" || aVid === "harimau" || aVid === "spg_koalitsiya" || !!(this.vehicle && this.vehicle.spec && (this.vehicle.spec.isSchreckensfurst || this.vehicle.spec.isTonkMuseum))));
+    const isBm21Aim = (aVid === "bm21" || aVid === "tos1a");
     const aimingGunner = (!this.onFoot && !this.ridingWithPeerId && !this.ui.activeModal && this.mouseAimHeld &&
                           (isTankAim || isBm21Aim || isShilkaAim || aVid === "komodo_turret" || aVid === "komodo_std" || aVid === "humvee_turret" || (aVid === "btr80" && !!this.vehicle.vState.upgrades.btrTurret)));
     const speedFovBoost = Math.min(14, Math.max(0, ((this.vehicle.speedKmh || 0) - 85) / 11));
@@ -588,6 +588,8 @@ Object.assign(KK.Game.prototype, {
       else if (aVid === "pzkpfw_kingtiger_m") opticLocal = rotTur(0, 1.92, 0.08, -0.58, 1.60, 2.10);
       else if (aVid === "pzkpfw_140_2")       opticLocal = rotTur(0, 2.02, 0.12, -0.96, 1.38, 2.65);
       else if (aVid === "pzkpfw_140a4")       opticLocal = rotTur(0, 1.80, -0.45, -0.58, 1.06, 2.25);
+      else if (aVid === "spg_koalitsiya")     opticLocal = rotTur(0, 1.44, -0.42, -0.86, 2.18, 2.35);
+      else if (aVid === "tos1a")              opticLocal = rotTur(0, 1.44,  0.06, -0.92, 1.86, 2.25);
       else if (aVid === "pantsir_dev")        opticLocal = rotTur(0, 1.62, -2.15,  0.72, 2.15, 1.75);
       else if (aVid === "megacruiser_sam")    opticLocal = rotTur(0, 2.04, -1.26,  0.00, 0.96, 0.95);
       else if (aVid === "tm_m42_duster")      opticLocal = rotTur(0, 1.50,  0.10,  0.00, 1.06, 1.08);

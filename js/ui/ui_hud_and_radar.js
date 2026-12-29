@@ -1068,7 +1068,7 @@ Object.assign(KK.UIManager.prototype, {
     // DEDICATED BOTTOM-RIGHT MILITARY / TANK INTERFACE (inside #hud-dash) & STANDALONE ON-FOOT PANEL (#hud-foot-panel)
     const vid = vs.vehicleId;
     const isFootGun = !!(game.onFoot && !game.ridingWithPeerId);
-    const isMil = !game.onFoot && (vid === "t72" || vid === "harimau" || !!(game.vehicle && game.vehicle.spec && (game.vehicle.spec.isSchreckensfurst || game.vehicle.spec.isTonkMuseum || game.vehicle.spec.isAaVehicle)) || vid === "bm21" || vid === "shilka" || (vid === "btr80" && !!vs.upgrades.btrTurret));
+    const isMil = !game.onFoot && (vid === "t72" || vid === "harimau" || vid === "spg_koalitsiya" || vid === "tos1a" || !!(game.vehicle && game.vehicle.spec && (game.vehicle.spec.isSchreckensfurst || game.vehicle.spec.isTonkMuseum || game.vehicle.spec.isAaVehicle)) || vid === "bm21" || vid === "shilka" || (vid === "btr80" && !!vs.upgrades.btrTurret));
     setCls("hud-military-panel", "hidden", !isMil);
     if (isFootGun && !game.photoMode) {
       const para = game.playerParachute;
@@ -1224,6 +1224,21 @@ Object.assign(KK.UIManager.prototype, {
           </div>
           <div class="mil-chips">${shells.map(([n, id, nm, cnt]) => `<span class="mil-chip clickable ${curSh === id ? "active" : ""}" onclick="window.__GAME__ && window.__GAME__.selectTankShellSlot(${n})">${nm} <b>${cnt}</b></span>`).join("")}</div>
           <div class="mil-sub">[R] Shell • Coax ${tmSp.coaxCaliberMm || 7.62}mm: <b>${vs.t72CoaxAmmo || 0}</b> • Smoke [G]: <b>${vs.t72SmokeCharges || 0}</b> • <b>${optLbl}</b></div>`;
+      } else if (vid === "spg_koalitsiya") {
+        const ind = game.indirectFire;
+        const deployed = !!(ind && ind.spgDeployed);
+        const sType = (ind && ind.spgShellType) ? ind.spgShellType.toUpperCase() : "HE-FRAG";
+        const sCnt = (typeof vs.spgShells === "number") ? vs.spgShells : 32;
+        htmlM = `
+          <div class="mil-row-top"><span class="mil-title" style="color:#f59e0b;">2S35 KOALITSIYA-SV 152mm</span>${lockPill}</div>
+          <div class="mil-chips"><span class="mil-chip active">152mm <b>${sCnt}/32</b></span><span class="mil-chip">${sType} [R]</span><span class="mil-chip ${deployed ? "active" : ""}">${deployed ? "SPADES LOCKED" : "MOBILE"} [V]</span></div>
+          <div class="mil-sub">[V] Deploy Spades • [R] Shell Type • [LMB] Fire 152mm</div>`;
+      } else if (vid === "tos1a") {
+        const fm = vs.bm21FireMode === "salvo" ? "8-ROCKET SALVO" : "SINGLE SHOT";
+        htmlM = `
+          <div class="mil-row-top"><span class="mil-title" style="color:#ff6a1a;">TOS-1A SOLNTSEPYOK 220mm</span>${lockPill}</div>
+          <div class="mil-chips"><span class="mil-chip active">THERMOBARIC <b>${vs.bm21Rockets || 0}/24</b></span><span class="mil-chip">${fm} [R]</span></div>
+          <div class="mil-sub">[R] Toggle Salvo • [LMB] Launch 220mm Thermobaric</div>`;
       } else if (vid === "bm21") {
         const fm = vs.bm21FireMode === "salvo" ? "10-ROCKET SALVO" : "SINGLE SHOT";
         htmlM = `

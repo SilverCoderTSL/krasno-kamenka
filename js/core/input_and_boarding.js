@@ -35,8 +35,8 @@ Object.assign(KK.Game.prototype, {
       const inGroundVeh = !this.onFoot && !this.ridingWithPeerId && !(this.planes && this.planes.activePlane) && !(this.boats && this.boats.activeBoat);
       const isP140 = (inGroundVeh && !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst));
       const isTm = (inGroundVeh && !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isTonkMuseum));
-      const isT72 = (inGroundVeh && (vid === "t72" || vid === "harimau" || isP140 || isTm));
-      const isBm21 = (inGroundVeh && vid === "bm21");
+      const isT72 = (inGroundVeh && (vid === "t72" || vid === "harimau" || vid === "spg_koalitsiya" || isP140 || isTm));
+      const isBm21 = (inGroundVeh && (vid === "bm21" || vid === "tos1a"));
       const _aaCapM = KK.getVehicleCapabilities ? KK.getVehicleCapabilities(vid) : null;
       const isShilka = (inGroundVeh && (vid === "shilka" || !!(_aaCapM && _aaCapM.isAaVehicle)));
       const isArmedBtr = (inGroundVeh && (vid === "komodo_turret" || vid === "komodo_std" || vid === "humvee_turret" || (vid === "btr80" && !!this.vehicle.vState.upgrades.btrTurret)));

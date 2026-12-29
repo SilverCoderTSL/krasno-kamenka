@@ -348,6 +348,11 @@ KK.VehicleBuilder.registerCar("t72", function(ctx) {
 
     if (!chassis.userData.extraShellMats) chassis.userData.extraShellMats = [];
     chassis.userData.extraShellMats.push(matCamo, matERA, matArmorDk, matERA5, matSteel, matRubber, matDecal);
+    ctx._t72Mats = {
+      matCamo, matERA, matArmorDk, matERA5, matSteel, matRubber,
+      matTrack, matGrouser, matOpticGl, matIRLens, matCopper, matBoreDark,
+      castBump, camoTex, eraTex
+    };
 
     // =========================================================================
     // 3. LOW-SLUNG 6.86m HULL + GLACIS KONTAKT-1 BRICKS + V-WAVEBREAKER

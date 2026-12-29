@@ -1859,8 +1859,8 @@ Object.assign(KK.Game.prototype, {
     const _curCaps = KK.getVehicleCapabilities ? KK.getVehicleCapabilities(curVid) : null;
     const inGroundArmedNow = !this.onFoot && !this.ridingWithPeerId && !modalOpen && !activePlaneNow && !activeBoatNow;
     const isTmTank = !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isTonkMuseum);
-    const isT72 = (inGroundArmedNow && (curVid === "t72" || curVid === "harimau" || isTmTank || !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst)));
-    const isBm21 = (inGroundArmedNow && curVid === "bm21");
+    const isT72 = (inGroundArmedNow && (curVid === "t72" || curVid === "harimau" || curVid === "spg_koalitsiya" || isTmTank || !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst)));
+    const isBm21 = (inGroundArmedNow && (curVid === "bm21" || curVid === "tos1a"));
     const isShilka = (inGroundArmedNow && (curVid === "shilka" || !!(_curCaps && _curCaps.isAaVehicle)));
     const isArmedBtr = (inGroundArmedNow && (curVid === "komodo_turret" || curVid === "komodo_std" || curVid === "humvee_turret" || (curVid === "btr80" && !!this.vehicle.vState.upgrades.btrTurret)));
     const isArmed = isT72 || isBm21 || isShilka || isArmedBtr;
@@ -1870,7 +1870,7 @@ Object.assign(KK.Game.prototype, {
     const hasOpticNow = !this.onFoot && !this.ridingWithPeerId && (
       (activePlaneNow && activePlaneNow.spec && activePlaneNow.spec.military) ||
       (!inBoatHelm && (
-        curVid === "t72" || curVid === "harimau" || curVid === "komodo_recon" || curVid === "komodo_turret" || curVid === "humvee_recon" || curVid === "humvee_turret" ||
+        curVid === "t72" || curVid === "harimau" || curVid === "spg_koalitsiya" || curVid === "tos1a" || curVid === "komodo_recon" || curVid === "komodo_turret" || curVid === "humvee_recon" || curVid === "humvee_turret" ||
         curVid === "shilka" || curVid === "pantsir_dev" || curVid === "megacruiser_sam" || !!(this.vehicle && this.vehicle.spec && (this.vehicle.spec.isSchreckensfurst || (this.vehicle.spec.isTonkMuseum && this.vehicle.spec.nvdMode))) ||
         (curVid === "btr80" && !!this.vehicle.vState.upgrades.btrTurret)
       ))
@@ -1904,11 +1904,11 @@ Object.assign(KK.Game.prototype, {
         this.barrelSmokeCd = 0.085;
         const vidS = this.vehicle.vState.vehicleId;
         const smkInt = Math.min(1.0, this.barrelSmokeTimer / 3.5);
-        if (vidS === "t72" || vidS === "harimau" || isTmTank || vidS === "komodo_turret" || vidS === "komodo_std" || vidS === "humvee_turret" || !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) || vidS === "bm21" || isShilka || (vidS === "btr80" && this.vehicle.vState.upgrades.btrTurret)) {
+        if (vidS === "t72" || vidS === "harimau" || vidS === "spg_koalitsiya" || vidS === "tos1a" || isTmTank || vidS === "komodo_turret" || vidS === "komodo_std" || vidS === "humvee_turret" || !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) || vidS === "bm21" || isShilka || (vidS === "btr80" && this.vehicle.vState.upgrades.btrTurret)) {
           const mzS = this._getActiveMuzzleTransform();
           const dW = mzS.dirWorld;
           this.particles.emitBarrelSmoke(mzS.tipWorld.x, mzS.tipWorld.y, mzS.tipWorld.z, dW.x, dW.y, dW.z, smkInt);
-          if ((vidS === "t72" || vidS === "harimau" || isTmTank || !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst)) && Math.random() < 0.65) {
+          if ((vidS === "t72" || vidS === "harimau" || vidS === "spg_koalitsiya" || isTmTank || !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst)) && Math.random() < 0.65) {
             this.particles.emitBarrelSmoke(mzS.evacWorld.x, mzS.evacWorld.y, mzS.evacWorld.z, dW.x * 0.25, 0.65, dW.z * 0.25, smkInt * 0.85);
           }
         }
@@ -1920,8 +1920,8 @@ Object.assign(KK.Game.prototype, {
       const is140T = !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst);
       const isModTank = (is140T || curVid === "harimau" || (isTmTank && !!(this.vehicle.spec && this.vehicle.spec.hasFcs)));
       const fcsActive = !!(this.fcsLaserOn && (isModTank || curVid === "t72"));
-      const minP = isModTank ? -0.175 : (curVid === "t72" ? -0.12 : (isBm21 ? -0.06 : -0.14));
-      const maxP = (_curCaps && _curCaps.isAaVehicle) ? (_curCaps.maxPitch || 1.48) : (isModTank ? (_curCaps && _curCaps.maxPitch ? _curCaps.maxPitch : 0.38) : (curVid === "t72" ? 0.35 : (isBm21 ? 0.76 : 0.55)));
+      const minP = (_curCaps && typeof _curCaps.minPitch === "number") ? _curCaps.minPitch : (isModTank ? -0.175 : (curVid === "t72" ? -0.12 : (isBm21 ? -0.06 : -0.14)));
+      const maxP = (_curCaps && typeof _curCaps.maxPitch === "number") ? _curCaps.maxPitch : (isModTank ? 0.38 : (curVid === "t72" ? 0.35 : (isBm21 ? 0.76 : 0.55)));
       const invQuat = this._tmpInvQuat.copy(this.vehicle.quat).invert();
 
       if (this.turretFrozen && fcsActive) {
