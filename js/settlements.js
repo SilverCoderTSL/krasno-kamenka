@@ -184,10 +184,10 @@ KK.SettlementBuilder = {
     if (key === "tropical") {
       cfg = {
         key,
-        wallMat:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("bamboo", "#c49a6c", "#b08454", "#6e4e2e", 3, 2), roughness: 0.86 }),
-        roofMat:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("terracotta_tile", "#b84a2c", "#9e3b20", "#5e2212", 4, 3), roughness: 0.78 }),
-        armWall:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("wood_planks", "#6b442a", "#58351e", "#2d1a0e", 3, 2), roughness: 0.88 }),
-        motelWall:new THREE.MeshLambertMaterial({ map: this._makeArchTex("adobe", "#f0e2c6", "#e3cfa8", "#14919b", 3, 1), roughness: 0.84 }),
+        wallMat:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("bamboo", "#c49a6c", "#b08454", "#6e4e2e", 3, 2) }),
+        roofMat:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("terracotta_tile", "#b84a2c", "#9e3b20", "#5e2212", 4, 3) }),
+        armWall:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("wood_planks", "#6b442a", "#58351e", "#2d1a0e", 3, 2) }),
+        motelWall:new THREE.MeshLambertMaterial({ map: this._makeArchTex("adobe", "#f0e2c6", "#e3cfa8", "#14919b", 3, 1) }),
         trimMat:  new THREE.MeshLambertMaterial({ color: 0x0d9488 }),
         canopyMat:new THREE.MeshLambertMaterial({ color: 0x0f766e }),
         canStripe:new THREE.MeshLambertMaterial({ color: 0xf59e0b }),
@@ -202,10 +202,10 @@ KK.SettlementBuilder = {
     } else if (key === "savanna") {
       cfg = {
         key,
-        wallMat:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("titanium_lux", "#e5dcc5", "#d9ccb0", "#b89642", 3, 2), roughness: 0.36, metalness: 0.25 }),
-        roofMat:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("titanium_lux", "#c5d1db", "#aebcc8", "#00b4d8", 3, 2), roughness: 0.28, metalness: 0.55 }),
-        armWall:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("titanium_lux", "#242c38", "#1a202a", "#00e5ff", 3, 2), roughness: 0.35, metalness: 0.5 }),
-        motelWall:new THREE.MeshLambertMaterial({ map: this._makeArchTex("titanium_lux", "#f2e8d5", "#e6d7ba", "#d4af37", 4, 2), roughness: 0.38, metalness: 0.2 }),
+        wallMat:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("titanium_lux", "#e5dcc5", "#d9ccb0", "#b89642", 3, 2) }),
+        roofMat:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("titanium_lux", "#c5d1db", "#aebcc8", "#00b4d8", 3, 2) }),
+        armWall:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("titanium_lux", "#242c38", "#1a202a", "#00e5ff", 3, 2) }),
+        motelWall:new THREE.MeshLambertMaterial({ map: this._makeArchTex("titanium_lux", "#f2e8d5", "#e6d7ba", "#d4af37", 4, 2) }),
         trimMat:  new THREE.MeshLambertMaterial({ color: 0xd4af37 }),
         canopyMat:new THREE.MeshLambertMaterial({ color: 0xe2e8f0 }),
         canStripe:new THREE.MeshBasicMaterial({ color: 0x00f0ff }),
@@ -220,10 +220,10 @@ KK.SettlementBuilder = {
     } else if (key === "arctic") {
       cfg = {
         key,
-        wallMat:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("corrugated", "#64829c", "#526e87", "#364b5e", 4, 2), roughness: 0.55, metalness: 0.45 }),
+        wallMat:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("corrugated", "#64829c", "#526e87", "#364b5e", 4, 2) }),
         roofMat:  new THREE.MeshLambertMaterial({ color: 0xe6f0f7 }),
-        armWall:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("corrugated", "#3c4b59", "#2e3b47", "#1e2730", 4, 2), roughness: 0.58, metalness: 0.5 }),
-        motelWall:new THREE.MeshLambertMaterial({ map: this._makeArchTex("corrugated", "#d95d2b", "#bf4b1e", "#7a2c0f", 4, 2), roughness: 0.60, metalness: 0.35 }),
+        armWall:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("corrugated", "#3c4b59", "#2e3b47", "#1e2730", 4, 2) }),
+        motelWall:new THREE.MeshLambertMaterial({ map: this._makeArchTex("corrugated", "#d95d2b", "#bf4b1e", "#7a2c0f", 4, 2) }),
         trimMat:  new THREE.MeshLambertMaterial({ color: 0xf97316 }),
         canopyMat:new THREE.MeshLambertMaterial({ color: 0x1e3a5f }),
         canStripe:new THREE.MeshLambertMaterial({ color: 0xf97316 }),
@@ -238,10 +238,10 @@ KK.SettlementBuilder = {
     } else if (key === "radioactive") {
       cfg = {
         key,
-        wallMat:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("hazard_concrete", "#5c6258", "#4a5046", "#2f342d", 3, 1), roughness: 0.92 }),
-        roofMat:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("corrugated", "#5a3d2b", "#452d1f", "#291a12", 4, 2), roughness: 0.85, metalness: 0.38 }),
-        armWall:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("hazard_concrete", "#484d42", "#383d33", "#232620", 2, 1), roughness: 0.92 }),
-        motelWall:new THREE.MeshLambertMaterial({ map: this._makeArchTex("concrete_panel", "#6b7064", "#555a4f", "#32362e", 3, 2), roughness: 0.90 }),
+        wallMat:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("hazard_concrete", "#5c6258", "#4a5046", "#2f342d", 3, 1) }),
+        roofMat:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("corrugated", "#5a3d2b", "#452d1f", "#291a12", 4, 2) }),
+        armWall:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("hazard_concrete", "#484d42", "#383d33", "#232620", 2, 1) }),
+        motelWall:new THREE.MeshLambertMaterial({ map: this._makeArchTex("concrete_panel", "#6b7064", "#555a4f", "#32362e", 3, 2) }),
         trimMat:  new THREE.MeshLambertMaterial({ color: 0x84cc16 }),
         canopyMat:new THREE.MeshLambertMaterial({ color: 0x4b5244 }),
         canStripe:new THREE.MeshBasicMaterial({ color: 0xbef264 }),
@@ -256,10 +256,10 @@ KK.SettlementBuilder = {
     } else if (key === "desert") {
       cfg = {
         key,
-        wallMat:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("adobe", "#d49a6a", "#c28452", "#8f542e", 3, 2), roughness: 0.90 }),
-        roofMat:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("terracotta_tile", "#9e4a2b", "#873c20", "#522211", 3, 2), roughness: 0.82 }),
-        armWall:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("adobe", "#b56942", "#9e5632", "#6b361c", 3, 2), roughness: 0.90 }),
-        motelWall:new THREE.MeshLambertMaterial({ map: this._makeArchTex("adobe", "#e6be94", "#d6aa7e", "#a86438", 4, 2), roughness: 0.88 }),
+        wallMat:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("adobe", "#d49a6a", "#c28452", "#8f542e", 3, 2) }),
+        roofMat:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("terracotta_tile", "#9e4a2b", "#873c20", "#522211", 3, 2) }),
+        armWall:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("adobe", "#b56942", "#9e5632", "#6b361c", 3, 2) }),
+        motelWall:new THREE.MeshLambertMaterial({ map: this._makeArchTex("adobe", "#e6be94", "#d6aa7e", "#a86438", 4, 2) }),
         trimMat:  new THREE.MeshLambertMaterial({ color: 0xc2410c }),
         canopyMat:new THREE.MeshLambertMaterial({ color: 0xd97706 }),
         canStripe:new THREE.MeshLambertMaterial({ color: 0x991b1b }),
@@ -274,10 +274,10 @@ KK.SettlementBuilder = {
     } else if (key === "taiga") {
       cfg = {
         key,
-        wallMat:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("wood_planks", "#7a5230", "#684426", "#3d2614", 3, 2), roughness: 0.92 }),
-        roofMat:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("corrugated", "#2f4f3e", "#243d30", "#16261d", 4, 2), roughness: 0.72, metalness: 0.3 }),
-        armWall:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("wood_planks", "#5c3d24", "#4a301b", "#29190d", 3, 2), roughness: 0.92 }),
-        motelWall:new THREE.MeshLambertMaterial({ map: this._makeArchTex("wood_planks", "#8c613b", "#78502e", "#452c17", 4, 2), roughness: 0.90 }),
+        wallMat:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("wood_planks", "#7a5230", "#684426", "#3d2614", 3, 2) }),
+        roofMat:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("corrugated", "#2f4f3e", "#243d30", "#16261d", 4, 2) }),
+        armWall:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("wood_planks", "#5c3d24", "#4a301b", "#29190d", 3, 2) }),
+        motelWall:new THREE.MeshLambertMaterial({ map: this._makeArchTex("wood_planks", "#8c613b", "#78502e", "#452c17", 4, 2) }),
         trimMat:  new THREE.MeshLambertMaterial({ color: 0x2f6b47 }),
         canopyMat:new THREE.MeshLambertMaterial({ color: 0x26593a }),
         canStripe:new THREE.MeshLambertMaterial({ color: 0xeab308 }),
@@ -292,10 +292,10 @@ KK.SettlementBuilder = {
     } else {
       cfg = {
         key: "soviet",
-        wallMat:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("concrete_panel", "#8a8f8c", "#787d7a", "#4d524f", 3, 2), roughness: 0.90 }),
-        roofMat:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("corrugated", "#545b63", "#444a52", "#2b3036", 4, 2), roughness: 0.72, metalness: 0.35 }),
-        armWall:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("brick", "#8a4636", "#75382a", "#4f2a20", 3, 2), roughness: 0.90 }),
-        motelWall:new THREE.MeshLambertMaterial({ map: this._makeArchTex("concrete_panel", "#cfc4b0", "#bfb39d", "#7a7060", 4, 2), roughness: 0.88 }),
+        wallMat:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("concrete_panel", "#8a8f8c", "#787d7a", "#4d524f", 3, 2) }),
+        roofMat:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("corrugated", "#545b63", "#444a52", "#2b3036", 4, 2) }),
+        armWall:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("brick", "#8a4636", "#75382a", "#4f2a20", 3, 2) }),
+        motelWall:new THREE.MeshLambertMaterial({ map: this._makeArchTex("concrete_panel", "#cfc4b0", "#bfb39d", "#7a7060", 4, 2) }),
         trimMat:  new THREE.MeshLambertMaterial({ color: 0xb91c1c }),
         canopyMat:new THREE.MeshLambertMaterial({ color: 0xdba018 }),
         canStripe:new THREE.MeshLambertMaterial({ color: 0xb52b2b }),
@@ -970,7 +970,7 @@ KK.SettlementBuilder = {
       const [px, pz, ry] = parkedPos[pi];
       const pc = new THREE.Group();
       pc.position.set(px, 0, pz); pc.rotation.y = ry;
-      const cMat = new THREE.MeshLambertMaterial({ color: carCols[(town.id + pi) % carCols.length], roughness: 0.65 });
+      const cMat = new THREE.MeshLambertMaterial({ color: carCols[(town.id + pi) % carCols.length] });
       const b1 = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.62, 4.05), cMat);
       b1.position.y = 0.62; b1.castShadow = true; pc.add(b1);
       const b2 = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.54, 1.95), cMat);

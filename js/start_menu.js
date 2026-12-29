@@ -852,7 +852,7 @@ KK.StartMenu = class StartMenu {
       scene.add(backBounceLight);
       this._stageBackBounce = backBounceLight;
     } else {
-      const dummyLt = { color: { setHex() {} }, intensity: 0 };
+      const dummyLt = { color: new THREE.Color(), intensity: 0 };
       this._stageOverheadLight = dummyLt;
       this._stageAccentLight = dummyLt;
       this._stageBackBounce = dummyLt;
