@@ -153,6 +153,12 @@ Object.assign(KK.Game.prototype, {
     if (id === "t72") {
       return { front: (hasK5 ? 560 : 460) + sturmAdd, turret: (hasK5 ? 640 : 540) + sturmAdd, turretFront: (hasK5 ? 640 : 540) + sturmAdd, turretSide: (hasK5 ? 240 : 190) + sturmAdd * 0.5, turretRear: 95, sideFront: 120 + sturmAdd * 0.4, sideRear: 80, rear: 50, roof: 45, belly: 35, hasEra: hasK5 || hasSturm };
     }
+    if (id === "spg_koalitsiya") {
+      return { front: 460, turret: 165, turretFront: 165, turretSide: 95, turretRear: 55, sideFront: 120, sideRear: 80, rear: 50, roof: 40, belly: 35, hasEra: true };
+    }
+    if (id === "tos1a") {
+      return { front: 460, turret: 115, turretFront: 115, turretSide: 95, turretRear: 45, sideFront: 120, sideRear: 80, rear: 50, roof: 35, belly: 35, hasEra: true };
+    }
     if (id === "tm_sherman_fury") {
       return { front: 93, turret: 89, turretFront: 89, turretSide: 64, turretRear: 64, sideFront: 38, sideRear: 38, rear: 38, roof: 25, belly: 25, hasEra: false };
     }
@@ -442,7 +448,7 @@ Object.assign(KK.Game.prototype, {
     if (spec.id === "tm_chieftain_mk10") return "Stillbrew Composite + Cast Steel";
     if (spec.id === "tm_sherman_fury" || spec.id === "tm_t34_85") return "Cast & Welded Homogeneous Steel";
     if (spec.isSchreckensfurst) return "Winter-Basalt NERA Composite + RHA";
-    if (spec.id === "t72") return "Composite Laminate + Kontakt ERA";
+    if (spec.id === "t72" || spec.id === "spg_koalitsiya" || spec.id === "tos1a") return "Composite Laminate + Kontakt ERA";
     if (spec.isTracked) return "Rolled Homogeneous Steel (RHA)";
     return "Structural / Light Armor Steel";
   },

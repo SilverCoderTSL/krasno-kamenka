@@ -112,48 +112,74 @@ KK.IndirectFireSystem = class IndirectFireSystem {
       if (game.ui) game.ui.toast("💥 2S35 KOALITSIYA-SV OUT OF 152mm SHELLS! Rearm at Vostok FOB [F] or Garage!", true);
       return true;
     }
-    if (!this.spgDeployed) {
-      if (game.ui) game.ui.toast("⚓ Press [V] to deploy 2S35 Hydraulic Stabilizer Spades for 6.5km Indirect Fire!", true);
-      return true;
-    }
 
     const ox = game.vehicle.pos.x, oy = game.vehicle.pos.y + 3.2, oz = game.vehicle.pos.z;
-    const tgt = this.resolveIndirectTarget(ox, oz, game, 6500);
-    if (!tgt) {
-      if (game.ui) game.ui.toast("🎯 No target within 6.5km! Set a Map Waypoint [M] or have AWACS paint a target [T]!", true);
-      return true;
-    }
-
     const shellType = this.getCurrentSpgShell();
-    const sol = this.solvePlungingBallistics(ox, oy, oz, tgt.gx, tgt.gy, tgt.gz, 18.0);
-    if (!sol) return true;
+    const tgt = this.spgDeployed ? this.resolveIndirectTarget(ox, oz, game, 6500) : null;
+    const sol = tgt ? this.solvePlungingBallistics(ox, oy, oz, tgt.gx, tgt.gy, tgt.gz, 18.0) : null;
 
     vs.spgShells--;
-    this.spgFireCd = 2.6;
+    this.spgFireCd = this.spgDeployed ? 2.2 : 2.6;
+    game.t72BarrelRecoil = 1.0;
+    game.t72MainFlash = 0.14;
+    game.barrelSmokeTimer = 3.2;
 
-    // Reuse existing pooled ballistic projectile spawner (_spawnBallisticRocket) — zero custom shell models!
-    const spread = shellType === "KRASNOPOL" ? 0.0 : (shellType === "CLUSTER" ? 24.0 : 12.0);
-    const subCount = shellType === "CLUSTER" ? 4 : 1;
-    for (let k = 0; k < subCount; k++) {
-      const tx = tgt.gx + (spread > 0 ? (Math.random() - 0.5) * spread * 2 : 0);
-      const tz = tgt.gz + (spread > 0 ? (Math.random() - 0.5) * spread * 2 : 0);
-      const sK = (k === 0) ? sol : (this.solvePlungingBallistics(ox, oy, oz, tx, tgt.gy, tz, 18.0) || sol);
-      if (game._spawnBallisticRocket) {
-        game._spawnBallisticRocket(ox, oy, oz, sK.vx, sK.vy, sK.vz, true, null, false);
-        const lastR = game.rockets && game.rockets[game.rockets.length - 1];
-        if (lastR) {
-          lastR.life = sK.tof + 2.5;
-          lastR.isSpg152 = true;
-          lastR.shellType = shellType;
+    if (sol && tgt) {
+      // Optional [V] Deployed Indirect-Fire Mode: 6.5km plunging ballistic arc onto painted/waypoint/Bastion target
+      const spread = shellType === "KRASNOPOL" ? 0.0 : (shellType === "CLUSTER" ? 24.0 : 12.0);
+      const subCount = shellType === "CLUSTER" ? 4 : 1;
+      for (let k = 0; k < subCount; k++) {
+        const tx = tgt.gx + (spread > 0 ? (Math.random() - 0.5) * spread * 2 : 0);
+        const tz = tgt.gz + (spread > 0 ? (Math.random() - 0.5) * spread * 2 : 0);
+        const sK = (k === 0) ? sol : (this.solvePlungingBallistics(ox, oy, oz, tx, tgt.gy, tz, 18.0) || sol);
+        if (game._spawnBallisticRocket) {
+          game._spawnBallisticRocket(ox, oy, oz, sK.vx, sK.vy, sK.vz, true, null, false);
+          const lastR = game.rockets && game.rockets[game.rockets.length - 1];
+          if (lastR) {
+            lastR.life = sK.tof + 2.5;
+            lastR.isSpg152 = true;
+            lastR.shellType = shellType;
+          }
         }
+      }
+      if (game.ui) {
+        game.ui.toast(`💥 2S35 FIRED 152mm ${shellType} -> ${tgt.name} (${Math.round(sol.dist)}m • TOF ${sol.tof.toFixed(1)}s • ${vs.spgShells}/32 LEFT)`);
+      }
+    } else {
+      // Normal Direct-Fire Mode (no [V] needed!): fire 152mm howitzer shell straight down the aimed barrel!
+      let mx = ox, my = oy, mz = oz;
+      let dx = 0, dy = 0.08, dz = 1;
+      if (game._getActiveMuzzleTransform) {
+        const mt = game._getActiveMuzzleTransform();
+        if (mt && mt.tipWorld && mt.dirWorld) {
+          mx = mt.tipWorld.x; my = mt.tipWorld.y; mz = mt.tipWorld.z;
+          dx = mt.dirWorld.x; dy = mt.dirWorld.y; dz = mt.dirWorld.z;
+        }
+      }
+      const mSpd = 520;
+      const subCount = shellType === "CLUSTER" ? 3 : 1;
+      for (let k = 0; k < subCount; k++) {
+        const sp = k === 0 ? 0.0 : 0.022;
+        const vx = (dx + (Math.random() - 0.5) * sp) * mSpd;
+        const vy = (dy + (Math.random() - 0.5) * sp) * mSpd;
+        const vz = (dz + (Math.random() - 0.5) * sp) * mSpd;
+        if (game._spawnBallisticRocket) {
+          game._spawnBallisticRocket(mx, my, mz, vx, vy, vz, true, null, false);
+          const lastR = game.rockets && game.rockets[game.rockets.length - 1];
+          if (lastR) {
+            lastR.life = 14.0;
+            lastR.isSpg152 = true;
+            lastR.shellType = shellType;
+          }
+        }
+      }
+      if (game.ui) {
+        game.ui.toast(`💥 2S35 FIRED 152mm ${shellType} (${vs.spgShells}/32 LEFT)`);
       }
     }
 
     if (game.audio && game.audio.playTank125mmBlast) game.audio.playTank125mmBlast(152, 0);
     game.cameraShake = Math.max(game.cameraShake || 0, 0.55);
-    if (game.ui) {
-      game.ui.toast(`💥 2S35 FIRED 152mm ${shellType} -> ${tgt.name} (${Math.round(sol.dist)}m • TOF ${sol.tof.toFixed(1)}s • ${vs.spgShells}/32 LEFT)`);
-    }
 
     // Counter-battery risk: 3+ shots from the same firing position triggers Bastion MSTA-140 counter-battery!
     if (Math.hypot(ox - this.spgLastSpotX, oz - this.spgLastSpotZ) > 95) {

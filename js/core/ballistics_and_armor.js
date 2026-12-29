@@ -1827,14 +1827,19 @@ Object.assign(KK.Game.prototype, {
             if (this.audio && this.audio.playCookoffJet) this.audio.playCookoffJet();
             if (this.ui) this.ui.toast("🔥 RIGHT BLOW-OUT RACK COOK-OFF! 50% ammo lost — Left rack still operational!", true);
           }
-        } else if (spec.id === "bm21" && (vs.bm21Rockets || 0) > 0 && hitLocalPt.z < 0.2 && hitLocalPt.y > 1.15 && Math.random() < autoIgniteScale) {
+        } else if ((spec.id === "bm21" || spec.id === "tos1a") && (vs.bm21Rockets || 0) > 0 && hitLocalPt.z < 0.8 && hitLocalPt.y > 1.15 && Math.random() < autoIgniteScale) {
           vs.bm21Rockets = 0;
           vs.burnedOut = true;
           this.cookoffJetTimer = 4.5; cookoffKind = "grad";
-          if (this.particles) this.particles.emitCrashBurst(vx, vy + 1.8, vz, 3.2, "rock", this.weather.weather);
+          if (this.particles) this.particles.emitCrashBurst(vx, vy + 1.8, vz, spec.id === "tos1a" ? 4.2 : 3.2, "rock", this.weather.weather);
           if (this.audio && this.audio.playTank125mmBlast) this.audio.playTank125mmBlast(155);
           if (this.audio && this.audio.playCookoffJet) this.audio.playCookoffJet();
-          if (this.ui) this.ui.toast("💥 BM-21 GRAD ROCKET RACK DETONATED!! MASSIVE SECONDARY EXPLOSION!", true);
+          if (this.ui) this.ui.toast(spec.id === "tos1a" ? "💥 TOS-1A THERMOBARIC POD DETONATED!! CATASTROPHIC COOK-OFF!" : "💥 BM-21 GRAD ROCKET RACK DETONATED!! MASSIVE SECONDARY EXPLOSION!", true);
+        } else if (spec.id === "spg_koalitsiya" && (vs.spgShells || 0) > 0 && zone === "TURRET" && tLocZ < -0.2 && Math.random() < autoIgniteScale) {
+          vs.spgShells = 0;
+          this.cookoffJetTimer = 3.8; cookoffKind = "blowout";
+          if (this.audio && this.audio.playCookoffJet) this.audio.playCookoffJet();
+          if (this.ui) this.ui.toast("🔥 2S35 BUSTLE BLOW-OUT PANELS VENTED! Front hull crew safe — 152mm ammo lost!", true);
         } else if (spec.isAaVehicle && aaAmmoLeft > 0 && (zone === "TURRET" || zone === "ROOF" || hitLocalPt.z < -0.4) && Math.random() < autoIgniteScale) {
           vs.shilkaAmmo = 0; vs.shilkaSamAmmo = 0;
           if (this.vehicleRig && this.vehicleRig.shilkaSamMissiles) {

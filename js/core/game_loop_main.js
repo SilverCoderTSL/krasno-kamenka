@@ -1449,7 +1449,7 @@ Object.assign(KK.Game.prototype, {
     vis.ammoRackLIntact = this.ammoRackLIntact;
     vis.ammoRackRIntact = this.ammoRackRIntact;
     vis.tankModules = this.tankModules;
-    vis.bm21Rockets = vsV.bm21Rockets;
+    vis.bm21Rockets = (typeof vsV.bm21Rockets === "number") ? vsV.bm21Rockets : (spV.id === "tos1a" ? 24 : 40);
     vis.turretPopX = this.turretPopX || 0;
     vis.turretPopY = this.turretPopY;
     vis.turretPopZ = this.turretPopZ || 0;
@@ -1513,7 +1513,9 @@ Object.assign(KK.Game.prototype, {
     vis.roofMgFlashTimer = this.roofMgFlash || 0;
     vis.t72ReloadTimer = this.t72ReloadTimer;
     vis.t72ReloadTotal = this.t72ReloadTotal;
-    vis.t72TotalShells = spV.isAaVehicle ? Math.ceil((vsV.shilkaAmmo || 0) / 12) : (spV.isSchreckensfurst ? ((vsV.p140ApAmmo || 0) + (vsV.p140HeshAmmo || 0) + (vsV.p140ThermAmmo || 0) + (vsV.p140RlgAmmo || 0)) : ((vsV.t72HeAmmo || 0) + (vsV.t72ApAmmo || 0) + (vsV.t72ThermAmmo || 0)));
+    vis.t72TotalShells = spV.id === "spg_koalitsiya"
+      ? (typeof vsV.spgShells === "number" ? vsV.spgShells : 32)
+      : (spV.isAaVehicle ? Math.ceil((vsV.shilkaAmmo || 0) / 12) : (spV.isSchreckensfurst ? ((vsV.p140ApAmmo || 0) + (vsV.p140HeshAmmo || 0) + (vsV.p140ThermAmmo || 0) + (vsV.p140RlgAmmo || 0)) : ((vsV.t72HeAmmo || 0) + (vsV.t72ApAmmo || 0) + (vsV.t72ThermAmmo || 0))));
     vis.t72MaxShells = spV.isSchreckensfurst ? 44 : (spV.isTonkMuseum ? 60 : (spV.id === "harimau" ? 38 : 32));
     vis.t72ShellType = vsV.t72ShellType;
     vis.p140ShellType = vsV.p140ShellType;

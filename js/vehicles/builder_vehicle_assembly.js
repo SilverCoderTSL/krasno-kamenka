@@ -1432,6 +1432,8 @@ Object.assign(KK.VehicleBuilder, {
       const modTurX = new THREE.Group();
       if (tankTurretPivot) {
         modTurX.position.copy(tankTurretPivot.position);
+      } else if (gradTurretPivot) {
+        modTurX.position.copy(gradTurretPivot.position);
       } else if (shilkaTurretPivot) {
         modTurX.position.copy(shilkaTurretPivot.position);
       } else if (btrTurretPivot) {
