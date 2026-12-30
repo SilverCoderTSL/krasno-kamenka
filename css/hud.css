@@ -778,6 +778,22 @@ body.hud-clean #hud-flight:hover {
   font-variant-numeric: tabular-nums;
 }
 #hud-dash { width: 296px; }
+.tank-crew-hud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 5px 7px;
+  margin-bottom: 7px;
+  border-radius: 7px;
+  background: rgba(8, 14, 24, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  font: 700 10px/1 var(--kk-mono, monospace);
+  color: #e2e8f0;
+  pointer-events: none;
+}
+.tank-crew-hud.hidden { display: none !important; }
 #hud-helm { width: 316px; border-color: rgba(56, 189, 248, 0.42); }
 #hud-flight { width: 316px; border-color: rgba(245, 158, 11, 0.42); }
 

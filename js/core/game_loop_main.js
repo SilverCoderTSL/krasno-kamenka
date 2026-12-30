@@ -1581,13 +1581,15 @@ Object.assign(KK.Game.prototype, {
           veh.vel.x *= Math.exp(-4.5 * dt);
           veh.vel.z *= Math.exp(-4.5 * dt);
         }
-        // Compact bottom-right Tank Crew Mini-HUD right above the speedometer (dirty-checked, zero toast spam!)
+        // Flow-docked Tank Crew Mini-HUD at the top of #hud-dash (never overlaps speedometer, military card, or radar!)
         let crewHud = this._elTankCrewHud || (this._elTankCrewHud = document.getElementById("tank-crew-hud"));
         if (!crewHud) {
           crewHud = document.createElement("div");
           crewHud.id = "tank-crew-hud";
-          crewHud.style.cssText = "position:fixed;right:14px;bottom:186px;z-index:26;display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:8px;background:rgba(10,15,24,0.78);border:1px solid rgba(148,163,184,0.28);font:700 10px/1 monospace;color:#e2e8f0;pointer-events:none;backdrop-filter:blur(4px);";
-          document.body.appendChild(crewHud);
+          crewHud.className = "tank-crew-hud";
+          const dashEl = document.getElementById("hud-dash");
+          if (dashEl) dashEl.insertBefore(crewHud, dashEl.firstChild);
+          else document.body.appendChild(crewHud);
           this._elTankCrewHud = crewHud;
         }
         const hasLdr = !!(spV.isTonkMuseum || spV.id === "pzkpfw_maus_m" || spV.id === "pzkpfw_tiger_m" || spV.id === "pzkpfw_kingtiger_m");
@@ -1600,14 +1602,14 @@ Object.assign(KK.Game.prototype, {
             return `<span style="padding:2px 5px;border-radius:4px;background:${bg};color:${col};border:1px solid ${col}55;">${lbl}${hp <= 0 ? "✕" : ""}</span>`;
           };
           const statusTag = tc.incapacitated
-            ? `<span style="color:#ff3b5c;margin-left:4px;">CREW KO [E]</span>`
-            : (tc.swapTimer > 0 ? `<span style="color:#fbbf24;margin-left:4px;">SWAP ${tc.swapTimer.toFixed(1)}s</span>` : "");
+            ? `<span style="color:#ff3b5c;">KO [E]</span>`
+            : (tc.swapTimer > 0 ? `<span style="color:#fbbf24;">SWAP ${tc.swapTimer.toFixed(1)}s</span>` : "");
           crewHud.innerHTML = `<span style="color:#94a3b8;">CREW</span>${pill("DRV", tc.driver)}${pill("GNR", tc.gunner)}${hasLdr ? pill("LDR", tc.loader) : ""}${pill("CMD", tc.commander)}${statusTag}`;
         }
-        if (crewHud._lastVis !== true) { crewHud._lastVis = true; crewHud.style.display = "flex"; }
+        if (crewHud._lastVis !== true) { crewHud._lastVis = true; crewHud.classList.remove("hidden"); }
       } else if (this._elTankCrewHud && this._elTankCrewHud._lastVis !== false) {
         this._elTankCrewHud._lastVis = false;
-        this._elTankCrewHud.style.display = "none";
+        this._elTankCrewHud.classList.add("hidden");
       }
     }
 
@@ -2341,7 +2343,7 @@ Object.assign(KK.Game.prototype, {
       const sc = this.smokeClouds[i];
       if (!sc.popped) {
         sc.fuse -= dt;
-        sc.vy -= 22.0 * dt;
+        sc.vy -= 26.0 * dt;
         sc.gx += sc.vx * dt;
         sc.gy += sc.vy * dt;
         sc.gz += sc.vz * dt;
@@ -2354,15 +2356,15 @@ Object.assign(KK.Game.prototype, {
         sc.trailCd = (sc.trailCd || 0) - dt;
         if (sc.trailCd <= 0 && this.particles) {
           sc.trailCd = 0.045;
-          this.particles.emitRGB(sc.gx, sc.gy, sc.gz, (Math.random() - 0.5) * 1.2, 0.8, (Math.random() - 0.5) * 1.2, 0.82, 0.85, 0.88, 1.3, 0.2, 0.55);
+          this.particles.emitRGB(sc.gx, sc.gy, sc.gz, (Math.random() - 0.5) * 1.2, 0.5, (Math.random() - 0.5) * 1.2, 0.82, 0.85, 0.88, 1.3, 0.2, 0.55);
         }
         if (sc.fuse <= 0 || sc.gy <= ghSm + 0.5) {
           sc.popped = true;
-          sc.gy = Math.max(ghSm + 1.8, sc.gy);
+          sc.gy = Math.max(ghSm + 0.9, Math.min(ghSm + 1.6, sc.gy));
           if (sc.canisterMesh) { this.scene.remove(sc.canisterMesh); sc.canisterMesh = null; }
           if (this.particles) {
             // Brief white-phosphorus airburst pop flash!
-            this.particles.emitRGB(sc.gx, sc.gy, sc.gz, 0, 2.2, 0, 1.0, 0.94, 0.78, 3.2, -2.0, 0.28);
+            this.particles.emitRGB(sc.gx, sc.gy + 0.4, sc.gz, 0, 1.6, 0, 1.0, 0.94, 0.78, 3.0, -2.0, 0.28);
           }
           const puffTex = this._getSmokePuffTexture ? this._getSmokePuffTexture() : null;
           const puffCount = KK.LOW_END_LOD ? 4 : 6;
@@ -2370,7 +2372,7 @@ Object.assign(KK.Game.prototype, {
           sc.puffs = [];
           for (let p = 0; p < puffCount; p++) {
             const pa = (p / puffCount) * Math.PI * 2 + Math.random() * 0.6;
-            const pr = (p === 0) ? 0.5 : (1.8 + Math.random() * 2.6);
+            const pr = (p === 0) ? 0.4 : (1.6 + Math.random() * 2.4);
             const mat = new THREE.SpriteMaterial({
               map: puffTex,
               color: shades[p % shades.length],
@@ -2385,12 +2387,12 @@ Object.assign(KK.Game.prototype, {
             sc.puffs.push({
               spr,
               ox: Math.cos(pa) * pr,
-              oy: (p === 0 ? 1.8 : (0.4 + Math.random() * 2.4)),
+              oy: (p === 0 ? 0.7 : (-0.2 + Math.random() * 1.4)),
               oz: Math.sin(pa) * pr,
-              baseSize: 9.2 + Math.random() * 3.8,
-              peakAlpha: 0.58 + Math.random() * 0.18,
+              baseSize: 8.6 + Math.random() * 3.2,
+              peakAlpha: 0.62 + Math.random() * 0.16,
               rotSpd: (p % 2 === 0 ? 1 : -1) * (0.14 + Math.random() * 0.18),
-              riseSpd: 0.14 + Math.random() * 0.16
+              riseSpd: 0.035 + Math.random() * 0.045
             });
           }
         }
@@ -2401,7 +2403,7 @@ Object.assign(KK.Game.prototype, {
       sc.life -= dt;
       sc.gx += (sc.windX || 0) * dt;
       sc.gz += (sc.windZ || 0) * dt;
-      // Fast organic bloom (0 -> 1.4s), then slow billow expansion over the remaining 18s
+      // Fast organic bloom (0 -> 1.4s), then slow ground-hugging billow over the remaining 18s
       const bloomFrac = Math.min(1.0, sc.age / 1.35);
       const easeBloom = 1.0 - Math.pow(1.0 - bloomFrac, 3);
       const slowGrow = 1.0 + Math.min(0.45, Math.max(0, sc.age - 1.35) * 0.028);
@@ -2414,7 +2416,7 @@ Object.assign(KK.Game.prototype, {
       if (sc.puffs) {
         for (let p = 0; p < sc.puffs.length; p++) {
           const pf = sc.puffs[p];
-          pf.oy += pf.riseSpd * dt;
+          if (pf.oy < 2.6) pf.oy += pf.riseSpd * dt;
           const sz = (1.4 + (pf.baseSize - 1.4) * easeBloom) * slowGrow;
           const spreadM = 0.35 + 0.65 * easeBloom * slowGrow;
           this.world.toLocal(sc.gx + pf.ox * spreadM, sc.gy + pf.oy, sc.gz + pf.oz * spreadM, pf.spr.position);

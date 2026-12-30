@@ -364,10 +364,10 @@ Object.assign(KK.Game.prototype, {
     for (let k = 0; k < 6; k++) {
       const frac = (k / 5) * 2 - 1; // -1 .. +1
       const ang = yaw + frac * 0.64 + (Math.random() - 0.5) * 0.05;
-      const tgtDist = 17.5 + Math.abs(frac) * 3.5 + Math.random() * 2.5;
-      const fuse = 0.34 + Math.abs(frac) * 0.08 + Math.random() * 0.05;
+      const tgtDist = 16.5 + Math.abs(frac) * 3.0 + Math.random() * 2.0;
+      const fuse = 0.38 + Math.abs(frac) * 0.06 + Math.random() * 0.04;
       const hSpd = tgtDist / fuse;
-      const sy0 = gy + 2.35;
+      const sy0 = gy + 2.05;
       const canMesh = new THREE.Mesh(canGeo, canMat);
       canMesh.rotation.x = Math.PI * 0.35;
       this.world.toLocal(gx, sy0, gz, canMesh.position);
@@ -380,7 +380,7 @@ Object.assign(KK.Game.prototype, {
         gy: sy0,
         gz: gz + Math.cos(ang) * 1.4,
         vx: Math.sin(ang) * hSpd,
-        vy: 8.5 + Math.random() * 2.2,
+        vy: 3.8 + Math.random() * 1.1,
         vz: Math.cos(ang) * hSpd,
         windX, windZ,
         trailCd: 0,
