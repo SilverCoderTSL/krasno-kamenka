@@ -175,7 +175,7 @@ KK.VehicleBuilder.registerCar("tm_challenger_2", function(ctx) {
     engW: 1.54, engH: 0.66, engL: 2.35, engY: 1.06, engZ: -2.42,
     frontTrans: false,
     hasBowGunner: false, driverX: 0.0, driverY: 0.84, driverZ: 2.38,
-    gunnerSide: 1, breechBaseZ: -0.64, shellLen: 0.92,
+    gunnerSide: 1, breechBaseZ: -0.64, shellLen: 0.92, caliberMm: 120,
     // Historical Challenger 2: two-piece 120mm — armored wet charge bins LOW below turret ring + inert bustle projectiles
     hullRacks: [
       { x: -0.96, y: 0.72, z: 1.72, count: 16, cols: 4, dx: 0.12, dy: 0.10, len: 0.64 },

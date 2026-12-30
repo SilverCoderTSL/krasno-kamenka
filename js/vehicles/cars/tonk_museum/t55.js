@@ -261,7 +261,7 @@ KK.VehicleBuilder.registerCar("tm_t55", function(ctx) {
     engW: 1.32, engH: 0.58, engL: 1.55, engY: 0.92, engZ: -1.58,
     frontTrans: false,
     hasBowGunner: false, driverX: -0.58, driverY: 0.78, driverZ: 1.72,
-    gunnerSide: -1, breechBaseZ: -0.52, shellLen: 0.84,
+    gunnerSide: -1, breechBaseZ: -0.52, shellLen: 0.84, caliberMm: 100,
     hullRacks: [
       { x: 0.28, y: 0.66, z: 2.02, count: 18, cols: 6, dx: 0.12, dz: 0, rzStep: -0.14, vertical: true, len: 0.78 },
       { x: 1.02, y: 0.88, z: 0.65, count: 14, cols: 7, dx: 0, dz: -0.16, dy: 0.12, rotY: Math.PI * 0.5, len: 0.84 }

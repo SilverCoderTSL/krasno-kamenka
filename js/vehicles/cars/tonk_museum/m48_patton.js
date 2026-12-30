@@ -607,14 +607,14 @@ KK.VehicleBuilder.registerCar("tm_m48_patton", function(ctx) {
     engW: 1.48, engH: 0.66, engL: 1.85, engY: 1.08, engZ: -1.92,
     frontTrans: false,
     hasBowGunner: false, driverX: 0.0, driverY: 0.88, driverZ: 2.00,
-    gunnerSide: 1, breechBaseZ: -0.56, shellLen: 0.82,
+    gunnerSide: 1, breechBaseZ: -0.56, shellLen: 0.82, caliberMm: 90,
     hullRacks: [
-      { x: -0.96, y: 0.84, z: 1.94, count: 16, cols: 4, dx: 0.12, dy: 0.11, len: 0.82 },
-      { x:  0.60, y: 0.84, z: 1.94, count: 16, cols: 4, dx: 0.12, dy: 0.11, len: 0.82 },
-      { x: -0.44, y: 0.68, z: 0.25, count: 8,  cols: 4, dx: 0.12, dy: 0.10, len: 0.82 }
+      { x: -0.96, y: 0.84, z: 1.94, count: 16, cols: 4, dx: 0.12, dy: 0.11, len: 0.80 },
+      { x:  0.60, y: 0.84, z: 1.94, count: 16, cols: 4, dx: 0.12, dy: 0.11, len: 0.80 },
+      { x: -0.44, y: 0.68, z: 0.25, count: 8,  cols: 4, dx: 0.12, dy: 0.10, len: 0.80 }
     ],
     turretRacks: [
-      { x: -0.46, y: 0.34, z: -1.24, count: 12, cols: 6, dx: 0.14, dy: 0.12, len: 0.82 }
+      { x: -0.35, y: 0.36, z: -1.04, count: 12, cols: 6, dx: 0.13, dy: 0.11, len: 0.66 }
     ]
   });
 

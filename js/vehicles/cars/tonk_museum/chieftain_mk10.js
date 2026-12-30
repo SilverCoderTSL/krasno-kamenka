@@ -145,7 +145,7 @@ KK.VehicleBuilder.registerCar("tm_chieftain_mk10", function(ctx) {
     engW: 1.44, engH: 0.68, engL: 2.18, engY: 1.10, engZ: -2.06,
     frontTrans: false,
     hasBowGunner: false, driverX: 0.0, driverY: 0.86, driverZ: 2.02,
-    gunnerSide: 1, breechBaseZ: -0.62, shellLen: 0.90,
+    gunnerSide: 1, breechBaseZ: -0.62, shellLen: 0.90, caliberMm: 120,
     // Historical Chieftain Mk 10: two-piece 120mm — pressurized wet propellant bins LOW in hull floor + projectile stowage
     hullRacks: [
       { x: -0.88, y: 0.72, z: 1.55, count: 16, cols: 4, dx: 0.12, dy: 0.11, len: 0.62 }, // Wet charge bin L

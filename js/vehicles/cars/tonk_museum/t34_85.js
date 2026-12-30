@@ -185,7 +185,7 @@ KK.VehicleBuilder.registerCar("tm_t34_85", function(ctx) {
     engW: 1.24, engH: 0.62, engL: 1.65, engY: 1.02, engZ: -1.42,
     frontTrans: false,
     hasBowGunner: true, driverX: -0.48, driverY: 0.86, driverZ: 1.62,
-    gunnerSide: -1, breechBaseZ: -0.48, shellLen: 0.68,
+    gunnerSide: -1, breechBaseZ: -0.48, shellLen: 0.68, caliberMm: 85,
     // Historical T-34-85: floor ammo suitcases beneath turret + 16-round rear turret bustle ready rack
     hullRacks: [
       { x: -0.56, y: 0.68, z: 0.75, count: 16, cols: 8, dx: 0, dz: -0.18, rxStep: 0.14, rotY: Math.PI * 0.5, len: 0.68 },

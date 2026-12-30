@@ -168,7 +168,7 @@ KK.VehicleBuilder.registerCar("tm_panther_g", function(ctx) {
     engW: 1.32, engH: 0.72, engL: 1.88, engY: 1.24, engZ: -1.85,
     frontTrans: true, frontTransZ: 2.45,
     hasBowGunner: true, driverX: -0.56, driverY: 1.02, driverZ: 1.65,
-    gunnerSide: -1, breechBaseZ: -0.54, shellLen: 0.78,
+    gunnerSide: -1, breechBaseZ: -0.54, shellLen: 0.78, caliberMm: 75,
     // Historical Panther Ausf. G: 79-82 rounds lining BOTH entire hull sponsons (no turret bustle rack!)
     hullRacks: [
       { x: -1.16, y: 1.20, z: 1.32, count: 28, cols: 14, dx: 0, dz: -0.18, dy: 0.12, rotY: Math.PI * 0.5, len: 0.78 },

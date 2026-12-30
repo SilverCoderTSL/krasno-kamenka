@@ -335,7 +335,7 @@ KK.VehicleBuilder.registerCar("tm_centurion_mk13", function(ctx) {
     engW: 1.34, engH: 0.68, engL: 2.15, engY: 1.12, engZ: -2.02,
     frontTrans: false,
     hasBowGunner: false, driverX: 0.56, driverY: 0.92, driverZ: 2.08,
-    gunnerSide: 1, breechBaseZ: -0.58, shellLen: 0.84,
+    gunnerSide: 1, breechBaseZ: -0.58, shellLen: 0.84, caliberMm: 105,
     hullRacks: [
       { x: -0.86, y: 0.88, z: 2.02, count: 28, cols: 7, dx: 0.11, dy: 0.11, len: 0.88 },
       { x: -0.48, y: 0.68, z: 0.35, count: 12, cols: 4, dx: 0.12, dy: 0.10, len: 0.88 }

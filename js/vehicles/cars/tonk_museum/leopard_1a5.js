@@ -153,7 +153,7 @@ KK.VehicleBuilder.registerCar("tm_leopard_1a5", function(ctx) {
     engW: 1.40, engH: 0.64, engL: 2.10, engY: 1.04, engZ: -1.96,
     frontTrans: false,
     hasBowGunner: false, driverX: 0.54, driverY: 0.86, driverZ: 1.92,
-    gunnerSide: 1, breechBaseZ: -0.56, shellLen: 0.86,
+    gunnerSide: 1, breechBaseZ: -0.56, shellLen: 0.86, caliberMm: 105,
     // Historical Leopard 1A5: iconic 42-round front-left hull rack beside driver + 13-round turret bustle ready rack!
     hullRacks: [
       { x: -0.96, y: 0.84, z: 1.92, count: 36, cols: 6, dx: 0.11, dy: 0.10, len: 0.92 }

@@ -462,10 +462,15 @@
     }
 
     // 4. Historical Hull Sponson / Wet-Stowage Floor / Front-Hull Ammo Racks
-    // Supports longitudinal (dz), transverse (rotY = Math.PI/2), or vertical (vertical: true) stowage!
+    // Caliber-scaled 2-piece shells (brass casing + dark warhead tip), strictly clamped so they NEVER poke out!
     const rackShells = [];
     const sLen = opts.shellLen || 0.72;
-    const buildRackShells = (parent, rackList) => {
+    const calMm = opts.caliberMm || Math.round(Math.max(75, Math.min(125, (sLen - 0.56) * 140 + 72)));
+    const rawRad = (calMm / 1000) * 0.50; // Realistic caliber-proportional casing radius (75mm -> 37.5mm, 105mm -> 52.5mm, 120mm -> 60mm)
+    const matXWarhead = new THREE.MeshStandardMaterial({
+      color: 0xd97706, emissive: 0x7c2d12, emissiveIntensity: 0.42, roughness: 0.34, metalness: 0.78
+    });
+    const buildRackShells = (parent, rackList, isTurretRack = false) => {
       for (const hr of rackList) {
         const cnt = hr.count || 8;
         const cols = hr.cols || 4;
@@ -474,20 +479,38 @@
         const ry = 0;
         const rz = isTransverse ? Math.PI * 0.5 : 0;
         const rawLen = hr.len || sLen;
-        const useLen = isTransverse ? Math.min(rawLen, 0.54) : rawLen;
+        // Clamp shell length strictly inside hull/turret envelope so rounds never poke through armor!
+        const maxLen = isTransverse ? 0.52 : (isTurretRack ? 0.76 : 0.86);
+        const useLen = Math.min(rawLen, maxLen);
+        // Clamp shell radius to rack spacing so adjacent shells never clip or bulge out of the rack!
+        const stepCand = [Math.abs(hr.dx || 0), Math.abs(hr.dy || 0), Math.abs(hr.dz || 0)].filter((v) => v > 0.01);
+        const minStep = stepCand.length > 0 ? Math.min(...stepCand) : 0.11;
+        const rCasing = Math.max(0.022, Math.min(rawRad, minStep * 0.44));
+        const rNose = rCasing * 0.32;
+        const caseLen = useLen * 0.62;
+        const tipLen = useLen * 0.38;
+        const caseGeo = new THREE.CylinderGeometry(rCasing * 0.94, rCasing, caseLen, 7);
+        const tipGeo  = new THREE.CylinderGeometry(rNose, rCasing * 0.86, tipLen, 7);
         for (let i = 0; i < cnt; i++) {
           const col = i % cols;
           const row = Math.floor(i / cols);
           const sx = hr.x + col * (hr.dx || 0) + row * (hr.rxStep || 0);
           const sy = hr.y + row * (hr.dy || 0);
           const sz = hr.z + col * (hr.dz || 0) + row * (hr.rzStep || 0);
-          const sh = makeCyl(0.022, 0.038, useLen, 7, matXAmmo, sx, sy, sz, rx, ry, rz);
-          parent.add(sh);
-          rackShells.push(sh);
+          const shGrp = new THREE.Group();
+          shGrp.position.set(sx, sy, sz);
+          shGrp.rotation.set(rx, ry, rz);
+          const mCase = new THREE.Mesh(caseGeo, matXAmmo);
+          mCase.position.y = -tipLen * 0.5;
+          const mTip = new THREE.Mesh(tipGeo, matXWarhead);
+          mTip.position.y = caseLen * 0.5;
+          shGrp.add(mCase, mTip);
+          parent.add(shGrp);
+          rackShells.push(shGrp);
         }
       }
     };
-    buildRackShells(xrayRoot, opts.hullRacks || []);
+    buildRackShells(xrayRoot, opts.hullRacks || [], false);
 
     // 5. Turret Cutaway Group (Synced to tankTurretPivot!)
     const turX = new THREE.Group();
@@ -521,7 +544,7 @@
       { x: -0.48, y: 0.28, z: -0.92, count: 6, cols: 3, dx: 0.13, dy: 0.12 },
       { x:  0.22, y: 0.28, z: -0.92, count: 6, cols: 3, dx: 0.13, dy: 0.12 }
     ];
-    buildRackShells(turX, turRacks);
+    buildRackShells(turX, turRacks, true);
 
     // Internal X-Ray meshes never need shadow map passes
     const disableShadows = (o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } };
