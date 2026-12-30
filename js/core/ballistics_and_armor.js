@@ -473,7 +473,7 @@ Object.assign(KK.Game.prototype, {
     const isModTank = (vid === "harimau" || !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst));
     const isT72Mz = (vid === "t72");
     const minP = isModTank ? -0.175 : (isT72Mz ? -0.12 : -0.14);
-    const maxP = (vid === "shilka") ? 1.48 : (vid === "bm21" ? 0.78 : (isModTank ? 0.38 : (isT72Mz ? 0.35 : 0.55)));
+    const maxP = (vid === "shilka") ? 1.48 : (vid === "spg_koalitsiya" ? 1.22 : (vid === "tos1a" ? 0.96 : (vid === "bm21" ? 0.78 : (isModTank ? 0.38 : (isT72Mz ? 0.35 : 0.55)))));
     const pitch = Math.max(minP, Math.min(maxP, this.btrAimPitch || 0));
 
     // Local barrel direction inside chassis space (+Z forward, +Y up)
@@ -484,7 +484,7 @@ Object.assign(KK.Game.prototype, {
     ).normalize();
 
     let pivotLocal, barrelLen, evacLen = 0;
-    if (vid === "p1000_ratte" && this.vehicleRig && this.vehicleRig.tankMainFlash && this.vehicleRig.tankGunPitch) {
+    if ((vid === "p1000_ratte" || vid === "spg_koalitsiya") && this.vehicleRig && this.vehicleRig.tankMainFlash && this.vehicleRig.tankGunPitch) {
       this.vehicleRig.root.updateMatrixWorld(true);
       const tipS = new THREE.Vector3();
       const pivS = new THREE.Vector3();
@@ -493,14 +493,34 @@ Object.assign(KK.Game.prototype, {
       this.vehicleRig.tankGunPitch.getWorldPosition(pivS);
       this.vehicleRig.tankGunPitch.getWorldQuaternion(qGP);
       const dirW = new THREE.Vector3(0, 0, 1).applyQuaternion(qGP).normalize();
-      const tipWorld   = new THREE.Vector3(tipS.x + this.world.originX, tipS.y, tipS.z + this.world.originZ);
       const pivotWorld = new THREE.Vector3(pivS.x + this.world.originX, pivS.y, pivS.z + this.world.originZ);
-      const evacWorld  = pivotWorld.clone().addScaledVector(dirW, 6.2);
+      // For 2S35, tankMainFlash sits slightly ahead of the muzzle brake (z=10.7 vs bore z=8.92); place tip cleanly at bore mouth!
+      const tipWorld = (vid === "spg_koalitsiya")
+        ? pivotWorld.clone().addScaledVector(dirW, 9.05)
+        : new THREE.Vector3(tipS.x + this.world.originX, tipS.y, tipS.z + this.world.originZ);
+      const evacWorld  = pivotWorld.clone().addScaledVector(dirW, vid === "spg_koalitsiya" ? 3.88 : 6.2);
       return { tipWorld, evacWorld, pivotWorld, dirWorld: dirW };
+    } else if ((vid === "tos1a" || vid === "bm21") && this.vehicleRig && this.vehicleRig.gradPodPitch) {
+      this.vehicleRig.root.updateMatrixWorld(true);
+      const pivS = new THREE.Vector3();
+      const qGP  = new THREE.Quaternion();
+      this.vehicleRig.gradPodPitch.getWorldPosition(pivS);
+      this.vehicleRig.gradPodPitch.getWorldQuaternion(qGP);
+      const dirW = new THREE.Vector3(0, 0, 1).applyQuaternion(qGP).normalize();
+      const pivotWorld = new THREE.Vector3(pivS.x + this.world.originX, pivS.y + (vid === "tos1a" ? 0.65 : 0.45), pivS.z + this.world.originZ);
+      const tipWorld = pivotWorld.clone().addScaledVector(dirW, vid === "tos1a" ? 2.85 : 2.15);
+      return { tipWorld, evacWorld: pivotWorld.clone(), pivotWorld, dirWorld: dirW };
     } else if (this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) {
       pivotLocal = new THREE.Vector3(Math.sin(yaw) * 2.08, 2.16, -0.38 + Math.cos(yaw) * 2.08);
       barrelLen = 6.35;
       evacLen = 3.08;
+    } else if (vid === "spg_koalitsiya") {
+      pivotLocal = new THREE.Vector3(Math.sin(yaw) * 1.26, 2.40, -0.42 + Math.cos(yaw) * 1.26);
+      barrelLen = 9.05;
+      evacLen = 3.88;
+    } else if (vid === "tos1a") {
+      pivotLocal = new THREE.Vector3(0, 2.48, 0.12);
+      barrelLen = 2.85;
     } else if (vid === "harimau") {
       pivotLocal = new THREE.Vector3(Math.sin(yaw) * 1.56, 2.02, 0.14 + Math.cos(yaw) * 1.56);
       barrelLen = 5.50;

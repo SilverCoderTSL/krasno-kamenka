@@ -1932,7 +1932,7 @@ Object.assign(KK.Game.prototype, {
       const isModTank = (is140T || curVid === "harimau" || (isTmTank && !!(this.vehicle.spec && this.vehicle.spec.hasFcs)));
       const fcsActive = !!(this.fcsLaserOn && (isModTank || curVid === "t72"));
       const minP = (_curCaps && typeof _curCaps.minPitch === "number") ? _curCaps.minPitch : (isModTank ? -0.175 : (curVid === "t72" ? -0.12 : (isBm21 ? -0.06 : -0.14)));
-      const maxP = (_curCaps && typeof _curCaps.maxPitch === "number") ? _curCaps.maxPitch : (isModTank ? 0.38 : (curVid === "t72" ? 0.35 : (isBm21 ? 0.76 : 0.55)));
+      const maxP = (_curCaps && typeof _curCaps.maxPitch === "number") ? _curCaps.maxPitch : (curVid === "spg_koalitsiya" ? 1.22 : (curVid === "tos1a" ? 0.96 : (isModTank ? 0.38 : (curVid === "t72" ? 0.35 : (isBm21 ? 0.76 : 0.55)))));
       const invQuat = this._tmpInvQuat.copy(this.vehicle.quat).invert();
 
       if (this.turretFrozen && fcsActive) {
@@ -2046,7 +2046,8 @@ Object.assign(KK.Game.prototype, {
         }
         const localAim = this._tmpLocalAim.copy(camDir).applyQuaternion(invQuat);
         const droneAim = (this.artilleryDrone && this.artilleryDrone.getTurretAimTarget) ? this.artilleryDrone.getTurretAimTarget(this) : null;
-        const targetYaw = pantsirAutoMode ? pantsirTargetYaw : (droneAim ? droneAim.yaw : ((!fcsActive && this.mouseAimHeld) ? this.camOrbitYaw : Math.atan2(localAim.x, localAim.z)));
+        const holdForDrone = !!(this.artilleryDrone && this.artilleryDrone.active && !droneAim);
+        const targetYaw = pantsirAutoMode ? pantsirTargetYaw : (droneAim ? droneAim.yaw : (holdForDrone ? (this.btrTurretYaw || 0) : ((!fcsActive && this.mouseAimHeld) ? this.camOrbitYaw : Math.atan2(localAim.x, localAim.z))));
         let dy = targetYaw - (this.btrTurretYaw || 0);
         while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
         this.turretSlewErrorDeg = Math.abs(dy * 180 / Math.PI);
@@ -2069,7 +2070,8 @@ Object.assign(KK.Game.prototype, {
         const gunnerMult = (tcTur && this.vehicle && this.vehicle.spec && this.vehicle.spec.isTracked)
           ? ((tcTur.gunner <= 0 || tcTur.incapacitated) ? 0.0 : (tcTur.commander <= 0 ? 0.65 : 1.0))
           : 1.0;
-        const maxYawRate = baseYawRate * fcsMult * ringMult * gunnerMult;
+        const droneSlewBoost = droneAim ? 1.85 : 1.0;
+        const maxYawRate = baseYawRate * fcsMult * ringMult * gunnerMult * droneSlewBoost;
         const maxStep = maxYawRate * dt;
         if (Math.abs(dy) <= maxStep) this.btrTurretYaw = (this.btrTurretYaw || 0) + dy;
         else this.btrTurretYaw = (this.btrTurretYaw || 0) + Math.sign(dy) * maxStep;
@@ -2096,14 +2098,14 @@ Object.assign(KK.Game.prototype, {
 
         // Consistent Mechanical Barrel Elevation Speed (hull bumps are already gyro-cancelled above when FCS is ON!)
         if (pantsirAutoMode || droneAim || fcsActive || !this.mouseAimHeld) {
-          const rawLocalP = pantsirAutoMode ? pantsirTargetPitch : (droneAim ? droneAim.pitch : Math.asin(Math.max(-0.99, Math.min(0.99, localAim.y))));
+          const rawLocalP = pantsirAutoMode ? pantsirTargetPitch : (droneAim ? droneAim.pitch : (holdForDrone ? (this.btrAimPitch || 0) : Math.asin(Math.max(-0.99, Math.min(0.99, localAim.y)))));
           const targetPitch = Math.max(minP, Math.min(maxP, rawLocalP));
           this.fcsPitchClamped = fcsActive
             ? (rawLocalP < minP - 0.015 ? "DEP LIMIT" : (rawLocalP > maxP + 0.015 ? "ELEV LIMIT" : ""))
             : "";
           const dp = targetPitch - this.btrAimPitch;
           const basePitchRate = vCapsLoop ? vCapsLoop.turretPitchRate : (is140T ? 0.45 : (curVid === "t72" ? 0.30 : (isShilka ? 1.38 : 0.65)));
-          const maxPitchRate = basePitchRate * fcsMult * ringMult;
+          const maxPitchRate = basePitchRate * fcsMult * ringMult * droneSlewBoost;
           const maxPStep = maxPitchRate * dt;
           if (Math.abs(dp) <= maxPStep) this.btrAimPitch = targetPitch;
           else this.btrAimPitch += Math.sign(dp) * maxPStep;

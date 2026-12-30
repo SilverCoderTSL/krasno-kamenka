@@ -293,6 +293,7 @@ window.KK = window.KK || {};
       }
 
       this.mark = { gx: hitX, gy: hitY, gz: hitZ, name: hitName };
+      game.turretFrozen = false;
       if (game.audio && game.audio.playThermalClick) game.audio.playThermalClick();
       if (game.ui && game.vehicle) {
         const distM = Math.round(Math.hypot(hitX - game.vehicle.pos.x, hitZ - game.vehicle.pos.z));
@@ -314,10 +315,10 @@ window.KK = window.KK || {};
       const horiz = Math.hypot(dx, dz);
       if (horiz < 25) return null;
 
-      // Use plunging ballistic solution when IndirectFireSystem is available for realistic gun elevation
+      // Use exact 26.0 m/s^2 plunging ballistic solution so barrel elevation matches shell exit angle!
       let elevAngle = Math.atan2(dy + horiz * 0.25, horiz);
       if (game.indirectFire && game.indirectFire.solvePlungingBallistics) {
-        const sol = game.indirectFire.solvePlungingBallistics(v.pos.x, v.pos.y + 3.2, v.pos.z, this.mark.gx, this.mark.gy, this.mark.gz, 18.0);
+        const sol = game.indirectFire.solvePlungingBallistics(v.pos.x, v.pos.y + 3.2, v.pos.z, this.mark.gx, this.mark.gy, this.mark.gz, 26.0);
         if (sol) {
           const vHoriz = Math.hypot(sol.vx, sol.vz) || 1;
           elevAngle = Math.atan2(sol.vy, vHoriz);
@@ -329,11 +330,12 @@ window.KK = window.KK || {};
       const invQ = this._tmpInvQ.copy(v.quat).invert();
       const loc = this._tmpLocalAim.copy(worldDir).applyQuaternion(invQ);
       const localYaw = Math.atan2(loc.x, loc.z);
-      const clampedPitch = Math.max(-0.08, Math.min(1.12, elevAngle));
+      const maxEl = (vid === "spg_koalitsiya") ? 1.22 : (vid === "tos1a" ? 0.96 : (vid === "bm21" ? 0.78 : 0.65));
+      const clampedPitch = Math.max(-0.08, Math.min(maxEl, elevAngle));
       return { yaw: localYaw, pitch: clampedPitch, dist: horiz };
     }
 
-    // [LMB] in Drone View: Remotely fire the parked artillery's main gun onto the marked ground target!
+    // [LMB] in Drone View: Remotely fire the parked artillery's main gun from the barrel tip onto the marked ground target!
     fireArtilleryAtMark(game) {
       if (!this.active || !game || !game.vehicle || !game.vehicle.vState) return false;
       const v = game.vehicle;
@@ -346,10 +348,19 @@ window.KK = window.KK || {};
         return false;
       }
 
-      const ox = v.pos.x, oy = v.pos.y + 3.4, oz = v.pos.z;
+      // Never fire sideways out of the hull while the turret is still rotating onto the laser mark!
+      if ((game.turretSlewErrorDeg || 0) > 6.5) {
+        if (game.ui) game.ui.toast(`🎯 Turret still slewing to mark (${Math.round(game.turretSlewErrorDeg)}° left) — hold fire!`, true);
+        return true;
+      }
+
+      const mt = game._getActiveMuzzleTransform ? game._getActiveMuzzleTransform() : null;
+      const ox = (mt && mt.tipWorld) ? mt.tipWorld.x : v.pos.x;
+      const oy = (mt && mt.tipWorld) ? mt.tipWorld.y : (v.pos.y + 3.4);
+      const oz = (mt && mt.tipWorld) ? mt.tipWorld.z : v.pos.z;
       const dist = Math.hypot(this.mark.gx - ox, this.mark.gz - oz);
-      if (dist < 60 || dist > 6700) {
-        if (game.ui) game.ui.toast(`🎯 Target out of artillery range (${Math.round(dist)}m — valid 60m..6500m)!`, true);
+      if (dist < 25 || dist > 6700) {
+        if (game.ui) game.ui.toast(`🎯 Target out of artillery range (${Math.round(dist)}m — valid 25m..6500m)!`, true);
         return false;
       }
 
@@ -361,11 +372,11 @@ window.KK = window.KK || {};
       if (this._remoteFireCd > 0) return true;
 
       const sol = (game.indirectFire && game.indirectFire.solvePlungingBallistics)
-        ? game.indirectFire.solvePlungingBallistics(ox, oy, oz, this.mark.gx, this.mark.gy, this.mark.gz, 18.0)
+        ? game.indirectFire.solvePlungingBallistics(ox, oy, oz, this.mark.gx, this.mark.gy, this.mark.gz, 26.0)
         : null;
       if (!sol) return false;
 
-      // 2. TOS-1A Solntsepyok & BM-21 Grad -> plunging rocket onto drone mark
+      // 2. TOS-1A Solntsepyok & BM-21 Grad -> plunging rocket directly from launcher pod muzzle onto drone mark
       if (vid === "tos1a" || vid === "bm21") {
         const isTos = (vid === "tos1a");
         const maxR = isTos ? 24 : 40;
@@ -376,26 +387,30 @@ window.KK = window.KK || {};
         }
         vs.bm21Rockets--;
         this._remoteFireCd = isTos ? 0.34 : 0.24;
+        game.gradFlashTimer = 0.14;
         const spread = isTos ? 14.0 : 22.0;
         const tx = this.mark.gx + (Math.random() - 0.5) * spread * 2;
         const tz = this.mark.gz + (Math.random() - 0.5) * spread * 2;
-        const sR = game.indirectFire.solvePlungingBallistics(ox, oy, oz, tx, this.mark.gy, tz, 18.0) || sol;
+        const sR = game.indirectFire.solvePlungingBallistics(ox, oy, oz, tx, this.mark.gy, tz, 26.0) || sol;
         if (game._spawnBallisticRocket) {
-          game._spawnBallisticRocket(ox, oy, oz, sR.vx, sR.vy, sR.vz, true, null, isTos);
+          game._spawnBallisticRocket(ox, oy, oz, sR.vx, sR.vy, sR.vz, true, null, false);
           const lastR = game.rockets && game.rockets[game.rockets.length - 1];
           if (lastR) {
             lastR.life = sR.tof + 2.5;
             if (isTos) lastR.isThermobaric = true;
           }
         }
-        if (game.audio && game.audio.playBm21Launch) game.audio.playBm21Launch();
+        if (mt && mt.tipWorld && mt.dirWorld && game.particles && game.particles.emitMuzzleShockwave) {
+          game.particles.emitMuzzleShockwave(mt.tipWorld, mt.dirWorld, game.world, game.weather ? game.weather.weather : "clear", 1.10, true);
+        }
+        if (game.audio && game.audio.playKatyushaRocket) game.audio.playKatyushaRocket();
         if (game.ui) {
           game.ui.toast(`🚀 ${isTos ? "TOS-1A THERMOBARIC" : "BM-21 GRAD"} FIRED -> ${this.mark.name} (${Math.round(sR.dist)}m • TOF ${sR.tof.toFixed(1)}s • ${vs.bm21Rockets}/${maxR} LEFT)`);
         }
         return true;
       }
 
-      // 3. Landkreuzer P.1000 Ratte -> Twin 280mm SK C/34 Naval Plunging Salvo!
+      // 3. Landkreuzer P.1000 Ratte -> Twin 280mm SK C/34 Naval Plunging Salvo directly from barrel muzzles!
       if (vid === "p1000_ratte") {
         this._remoteFireCd = 4.2;
         game.t72BarrelRecoil = 1.0;
@@ -404,9 +419,9 @@ window.KK = window.KK || {};
         for (let b = 0; b < 2; b++) {
           const tx = this.mark.gx + (Math.random() - 0.5) * 18.0;
           const tz = this.mark.gz + (Math.random() - 0.5) * 18.0;
-          const sB = game.indirectFire.solvePlungingBallistics(ox, oy + 4.5, oz, tx, this.mark.gy, tz, 18.0) || sol;
+          const sB = game.indirectFire.solvePlungingBallistics(ox, oy, oz, tx, this.mark.gy, tz, 26.0) || sol;
           if (game._spawnBallisticRocket) {
-            game._spawnBallisticRocket(ox, oy + 4.5, oz, sB.vx, sB.vy, sB.vz, true, null, false);
+            game._spawnBallisticRocket(ox, oy, oz, sB.vx, sB.vy, sB.vz, true, null, false);
             const lastR = game.rockets && game.rockets[game.rockets.length - 1];
             if (lastR) {
               lastR.life = sB.tof + 2.5;
@@ -415,6 +430,9 @@ window.KK = window.KK || {};
               lastR.isRatte280 = true;
             }
           }
+        }
+        if (mt && mt.tipWorld && mt.dirWorld && game.particles && game.particles.emitMuzzleShockwave) {
+          game.particles.emitMuzzleShockwave(mt.tipWorld, mt.dirWorld, game.world, game.weather ? game.weather.weather : "clear", 1.85, false);
         }
         if (game.audio && game.audio.playTankCannon) game.audio.playTankCannon();
         if (game.ui) {

@@ -60,13 +60,13 @@ KK.IndirectFireSystem = class IndirectFireSystem {
     return true;
   }
 
-  // Exact ballistic plunging-arc velocity solver (gravity = 18.0 m/s^2 matching existing rocket/artillery physics)
-  solvePlungingBallistics(ox, oy, oz, tx, ty, tz, g = 18.0) {
+  // Exact ballistic plunging-arc velocity solver (gravity = 26.0 m/s^2 matching game_loop_main.js rocket physics!)
+  solvePlungingBallistics(ox, oy, oz, tx, ty, tz, g = 26.0) {
     const dx = tx - ox, dz = tz - oz;
     const horiz = Math.hypot(dx, dz);
-    if (horiz < 60 || horiz > 6800) return null;
-    // Choose lofted flight time proportional to distance (4.5s .. 14.5s) for steep reverse-slope plunging arc
-    const tof = Math.max(3.6, Math.min(14.5, 2.2 + horiz / 520));
+    if (horiz < 25 || horiz > 6800) return null;
+    // Lofted flight time proportional to distance (2.0s .. 15.5s) for accurate plunging arc
+    const tof = Math.max(2.0, Math.min(15.5, 1.6 + horiz / 480));
     const vx = dx / tof;
     const vz = dz / tof;
     const vy = (ty - oy + 0.5 * g * tof * tof) / tof;
@@ -113,11 +113,19 @@ KK.IndirectFireSystem = class IndirectFireSystem {
       return true;
     }
 
-    const ox = game.vehicle.pos.x, oy = game.vehicle.pos.y + 3.2, oz = game.vehicle.pos.z;
+    // Always read exact 3D barrel muzzle tip & direction so every shell exits straight from the 152mm muzzle brake!
+    const mt = game._getActiveMuzzleTransform ? game._getActiveMuzzleTransform() : null;
+    const mx = (mt && mt.tipWorld) ? mt.tipWorld.x : game.vehicle.pos.x;
+    const my = (mt && mt.tipWorld) ? mt.tipWorld.y : (game.vehicle.pos.y + 3.2);
+    const mz = (mt && mt.tipWorld) ? mt.tipWorld.z : game.vehicle.pos.z;
+    const bdx = (mt && mt.dirWorld) ? mt.dirWorld.x : 0;
+    const bdy = (mt && mt.dirWorld) ? mt.dirWorld.y : 0.08;
+    const bdz = (mt && mt.dirWorld) ? mt.dirWorld.z : 1;
+
     const shellType = this.getCurrentSpgShell();
     const droneMark = forcedTarget || (game.artilleryDrone && game.artilleryDrone.deployed && game.artilleryDrone.mark ? game.artilleryDrone.mark : null);
-    const tgt = droneMark || (this.spgDeployed ? this.resolveIndirectTarget(ox, oz, game, 6500) : null);
-    const sol = tgt ? this.solvePlungingBallistics(ox, oy, oz, tgt.gx, tgt.gy, tgt.gz, 18.0) : null;
+    const tgt = droneMark || (this.spgDeployed ? this.resolveIndirectTarget(mx, mz, game, 6500) : null);
+    const sol = tgt ? this.solvePlungingBallistics(mx, my, mz, tgt.gx, tgt.gy, tgt.gz, 26.0) : null;
 
     vs.spgShells--;
     this.spgFireCd = this.spgDeployed ? 2.2 : 2.6;
@@ -125,16 +133,26 @@ KK.IndirectFireSystem = class IndirectFireSystem {
     game.t72MainFlash = 0.14;
     game.barrelSmokeTimer = 3.2;
 
+    if (mt && mt.tipWorld && mt.dirWorld) {
+      if (game.particles && game.particles.emitMuzzleShockwave) {
+        game.particles.emitMuzzleShockwave(mt.tipWorld, mt.dirWorld, game.world, game.weather ? game.weather.weather : "clear", 1.15, false);
+      }
+      if (game.vehicle && game.vehicle.applyRecoilTorque) {
+        game.vehicle.applyRecoilTorque(mt.dirWorld, 0.95, 0.55, 0.85);
+      }
+    }
+    if (game.audio && game.audio.playTankCannon) game.audio.playTankCannon();
+
     if (sol && tgt) {
-      // Optional [V] Deployed Indirect-Fire Mode: 6.5km plunging ballistic arc onto painted/waypoint/Bastion target
+      // Plunging Indirect-Fire Mode (Drone Mark or [V] Deployed): 6.5km arc directly from barrel muzzle onto target
       const spread = shellType === "KRASNOPOL" ? 0.0 : (shellType === "CLUSTER" ? 24.0 : 12.0);
       const subCount = shellType === "CLUSTER" ? 4 : 1;
       for (let k = 0; k < subCount; k++) {
         const tx = tgt.gx + (spread > 0 ? (Math.random() - 0.5) * spread * 2 : 0);
         const tz = tgt.gz + (spread > 0 ? (Math.random() - 0.5) * spread * 2 : 0);
-        const sK = (k === 0) ? sol : (this.solvePlungingBallistics(ox, oy, oz, tx, tgt.gy, tz, 18.0) || sol);
+        const sK = (k === 0) ? sol : (this.solvePlungingBallistics(mx, my, mz, tx, tgt.gy, tz, 26.0) || sol);
         if (game._spawnBallisticRocket) {
-          game._spawnBallisticRocket(ox, oy, oz, sK.vx, sK.vy, sK.vz, true, null, false);
+          game._spawnBallisticRocket(mx, my, mz, sK.vx, sK.vy, sK.vz, true, null, false);
           const lastR = game.rockets && game.rockets[game.rockets.length - 1];
           if (lastR) {
             lastR.life = sK.tof + 2.5;
@@ -147,23 +165,14 @@ KK.IndirectFireSystem = class IndirectFireSystem {
         game.ui.toast(`💥 2S35 FIRED 152mm ${shellType} -> ${tgt.name} (${Math.round(sol.dist)}m • TOF ${sol.tof.toFixed(1)}s • ${vs.spgShells}/32 LEFT)`);
       }
     } else {
-      // Normal Direct-Fire Mode (no [V] needed!): fire 152mm howitzer shell straight down the aimed barrel!
-      let mx = ox, my = oy, mz = oz;
-      let dx = 0, dy = 0.08, dz = 1;
-      if (game._getActiveMuzzleTransform) {
-        const mt = game._getActiveMuzzleTransform();
-        if (mt && mt.tipWorld && mt.dirWorld) {
-          mx = mt.tipWorld.x; my = mt.tipWorld.y; mz = mt.tipWorld.z;
-          dx = mt.dirWorld.x; dy = mt.dirWorld.y; dz = mt.dirWorld.z;
-        }
-      }
+      // Normal Direct-Fire Mode: fire 152mm howitzer shell straight down the aimed barrel!
       const mSpd = 520;
       const subCount = shellType === "CLUSTER" ? 3 : 1;
       for (let k = 0; k < subCount; k++) {
         const sp = k === 0 ? 0.0 : 0.022;
-        const vx = (dx + (Math.random() - 0.5) * sp) * mSpd;
-        const vy = (dy + (Math.random() - 0.5) * sp) * mSpd;
-        const vz = (dz + (Math.random() - 0.5) * sp) * mSpd;
+        const vx = (bdx + (Math.random() - 0.5) * sp) * mSpd;
+        const vy = (bdy + (Math.random() - 0.5) * sp) * mSpd;
+        const vz = (bdz + (Math.random() - 0.5) * sp) * mSpd;
         if (game._spawnBallisticRocket) {
           game._spawnBallisticRocket(mx, my, mz, vx, vy, vz, true, null, false);
           const lastR = game.rockets && game.rockets[game.rockets.length - 1];
@@ -183,6 +192,7 @@ KK.IndirectFireSystem = class IndirectFireSystem {
     game.cameraShake = Math.max(game.cameraShake || 0, 0.55);
 
     // Counter-battery risk: 3+ shots from the same firing position triggers Bastion MSTA-140 counter-battery!
+    const ox = game.vehicle.pos.x, oz = game.vehicle.pos.z;
     if (Math.hypot(ox - this.spgLastSpotX, oz - this.spgLastSpotZ) > 95) {
       this.spgShotsAtSpot = 1;
       this.spgLastSpotX = ox;

@@ -3386,6 +3386,8 @@ Object.assign(KK.VehicleBuilder, {
     rig.tankMainFlash = tankMainFlash || null;
     rig.tankCoaxFlash = tankCoaxFlash || null;
     rig.tankGunPitch = tankGunPitch || null;
+    rig.gradPodPitch = gradPodPitch || null;
+    rig.gradFlashMesh = gradFlashMesh || null;
     rig.applyUpgrades(vState);
     return rig;
   }
