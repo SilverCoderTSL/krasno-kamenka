@@ -173,7 +173,7 @@ window.KK = window.KK || {};
         if (this._droneGroup) this._droneGroup.visible = true;
         if (game.audio && game.audio.playThermalClick) game.audio.playThermalClick();
         if (game.ui) {
-          game.ui.toast("🛸 RECON SPOTTER DRONE LAUNCHED! [W/S] Alt • [↑/↓] Fly • [A/D/←/→] Yaw • [RMB] Mark Ground • [LMB] Fire Gun • [G] Exit View");
+          game.ui.toast("🛸 RECON SPOTTER DRONE LAUNCHED! [W/S] Alt • [A/D] Turn • [↑/↓/←/→] Fly/Strafe • [RMB] Mark Ground • [LMB] Fire Gun • [G] Exit View");
         }
         this._syncHud(game);
         return true;
@@ -449,21 +449,25 @@ window.KK = window.KK || {};
         const k = game.keys;
         // W / S = Collective Altitude / Power / Thrust (Climb / Descend)
         const thrustIn = (k.KeyW ? 1 : 0) - (k.KeyS ? 1 : 0);
-        // A / D + ArrowLeft / ArrowRight = Horizontal Turn / Helicopter Yaw
-        const yawIn = ((k.KeyA || k.ArrowLeft) ? 1 : 0) - ((k.KeyD || k.ArrowRight) ? 1 : 0);
-        // ArrowUp / ArrowDown = Pitch Forward / Backward (Fly horizontally)
+        // A / D = Turn drone in place left / right (tail rotor rotation)
+        const turnIn = (k.KeyA ? 1 : 0) - (k.KeyD ? 1 : 0);
+        // ArrowUp / ArrowDown = Cyclic Pitch Forward / Backward
         const pitchMoveIn = (k.ArrowUp ? 1 : 0) - (k.ArrowDown ? 1 : 0);
+        // ArrowLeft / ArrowRight = Cyclic Roll / Strafe Left / Right
+        const strafeIn = (k.ArrowRight ? 1 : 0) - (k.ArrowLeft ? 1 : 0);
 
         const yawRate = 1.65; // rad/s
-        this.yaw += yawIn * yawRate * dt;
+        this.yaw += turnIn * yawRate * dt;
 
         const maxHorizSpd = 68.0; // m/s (~245 km/h fast recon scout)
         const maxVertSpd = 38.0;  // m/s climb/descend
         const fwdX = Math.sin(this.yaw);
         const fwdZ = Math.cos(this.yaw);
+        const rightX = -fwdZ;
+        const rightZ = fwdX;
 
-        const targetVx = fwdX * pitchMoveIn * maxHorizSpd;
-        const targetVz = fwdZ * pitchMoveIn * maxHorizSpd;
+        const targetVx = (fwdX * pitchMoveIn + rightX * strafeIn) * maxHorizSpd;
+        const targetVz = (fwdZ * pitchMoveIn + rightZ * strafeIn) * maxHorizSpd;
         const targetVy = thrustIn * maxVertSpd;
 
         const dampH = 1.0 - Math.exp(-4.2 * dt);
@@ -474,7 +478,7 @@ window.KK = window.KK || {};
 
         // Visual helicopter pitch/roll banking
         this.pitchVis += (pitchMoveIn * 0.28 - this.pitchVis) * Math.min(1, dt * 8);
-        this.rollVis += (yawIn * 0.22 - this.rollVis) * Math.min(1, dt * 8);
+        this.rollVis += (-strafeIn * 0.28 - this.rollVis) * Math.min(1, dt * 8);
       } else {
         // Hover smoothly in place when out of view or modal open
         const hoverDamp = Math.exp(-4.5 * dt);
