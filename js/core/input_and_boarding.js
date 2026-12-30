@@ -103,6 +103,11 @@ Object.assign(KK.Game.prototype, {
           if (!this.pointerLocked) this.isDraggingMouse = true;
           return;
         }
+        if (this.artilleryDrone && this.artilleryDrone.active) {
+          if (!this.pointerLocked && this.canvas.requestPointerLock) requestLock();
+          this.artilleryDrone.fireArtilleryAtMark(this);
+          return;
+        }
         if (!this.pointerLocked && this.canvas.requestPointerLock) {
           requestLock();
           if (!isArmed) this.isDraggingMouse = true;
@@ -178,6 +183,13 @@ Object.assign(KK.Game.prototype, {
           this.openRadialEmoteWheel(e.clientX, e.clientY);
           return;
         }
+        // DRONE VIEW RMB: Drop 3D Laser Target Mark on ground & auto-slew artillery turret!
+        if (this.artilleryDrone && this.artilleryDrone.active) {
+          e.preventDefault();
+          this.artilleryDrone.markFromCrosshair(this);
+          requestLock();
+          return;
+        }
         if (isArmed) {
           e.preventDefault();
           const nowAimT = performance.now();
@@ -216,6 +228,11 @@ Object.assign(KK.Game.prototype, {
     window.addEventListener("blur", () => { this.mouseFireHeld = false; this._planeCannonHeld = false; this.mouseAimHeld = false; this.navalSightOn = false; this.coaxFireHeld = false; this.footFireHeld = false; this.footAiming = false; this.isDraggingMouse = false; });
     this.canvas.addEventListener("wheel", (e) => {
       if (this.ui.activeModal || (this.startMenu && this.startMenu.isOpen)) return;
+      if (this.artilleryDrone && this.artilleryDrone.active) {
+        e.preventDefault();
+        this.artilleryDrone.cycleZoom(e.deltaY, this);
+        return;
+      }
       const inPlane = !!(this.planes && this.planes.activePlane);
       if (inPlane) {
         e.preventDefault();
@@ -242,6 +259,12 @@ Object.assign(KK.Game.prototype, {
     }, { passive: false });
     window.addEventListener("mousemove", (e) => {
       if (this.ui.activeModal || (this.startMenu && this.startMenu.isOpen)) return;
+      if (this.artilleryDrone && this.artilleryDrone.active) {
+        if (this.pointerLocked || this.isDraggingMouse) {
+          this.artilleryDrone.handleMouseMove(e.movementX, e.movementY);
+        }
+        return;
+      }
       const inPlane = !!(this.ridingPlanePeerId || (this.planes && this.planes.activePlane));
       const armedOnFoot = !!(this.onFoot && this.equippedWeaponId && !this._radialWheelOpen && !this.ridingWithPeerId && !this.ridingPlanePeerId && !(this.playerParachute && this.playerParachute.active));
       // In Mode 2 Mouse-Aim without pointer lock, free cursor steers the aircraft instead of spinning the chase camera
@@ -593,6 +616,10 @@ Object.assign(KK.Game.prototype, {
         }
         // v18.3 Garage is strictly [F] only — [G] is exclusively military/flare!
         const vidG = this.vehicle.vState.vehicleId;
+        if (!this.onFoot && this.artilleryDrone && KK.ArtilleryDroneSystem && KK.ArtilleryDroneSystem.isSupportedVehicle(vidG)) {
+          if (!e.repeat) this.artilleryDrone.toggle(this);
+          return;
+        }
         const spG = this.vehicle && this.vehicle.spec;
         const _aaCapG = KK.getVehicleCapabilities ? KK.getVehicleCapabilities(vidG) : null;
         const isNonApsTank = !!(spG && spG.isTracked && !spG.isSchreckensfurst && !(_aaCapG && _aaCapG.hasAaRadar) && vidG !== "bm21");
@@ -604,6 +631,10 @@ Object.assign(KK.Game.prototype, {
         } else {
           this.throwRoadFlare();
         }
+      }
+      else if (code === "Backspace" && !e.repeat && this.artilleryDrone && this.artilleryDrone.deployed) {
+        this.artilleryDrone.recall(this);
+        return;
       }
       else if (code === "KeyB" && !e.repeat && !this.onFoot && this.boats && this.boats.activeBoat) {
         this.boats.toggleBilgePump(this.boats.activeBoat, this);

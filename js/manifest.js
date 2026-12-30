@@ -6,7 +6,7 @@
 // ============================================================================
 (function () {
   "use strict";
-  const VER = "32.69.27";
+  const VER = "32.70.0";
   window.__KK_MANIFEST_VER__ = VER;
   const _verFull = "v" + VER + " ONLINE";
   document.title = "Krasno-Kamenka Oblast " + _verFull + " — Oblast Free-Roam Edition";
@@ -331,6 +331,7 @@
       "js/world/vostok_fob.js",
       "js/core/datalink_and_sead.js",
       "js/core/indirect_fire_system.js",
+      "js/core/artillery_drone.js",
       "js/north_islands.js",
       "js/network.js"
     ],

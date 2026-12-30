@@ -103,7 +103,7 @@ KK.IndirectFireSystem = class IndirectFireSystem {
     return null;
   }
 
-  fireSpgIndirect(game) {
+  fireSpgIndirect(game, forcedTarget = null) {
     if (!game || !game.vehicle || !game.vehicle.vState || game.vehicle.vState.vehicleId !== "spg_koalitsiya") return false;
     if (this.spgFireCd > 0) return true;
     const vs = game.vehicle.vState;
@@ -115,7 +115,8 @@ KK.IndirectFireSystem = class IndirectFireSystem {
 
     const ox = game.vehicle.pos.x, oy = game.vehicle.pos.y + 3.2, oz = game.vehicle.pos.z;
     const shellType = this.getCurrentSpgShell();
-    const tgt = this.spgDeployed ? this.resolveIndirectTarget(ox, oz, game, 6500) : null;
+    const droneMark = forcedTarget || (game.artilleryDrone && game.artilleryDrone.deployed && game.artilleryDrone.mark ? game.artilleryDrone.mark : null);
+    const tgt = droneMark || (this.spgDeployed ? this.resolveIndirectTarget(ox, oz, game, 6500) : null);
     const sol = tgt ? this.solvePlungingBallistics(ox, oy, oz, tgt.gx, tgt.gy, tgt.gz, 18.0) : null;
 
     vs.spgShells--;

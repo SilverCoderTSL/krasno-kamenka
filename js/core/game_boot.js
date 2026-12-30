@@ -310,6 +310,7 @@ KK.Game = class Game {
     this.vostokFob = KK.VostokFobSystem ? new KK.VostokFobSystem(this.scene, this.world) : null;
     this.datalink = KK.DatalinkSystem ? new KK.DatalinkSystem(this.scene, this.world) : null;
     this.indirectFire = KK.IndirectFireSystem ? new KK.IndirectFireSystem() : null;
+    this.artilleryDrone = KK.ArtilleryDroneSystem ? new KK.ArtilleryDroneSystem(this.scene, this.world) : null;
     this.northIslands = KK.NorthIslandsManager ? new KK.NorthIslandsManager(this.scene, this.world) : null;
     this.hazards = new KK.HazardManager(this.scene, this.world);
     this.liveTrailer = KK.LiveTrailer ? new KK.LiveTrailer(this) : null;

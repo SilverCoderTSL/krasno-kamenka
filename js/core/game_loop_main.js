@@ -51,11 +51,12 @@ Object.assign(KK.Game.prototype, {
         this.windshieldMud = Math.max(0, this.windshieldMud - dt * 0.34);
       }
     }
+    const inDroneView = !!(this.artilleryDrone && this.artilleryDrone.active);
     const driveInput = {
-      throttle: (!this.onFoot && !modalOpen && !inBoatHelm && (this.keys.KeyW || this.keys.ArrowUp)) ? 1 : 0,
-      brake: (!this.onFoot && !modalOpen && !inBoatHelm && (this.keys.KeyS || this.keys.ArrowDown)) ? 1 : 0,
-      steer: (!this.onFoot && !modalOpen && !inBoatHelm && !(this.skinwalker && this.skinwalker.isGrabbing)) ? ((this.keys.KeyA || this.keys.ArrowLeft ? 1 : 0) - (this.keys.KeyD || this.keys.ArrowRight ? 1 : 0)) : 0,
-      handbrake: (!this.onFoot && !modalOpen && !inBoatHelm && !!this.keys.Space)
+      throttle: (!this.onFoot && !modalOpen && !inBoatHelm && !inDroneView && (this.keys.KeyW || this.keys.ArrowUp)) ? 1 : 0,
+      brake: (!this.onFoot && !modalOpen && !inBoatHelm && !inDroneView && (this.keys.KeyS || this.keys.ArrowDown)) ? 1 : 0,
+      steer: (!this.onFoot && !modalOpen && !inBoatHelm && !inDroneView && !(this.skinwalker && this.skinwalker.isGrabbing)) ? ((this.keys.KeyA || this.keys.ArrowLeft ? 1 : 0) - (this.keys.KeyD || this.keys.ArrowRight ? 1 : 0)) : 0,
+      handbrake: inDroneView || (!this.onFoot && !modalOpen && !inBoatHelm && !!this.keys.Space)
     };
     // v15.2.1 CAR CRUISE CONTROL [7]: Smooth proportional throttle, cancels cleanly on brake/handbrake!
     if (this.carCruiseOn) {
@@ -1753,6 +1754,7 @@ Object.assign(KK.Game.prototype, {
     if (this.vostokFob) this.vostokFob.update(dt, focusGx, focusGz, this);
     if (this.datalink) this.datalink.update(dt, focusGx, focusGz, this);
     if (this.indirectFire) this.indirectFire.update(dt, this);
+    if (this.artilleryDrone) this.artilleryDrone.update(dt, this);
     if (this.northIslands) {
       const nPy = (this.onFoot && this.playerFoot) ? this.playerFoot.y : this.vehicle.pos.y;
       this.northIslands.update(dt, focusGx, nPy, focusGz, this);
@@ -2043,7 +2045,8 @@ Object.assign(KK.Game.prototype, {
           }
         }
         const localAim = this._tmpLocalAim.copy(camDir).applyQuaternion(invQuat);
-        const targetYaw = pantsirAutoMode ? pantsirTargetYaw : ((!fcsActive && this.mouseAimHeld) ? this.camOrbitYaw : Math.atan2(localAim.x, localAim.z));
+        const droneAim = (this.artilleryDrone && this.artilleryDrone.getTurretAimTarget) ? this.artilleryDrone.getTurretAimTarget(this) : null;
+        const targetYaw = pantsirAutoMode ? pantsirTargetYaw : (droneAim ? droneAim.yaw : ((!fcsActive && this.mouseAimHeld) ? this.camOrbitYaw : Math.atan2(localAim.x, localAim.z)));
         let dy = targetYaw - (this.btrTurretYaw || 0);
         while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
         this.turretSlewErrorDeg = Math.abs(dy * 180 / Math.PI);
@@ -2092,8 +2095,8 @@ Object.assign(KK.Game.prototype, {
         }
 
         // Consistent Mechanical Barrel Elevation Speed (hull bumps are already gyro-cancelled above when FCS is ON!)
-        if (pantsirAutoMode || fcsActive || !this.mouseAimHeld) {
-          const rawLocalP = pantsirAutoMode ? pantsirTargetPitch : Math.asin(Math.max(-0.99, Math.min(0.99, localAim.y)));
+        if (pantsirAutoMode || droneAim || fcsActive || !this.mouseAimHeld) {
+          const rawLocalP = pantsirAutoMode ? pantsirTargetPitch : (droneAim ? droneAim.pitch : Math.asin(Math.max(-0.99, Math.min(0.99, localAim.y))));
           const targetPitch = Math.max(minP, Math.min(maxP, rawLocalP));
           this.fcsPitchClamped = fcsActive
             ? (rawLocalP < minP - 0.015 ? "DEP LIMIT" : (rawLocalP > maxP + 0.015 ? "ELEV LIMIT" : ""))

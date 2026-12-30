@@ -439,6 +439,9 @@ Object.assign(KK.Game.prototype, {
       this.camera.lookAt(lookX, lookY, lookZ);
       return;
     }
+    if (this.artilleryDrone && this.artilleryDrone.updateCamera(dt, this)) {
+      return;
+    }
     if (this.camMode !== 3 || this.onFoot || this.ridingWithPeerId) this.camera.up.set(0, 1, 0);
 
     if (this.ridingWithPeerId && Math.abs(this.camera.fov - 62) > 0.15) {
