@@ -40,7 +40,8 @@
       this.raiders = [];          // live classified threats (local + MP peers)
       this._velHistory = new Map(); // id -> { vx, vy, vz, ax, ay, az, yawPrev, coverTime, coverX, coverZ }
       this.activeDoctrine = "COMBINED_ARMS";
-      this.doctrineTimer = 14.0;
+      this.doctrineTimer = 45.0;
+      this._doctrineLockTimer = 0;
       this.emconActive = false;
       this.emconTimer = 0;
       this.kamikazes = [];        // Geran-140 / Lancet-X loitering suicide drones
@@ -94,9 +95,10 @@
     // Called when Bastion detects player APS intercepting a fortress shell or missile
     recordApsIntercept() {
       this.memory.apsIntercepts = Math.min(50, (this.memory.apsIntercepts || 0) + 1);
-      if (this.memory.apsIntercepts >= 2 && this.activeDoctrine !== "APS_SATURATION") {
+      if (this.memory.apsIntercepts >= 2 && this.activeDoctrine !== "APS_SATURATION" && (this._doctrineLockTimer || 0) <= 0) {
         this.activeDoctrine = "APS_SATURATION";
-        this.doctrineTimer = 22.0;
+        this.doctrineTimer = 75.0;
+        this._doctrineLockTimer = 45.0;
       }
       this._saveMemory();
     }
@@ -104,9 +106,10 @@
     // Called when a player flares/spoofs a Bastion SAM or interceptor missile
     recordFlareSpoof() {
       this.memory.flareSpoofs = Math.min(50, (this.memory.flareSpoofs || 0) + 1);
-      if (this.memory.flareSpoofs >= 2 && this.activeDoctrine !== "FLARE_BAIT_DOUBLE_TAP") {
+      if (this.memory.flareSpoofs >= 2 && this.activeDoctrine !== "FLARE_BAIT_DOUBLE_TAP" && (this._doctrineLockTimer || 0) <= 0) {
         this.activeDoctrine = "FLARE_BAIT_DOUBLE_TAP";
-        this.doctrineTimer = 22.0;
+        this.doctrineTimer = 75.0;
+        this._doctrineLockTimer = 45.0;
       }
       this._saveMemory();
     }
@@ -374,12 +377,13 @@
       }
       this.activeDoctrine = next;
       const tier = this.memory.adaptationTier || 0;
-      this.doctrineTimer = Math.max(12, 22 - tier * 1.4) + Math.random() * 6;
+      this.doctrineTimer = Math.max(65, 88 - tier * 4.0) + Math.random() * 18;
+      this._doctrineLockTimer = 45.0;
 
       // Trigger immediate signature actions for certain doctrines!
       if (next === "SILENT_AMBUSH") {
         this.emconActive = true;
-        this.emconTimer = 5.5;
+        this.emconTimer = 14.0;
         if (game.ui) game.ui.toast("📡 BASTION-140 RADAR WENT DARK (EMCON) — AMBUSH VOLLEY IMMINENT!", true);
       } else if (next === "KAMIKAZE_SWARM") {
         this._launchKamikazeSwarm(3 + (tier >= 3 ? 1 : 0), null, game);
@@ -764,6 +768,7 @@
       }
 
       // 3. Rotate tactical doctrines dynamically when raiders are in theater
+      if (this._doctrineLockTimer > 0) this._doctrineLockTimer = Math.max(0, this._doctrineLockTimer - dt);
       if (this.raiders.length > 0 && distToIsland < 7500) {
         this.doctrineTimer -= dt;
         if (this.doctrineTimer <= 0) {
