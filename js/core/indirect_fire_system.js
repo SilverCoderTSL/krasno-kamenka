@@ -191,24 +191,32 @@ KK.IndirectFireSystem = class IndirectFireSystem {
     if (game.audio && game.audio.playTank125mmBlast) game.audio.playTank125mmBlast(152, 0);
     game.cameraShake = Math.max(game.cameraShake || 0, 0.55);
 
-    // Counter-battery risk: 3+ shots from the same firing position triggers Bastion MSTA-140 counter-battery!
+    // Counter-battery risk: ONLY when actually within Bastion-140 howitzer range (<= 6.8 km)!
     const ox = game.vehicle.pos.x, oz = game.vehicle.pos.z;
-    if (Math.hypot(ox - this.spgLastSpotX, oz - this.spgLastSpotZ) > 95) {
-      this.spgShotsAtSpot = 1;
-      this.spgLastSpotX = ox;
-      this.spgLastSpotZ = oz;
-    } else {
-      this.spgShotsAtSpot++;
-      if (this.spgShotsAtSpot >= 3 && game.aiFortress && game.aiFortress.brain && game.aiFortress.hasAliveKind && game.aiFortress.hasAliveKind("howitzer")) {
-        this.spgShotsAtSpot = 0;
-        const b = game.aiFortress.brain;
-        b._vostokTarget = { x: ox, z: oz };
-        b._vostokBarrageLeft = Math.max(b._vostokBarrageLeft || 0, 4);
-        b._vostokBarrageCd = 1.2;
-        if (game.ui) {
-          game.ui.toast("🚨 COUNTER-BATTERY RADAR DETECTED YOUR 2S35! PACK SPADES [V] & RELOCATE — INCOMING BASTION SHELLS!", true);
+    const fort = game.aiFortress;
+    const fCx = (fort && typeof fort.cx === "number") ? fort.cx : 2000;
+    const fCz = (fort && typeof fort.cz === "number") ? fort.cz : -67500;
+    const distToBastion = Math.hypot(ox - fCx, oz - fCz);
+    if (distToBastion <= 6800) {
+      if (Math.hypot(ox - this.spgLastSpotX, oz - this.spgLastSpotZ) > 95) {
+        this.spgShotsAtSpot = 1;
+        this.spgLastSpotX = ox;
+        this.spgLastSpotZ = oz;
+      } else {
+        this.spgShotsAtSpot++;
+        if (this.spgShotsAtSpot >= 3 && fort && fort.brain && fort.hasAliveKind && fort.hasAliveKind("howitzer")) {
+          this.spgShotsAtSpot = 0;
+          const b = fort.brain;
+          b._vostokTarget = { x: ox, z: oz };
+          b._vostokBarrageLeft = Math.max(b._vostokBarrageLeft || 0, 4);
+          b._vostokBarrageCd = 1.2;
+          if (game.ui) {
+            game.ui.toast("🚨 BASTION COUNTER-BATTERY RADAR DETECTED YOUR 2S35! RELOCATE — INCOMING SHELLS!", true);
+          }
         }
       }
+    } else {
+      this.spgShotsAtSpot = 0;
     }
     return true;
   }

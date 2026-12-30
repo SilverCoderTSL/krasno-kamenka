@@ -632,6 +632,11 @@ Object.assign(KK.Game.prototype, {
           this.throwRoadFlare();
         }
       }
+      else if (code === "Space" && !e.repeat && this.artilleryDrone && this.artilleryDrone.active) {
+        e.preventDefault();
+        this.artilleryDrone.selfDestruct(this);
+        return;
+      }
       else if (code === "Backspace" && !e.repeat && this.artilleryDrone && this.artilleryDrone.deployed) {
         this.artilleryDrone.recall(this);
         return;

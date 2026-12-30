@@ -1072,6 +1072,7 @@ Object.assign(KK.Game.prototype, {
 
     const orig = new THREE.Vector3((Math.random() - 0.5) * 1.4, 2.55, isTos ? 0.2 : -1.85).applyQuaternion(this.vehicle.quat).add(this.vehicle.pos);
     this._spawnBallisticRocket(orig.x, orig.y, orig.z, vx, vy, vz, true);
+    if (isTos && this.rockets && this.rockets.length > 0) this.rockets[this.rockets.length - 1].isThermobaric = true;
     this.audio.playKatyushaRocket();
     this.cameraShake = Math.max(this.cameraShake, 0.24);
     const rkAimDir = new THREE.Vector3(vx, vy, vz).normalize();

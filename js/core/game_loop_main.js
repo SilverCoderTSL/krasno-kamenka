@@ -2289,47 +2289,60 @@ Object.assign(KK.Game.prototype, {
       if (rk.gy <= gh || cHit.hit || fortDirect || vehDirect || rk.life <= 0) {
         const hitY = Math.max(gh, rk.gy);
         const dPlayer = Math.hypot(rk.gx - this.vehicle.pos.x, rk.gz - this.vehicle.pos.z);
-        this.particles.emitCrashBurst(rk.gx, hitY + 1.8, rk.gz, rk.isRpg ? 3.4 : 4.2, "rock", this.weather.weather);
-        this.particles.emitCrashBurst(rk.gx, hitY + 4.5, rk.gz, rk.isRpg ? 2.2 : 3.2, "sand", this.weather.weather);
+        const isR280 = !!rk.isRatte280;
+        const isThermo = !!rk.isThermobaric;
+        const isSpg = !!rk.isSpg152 && !isR280;
+        const blastRad = isR280 ? 48.0 : (isThermo ? 40.0 : (isSpg ? 32.0 : (rk.isRpg ? 18.0 : 24.0)));
+        const fortDmg  = isR280 ? 680  : (isThermo ? 420  : (isSpg ? 360  : (rk.isRpg ? 240  : 195)));
+        const navDmg   = isR280 ? 820  : (isThermo ? 460  : (isSpg ? 420  : (rk.isRpg ? 340  : 280)));
+        const milDmg   = isR280 ? 620  : (isThermo ? 380  : (isSpg ? 320  : (rk.isRpg ? 280  : 180)));
+        const burstSz  = isR280 ? 7.8  : (isThermo ? 6.5  : (isSpg ? 5.4  : (rk.isRpg ? 3.4  : 4.2)));
+        const ordCal   = isR280 ? 280  : (isThermo ? 220  : (isSpg ? 152  : (rk.isRpg ? 85   : 122)));
+        const ordKind  = isR280 ? "he" : (isThermo ? "therm" : (isSpg ? "he" : (rk.isRpg ? "heat" : "rocket122")));
+        const ordLabel = isR280 ? "RATTE 280mm NAVAL HE" : (isThermo ? "TOS-1A 220mm THERMOBARIC" : (isSpg ? "2S35 152mm HOWITZER" : (rk.isRpg ? "RPG-7V HEAT" : "BM-21 122mm ROCKET")));
+
+        this.particles.emitCrashBurst(rk.gx, hitY + 1.8, rk.gz, burstSz, "rock", this.weather.weather);
+        this.particles.emitCrashBurst(rk.gx, hitY + 4.5, rk.gz, burstSz * 0.78, "sand", this.weather.weather);
         if (rk.isOwner && this.aiFortress && this.aiFortress.applyExplosionAt) {
-          this.aiFortress.applyExplosionAt(rk.gx, hitY, rk.gz, rk.isRpg ? 18.0 : 24.0, rk.isRpg ? 240 : 195, this);
+          this.aiFortress.applyExplosionAt(rk.gx, hitY, rk.gz, blastRad, fortDmg, this);
         }
         if (rk.isOwner && this.boats && this.boats.applyNavalExplosionAt) {
-          this.boats.applyNavalExplosionAt(rk.gx, hitY, rk.gz, rk.isRpg ? 16.0 : 24.0, rk.isRpg ? 340 : 280, { source: rk.isRpg ? "RPG-7V HEAT" : "BM-21 122mm ROCKET", game: this });
+          this.boats.applyNavalExplosionAt(rk.gx, hitY, rk.gz, blastRad, navDmg, { source: ordLabel, game: this });
         }
-        if (rk.isOwner && this._damageMilitiaPatrolsAt) this._damageMilitiaPatrolsAt(rk.gx, hitY, rk.gz, 18.0, rk.isRpg ? 280 : 180);
+        if (rk.isOwner && this._damageMilitiaPatrolsAt) this._damageMilitiaPatrolsAt(rk.gx, hitY, rk.gz, blastRad * 0.85, milDmg);
         // Also blast nearby NPC traffic cars & ambient Zolotoy Police cars!
         if (rk.isOwner && this.entities && this.entities.npcTraffic) {
           for (const nc of this.entities.npcTraffic) {
             if (!nc || nc.exploded || nc.deadTimer > 0) continue;
             const dNc = Math.hypot(nc.gx - rk.gx, nc.gz - rk.gz);
-            if (dNc < 14.0 && Math.abs((nc.gy + 1.0) - hitY) < 9.0) {
-              const dmgNc = (rk.isRpg ? 260 : 220) * Math.max(0.35, 1.0 - dNc / 15.0);
+            if (dNc < blastRad * 0.72 && Math.abs((nc.gy + 1.0) - hitY) < 12.0) {
+              const dmgNc = milDmg * Math.max(0.35, 1.0 - dNc / (blastRad * 0.78));
               nc.hp = (nc.hp !== undefined ? nc.hp : 100) - dmgNc;
               if (nc.hp <= 0 && this.entities._explodeNpcTrafficCar) {
-                this.entities._explodeNpcTrafficCar(nc, this, rk.isRpg ? "RPG-7V HEAT" : "122mm Rocket");
+                this.entities._explodeNpcTrafficCar(nc, this, ordLabel);
               }
             }
           }
         }
         if (rk.isOwner && this.townNpcs && this.townNpcs.applyExplosionBlast) {
-          this.townNpcs.applyExplosionBlast(rk.gx, hitY, rk.gz, 16.0, 1.3, this.audio, this.particles, this.ui, this, rk.isRpg ? "RPG-7V HEAT" : "122mm Rocket");
+          this.townNpcs.applyExplosionBlast(rk.gx, hitY, rk.gz, blastRad * 0.75, isR280 ? 2.4 : (isThermo ? 2.0 : 1.5), this.audio, this.particles, this.ui, this, ordLabel);
         }
-        if (rk.isOwner && this.gasStations) this.gasStations.checkProjectileHit(rk.gx, hitY, rk.gz, 16.0, this, false);
-        if (rk.isOwner) this._applyTreeBallistics(rk.gx, hitY, rk.gz, 180, 15.0, rk.vx, rk.vz);
-        if (dPlayer < 950) {
-          this.audio.playArtilleryExplosion(Math.max(0.16, 1.0 - dPlayer / 950));
-          this.cameraShake = Math.max(this.cameraShake, Math.max(0, 1.0 - dPlayer / 360) * 1.15);
+        if (rk.isOwner && this.gasStations) this.gasStations.checkProjectileHit(rk.gx, hitY, rk.gz, blastRad * 0.75, this, false);
+        if (rk.isOwner) this._applyTreeBallistics(rk.gx, hitY, rk.gz, milDmg, blastRad * 0.7, rk.vx, rk.vz);
+        if (dPlayer < 1250) {
+          this.audio.playArtilleryExplosion(Math.max(0.18, 1.0 - dPlayer / 1250));
+          this.cameraShake = Math.max(this.cameraShake, Math.max(0, 1.0 - dPlayer / 420) * (isR280 ? 1.65 : 1.25));
         }
         const ownHitInfo = hitOwnVeh ? Object.assign({ selfDirect: true, hitPeerId: (this.network && this.network.peerId) || "self" }, hitOwnObb || {}) : null;
-        this._applyIncomingOrdnanceDamage(rk.gx, hitY, rk.gz, rk.isRpg ? "heat" : "rocket122", rk.isRpg ? 85 : 122, rk.isOwner, rk.ox, rk.oy, rk.oz, rk.shooterPeerId || null, ownHitInfo);
+        this._applyIncomingOrdnanceDamage(rk.gx, hitY, rk.gz, ordKind, ordCal, rk.isOwner, rk.ox, rk.oy, rk.oz, rk.shooterPeerId || null, ownHitInfo);
         if (rk.isOwner) {
           if (!cHit.hit) {
-            const splash = this.cryptids.applyCannonHit(rk.gx, hitY, rk.gz, "rocket122", this.audio, 122);
-            
-          } 
+            this.cryptids.applyCannonHit(rk.gx, hitY, rk.gz, ordKind, this.audio, ordCal);
+          }
           // CARVE PERMANENT TERRAIN CRATER & SYNC OVER LAN!
-          const cr = 5.8 + Math.random() * 1.8, cd = 1.65 + Math.random() * 0.65;
+          const crBase = isR280 ? 11.0 : (isThermo ? 8.2 : (isSpg ? 7.2 : 5.8));
+          const cr = crBase + Math.random() * 1.8;
+          const cd = (isR280 ? 2.8 : (isThermo ? 2.1 : 1.65)) + Math.random() * 0.65;
           if (this.world.addCrater(rk.gx, rk.gz, cr, cd)) {
             this.network.send({ type: "crater_add", x: +rk.gx.toFixed(1), z: +rk.gz.toFixed(1), r: +cr.toFixed(1), d: +cd.toFixed(2) });
           }

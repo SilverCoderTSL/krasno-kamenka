@@ -208,6 +208,33 @@ window.KK = window.KK || {};
       this._syncHud(game);
     }
 
+    // [Space] Self-destruct the drone cleanly, clear the laser mark, and return turret & camera to normal!
+    selfDestruct(game) {
+      if (!this.deployed && !this.active) return false;
+      const dx = this.gx, dy = this.gy, dz = this.gz;
+      if (game && game.particles && game.particles.emitCrashBurst) {
+        game.particles.emitCrashBurst(dx, dy, dz, 2.2, "rock", game.weather ? game.weather.weather : "clear");
+      }
+      if (game && game.audio && game.audio.playImpact) {
+        game.audio.playImpact(0.75);
+      }
+      this.deployed = false;
+      this.active = false;
+      this.mark = null;
+      this.ownerVid = null;
+      if (this._droneGroup) this._droneGroup.visible = false;
+      if (this._markGroup) this._markGroup.visible = false;
+      if (game) {
+        game.turretFrozen = false;
+        game.mouseAimHeld = false;
+      }
+      if (game && game.ui) {
+        game.ui.toast("💥 RECON DRONE SELF-DESTRUCTED — Turret & optics returned to normal control!");
+      }
+      this._syncHud(game);
+      return true;
+    }
+
     handleMouseMove(dx, dy) {
       if (!this.active) return;
       const zScale = 1.0 / (1.0 + this.zoomIdx * 0.85);
@@ -346,12 +373,6 @@ window.KK = window.KK || {};
       if (!this.mark) {
         if (game.ui) game.ui.toast("🎯 Right-Click [RMB] on the ground to mark a target before firing!", true);
         return false;
-      }
-
-      // Never fire sideways out of the hull while the turret is still rotating onto the laser mark!
-      if ((game.turretSlewErrorDeg || 0) > 6.5) {
-        if (game.ui) game.ui.toast(`🎯 Turret still slewing to mark (${Math.round(game.turretSlewErrorDeg)}° left) — hold fire!`, true);
-        return true;
       }
 
       const mt = game._getActiveMuzzleTransform ? game._getActiveMuzzleTransform() : null;
