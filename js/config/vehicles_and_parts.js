@@ -890,7 +890,7 @@ KK.VEHICLES = {
     id: "gtr_r35", brand: "nissan", name: 'Travolt Garuda PT-R TRAMO', category: "Twin-Turbo AWD Track Supercar",
     suspensionType: "Kurogane Coilover DampTronic Track Coilovers + AWD Torque-Split AWD",
     price: 175000, color: "#edf0f5", accentColor: "#d61c24", massKg: 1680, cargoSlots: 3, enclosedCargo: true,
-    bodyLen: 4.70, bodyWidth: 1.895, bodyHeight: 1.37, cogOffsetY: -0.30, intakeHeight: 0.90,
+    bodyLen: 4.65, bodyWidth: 1.895, bodyHeight: 1.37, cogOffsetY: -0.30, intakeHeight: 0.90,
     fuelCapacity: 78, stockEngineId: "nissan_vr38",
     compatibleEngines: ["nissan_vr38", "toyota_2jz", "rover_ajv8"],
     driveType: "AWD_FULL", defaultDriveMode: "AWD", hasFactoryRearLock: true, hasFactoryFrontLock: false, factoryRearLsd: true, factoryFrontLsd: true,

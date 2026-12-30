@@ -1,932 +1,1359 @@
-// Auto-modularized vehicle builder: gtr_r35 (Travolt Garuda PT-R NISMO)
+// ============================================================================
+// Gen 3 v16 Vehicle Builder: gtr_r35 (Nissan GT-R R35 CBA/DBA-R35, 2009–2016)
+// Blueprint-locked 1:1 parametric rebuild for Krasno-Kamenka Oblast (KKO)
+// Dimensions: L 4,650 mm | W 1,895 mm | H 1,370 mm | WB 2,780 mm
+// Tracks: Front 1,590 mm | Rear 1,600 mm
+// Gen 3 v16 Polish & Final Geometry Fixes:
+//  - Lofted enclosed inner wheel-well tunnels (-8 mm strictly inside fenders,
+//    eliminates 100% of floating wheel-well cylinder flaps!)
+//  - Razor-sharp, sleek R35 angular teardrop headlights: thin 2.6 mm flush
+//    seam bezel, bright sculpted chrome multi-reflector bowl, 3 crisp
+//    staggered projector pods & sharp lower LED accent
+//  - Flush tangent-aligned recessed quad afterburner taillights (17.9° outer,
+//    6.8° inner — zero poke-out in side profile!)
+//  - Flush-tucked matte-black rear diffuser framed cleanly by the white
+//    wrapped rear bumper cheeks (zero boxy slab overhang!)
+// ============================================================================
 KK.VehicleBuilder.registerCar("gtr_r35", function(ctx) {
+  console.log("gtr_r35 NEW HEADLIGHTS build");
   const {
-    vehicleId,
-    vState,
-    isLocal,
-    isStaticProp,
-    spec,
-    root,
-    chassis,
-    cockpitCfg,
-    popupHeadlights,
-    basePaintHex,
-    basePaintColor,
-    cleanTireColor,
-    mudBrownColor,
-    snowWhiteColor,
-    _usePhysicalPaint,
-    matPaint,
-    matTrim,
-    matRubber,
-    matCarbon,
-    matGlass,
-    matMetal,
-    matGalv,
-    matChrome,
-    matSpring,
-    matTire,
-    rimHex,
-    matRim,
-    matBrake,
-    matBrakeRotor,
-    matBarrelIn,
-    matHeadlightL,
-    matHeadlightR,
-    matHeadlight,
-    matTaillightL,
-    matTaillightR,
-    matTaillight,
-    matBlinker,
-    matReverse,
-    matEngineBlk,
-    matDirtOverlay,
-    hoodPivot
+    vehicleId, vState, isLocal, isStaticProp, spec, root, chassis, cockpitCfg,
+    popupHeadlights, basePaintHex, basePaintColor, cleanTireColor, mudBrownColor,
+    snowWhiteColor, _usePhysicalPaint, matPaint, matTrim, matRubber, matCarbon,
+    matGlass, matMetal, matGalv, matChrome, matSpring, matTire, rimHex, matRim,
+    matBrake, matBrakeRotor, matBarrelIn, matHeadlightL, matHeadlightR,
+    matHeadlight, matTaillightL, matTaillightR, matTaillight, matBlinker,
+    matReverse, matEngineBlk, matDirtOverlay, hoodPivot
   } = ctx;
   let {
-    cockpit,
-    btrTurretPivot,
-    btrGunGroup,
-    btrMuzzleFlash,
-    btrMuzzleTip,
-    tankTurretPivot,
-    tankGunPitch,
-    tankBarrelSlide,
-    tankMainFlash,
-    tankCoaxFlash,
-    trackSys,
-    tankDriverHoodMesh,
-    tankUpgVisuals,
-    tankXrayAnim,
-    gradTurretPivot,
-    gradPodPitch,
-    gradFlashMesh,
-    shilkaTurretPivot,
-    shilkaGunPitch,
-    shilkaBarrels,
-    shilkaRadarDish,
-    shilkaFlashes,
-    shilkaXrayAnim,
-    p140SturmGroup,
-    p140ApsFlash,
-    p140XrayAnim,
-    p140RwsPivot,
-    p140RwsGunPitch,
-    p140RwsMuzzleTip,
-    matMainBarrelHot,
-    matAutoBarrelHot,
-    plateText,
-    hlY,
-    hlZ,
-    hlSpread,
-    roundHL
+    cockpit, btrTurretPivot, btrGunGroup, btrMuzzleFlash, btrMuzzleTip,
+    tankTurretPivot, tankGunPitch, tankBarrelSlide, tankMainFlash, tankCoaxFlash,
+    trackSys, tankDriverHoodMesh, tankUpgVisuals, tankXrayAnim, gradTurretPivot,
+    gradPodPitch, gradFlashMesh, shilkaTurretPivot, shilkaGunPitch, shilkaBarrels,
+    shilkaRadarDish, shilkaFlashes, shilkaXrayAnim, p140SturmGroup, p140ApsFlash,
+    p140XrayAnim, p140RwsPivot, p140RwsGunPitch, p140RwsMuzzleTip,
+    matMainBarrelHot, matAutoBarrelHot, plateText, hlY, hlZ, hlSpread, roundHL
   } = ctx;
 
   {
-      // ======================================================================
-      // TRAVOLT GARUDA PT-R NISMO (NISSAN GT-R R35) — 1:1 CROWN JEWEL REBUILD!
-      // Length: 4,700 mm | Width: 1,895 mm | Height: 1,370 mm | WB: 2,780 mm
-      // Watertight 360° Seamless Unibody, Bold Wrap-Around Smoked Headlights
-      // w/ Triple Projectors & Lightning-Bolt DRLs, Authentic NISMO V-Motion
-      // Grille + Carbon Bumper Beam + Crimson Duct Accents + 6-LED Cheek Ducts,
-      // Curved Fastback Arched Roof (Zero Horns!), Body-Colored C-Pillar Sail,
-      // Tapered Fender Vent, Flush Rear Plate & Quad Afterburner Taillights!
-      // ======================================================================
-      plateText = "PT-R"; hlY = 0.62; hlZ = 2.24; hlSpread = 0.65;
-      const w = spec.bodyWidth; // 1.895 m exact
+    plateText = "PT-R";
+    hlY = 0.635;
+    hlZ = 2.13;
+    hlSpread = 0.63;
 
-      matPaint.roughness = 0.13;
-      matPaint.metalness = 0.30;
-      matPaint.side = THREE.DoubleSide;
-      matPaint.needsUpdate = true;
-      const matGlossCarbon = new THREE.MeshStandardMaterial({
-        color: 0xffffff, map: this._getCarbonWeaveTex(), roughness: 0.22, metalness: 0.36
-      });
-      const matHoneycomb = new THREE.MeshStandardMaterial({
-        color: 0x242930, map: this._getHoneycombTex(), roughness: 0.84, metalness: 0.16
-      });
-      const matGlossBlack  = new THREE.MeshStandardMaterial({ color: 0x0b0e13, roughness: 0.14, metalness: 0.48 });
-      const matMatteBlk    = new THREE.MeshStandardMaterial({ color: 0x15181e, roughness: 0.86, metalness: 0.10 });
-      const matInteriorDk  = new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.90, metalness: 0.08, side: THREE.DoubleSide });
-      const matBrightChrom = new THREE.MeshStandardMaterial({
-        color: 0xf0f5fb, emissive: 0x38424f, emissiveIntensity: 0.34,
-        roughness: 0.14, metalness: 0.62
-      });
-      const matFmicSilver  = new THREE.MeshStandardMaterial({ color: 0xbcc6d2, roughness: 0.32, metalness: 0.78 });
-      const matRedNismo    = new THREE.MeshStandardMaterial({ color: 0xd91822, roughness: 0.24, metalness: 0.28 });
-      const matSmoked      = new THREE.MeshStandardMaterial({
-        color: 0x0f131b, roughness: 0.14, metalness: 0.56, side: THREE.DoubleSide
-      });
-      const matDrl         = new THREE.MeshBasicMaterial({ color: 0xf8fcff });
-      const matFogRed      = new THREE.MeshBasicMaterial({ color: 0xc8141c });
-      const matHeadGlass   = new THREE.MeshStandardMaterial({
-        color: 0xd8f0ff, roughness: 0.05, metalness: 0.35,
-        transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide,
-        polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4
-      });
-      const matR35Glass    = new THREE.MeshStandardMaterial({
-        color: 0x3b8ec4, emissive: 0x0a263d, emissiveIntensity: 0.24,
-        roughness: 0.05, metalness: 0.68,
-        transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide
-      });
+    matPaint.roughness = 0.14;
+    matPaint.metalness = 0.34;
+    matPaint.side = THREE.DoubleSide;
+    matPaint.needsUpdate = true;
 
-      chassis.userData.extraShellMats = [
-        ...(chassis.userData.extraShellMats || []),
-        matGlossCarbon, matGlossBlack, matMatteBlk, matInteriorDk, matRedNismo, matBrightChrom, matSmoked
-      ];
+    const matGlossBlack = new THREE.MeshStandardMaterial({
+      color: 0x0d1015, roughness: 0.16, metalness: 0.48
+    });
+    const matMatteBlk = new THREE.MeshStandardMaterial({
+      color: 0x171a20, roughness: 0.82, metalness: 0.12, side: THREE.DoubleSide
+    });
+    const matCharcoalTrim = new THREE.MeshStandardMaterial({
+      color: 0x22262e, roughness: 0.54, metalness: 0.30, side: THREE.DoubleSide
+    });
+    const matHoneycomb = new THREE.MeshStandardMaterial({
+      color: 0x1b1f26,
+      map: this._getHoneycombTex ? this._getHoneycombTex() : null,
+      roughness: 0.84,
+      metalness: 0.18,
+      side: THREE.DoubleSide
+    });
+    const matInteriorDk = new THREE.MeshStandardMaterial({
+      color: 0x12151a, roughness: 0.90, metalness: 0.08, side: THREE.DoubleSide
+    });
+    const matShutline = new THREE.MeshStandardMaterial({
+      color: 0x181c22, roughness: 0.92, metalness: 0.05
+    });
+    const matBrightChrom = new THREE.MeshStandardMaterial({
+      color: 0xf4f8fc, emissive: 0x353f4c, emissiveIntensity: 0.28,
+      roughness: 0.10, metalness: 0.90
+    });
+    const matReflector = new THREE.MeshStandardMaterial({
+      color: 0xe2eaf4, emissive: 0x2c3644, emissiveIntensity: 0.26,
+      roughness: 0.14, metalness: 0.88, side: THREE.DoubleSide
+    });
+    const matExhaustSteel = new THREE.MeshStandardMaterial({
+      color: 0xc8d0da, roughness: 0.18, metalness: 0.92, side: THREE.DoubleSide
+    });
+    const matExhaustDark = new THREE.MeshStandardMaterial({
+      color: 0x090b0e, roughness: 0.95, metalness: 0.10, side: THREE.DoubleSide
+    });
+    const matFmicSilver = new THREE.MeshStandardMaterial({
+      color: 0xbcc6d2, roughness: 0.32, metalness: 0.78
+    });
+    const matRedBadge = new THREE.MeshStandardMaterial({
+      color: 0xd91822, roughness: 0.24, metalness: 0.26
+    });
+    const matSmokedBowl = new THREE.MeshStandardMaterial({
+      color: 0x141922, roughness: 0.22, metalness: 0.56, side: THREE.DoubleSide
+    });
+    const matDrl = new THREE.MeshBasicMaterial({ color: 0xf8fcff });
+    const matAmberSignal = new THREE.MeshStandardMaterial({
+      color: 0xff8c1a, emissive: 0xcc5200, emissiveIntensity: 0.42,
+      roughness: 0.16, metalness: 0.45, side: THREE.DoubleSide
+    });
+    const matFogRed = new THREE.MeshBasicMaterial({ color: 0xd81820 });
+    const matTailLensRed = new THREE.MeshStandardMaterial({
+      color: 0xa80e16, emissive: 0x450406, emissiveIntensity: 0.45,
+      roughness: 0.14, metalness: 0.22, side: THREE.DoubleSide
+    });
+    const matHeadGlass = new THREE.MeshStandardMaterial({
+      color: 0xeaf6ff, roughness: 0.04, metalness: 0.26,
+      transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide,
+      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4
+    });
+    const matR35Glass = new THREE.MeshStandardMaterial({
+      color: 0x203b52, emissive: 0x06121d, emissiveIntensity: 0.18,
+      roughness: 0.05, metalness: 0.74,
+      transparent: true, opacity: 0.50, depthWrite: false, side: THREE.DoubleSide
+    });
 
-      const clamp01 = (x) => Math.max(0, Math.min(1, x));
-      const sstep   = (e0, e1, x) => { const t = clamp01((x - e0) / (e1 - e0)); return t * t * (3 - 2 * t); };
+    chassis.userData.extraShellMats = [
+      ...(chassis.userData.extraShellMats || []),
+      matGlossBlack, matMatteBlk, matCharcoalTrim, matInteriorDk,
+      matRedBadge, matBrightChrom, matReflector, matAmberSignal, matExhaustSteel, matSmokedBowl, matTailLensRed
+    ];
 
-      // ----------------------------------------------------------------------
-      // 1:1 R35 BLUEPRINT PARAMETRIC ENVELOPE
-      // Length: 4,700 mm | Width: 1,895 mm (±0.9475m) | Height: 1,370 mm | WB: 2,780 mm
-      // ----------------------------------------------------------------------
-      const gtrHW = (z) => {
-        let hw = 0.892;
-        hw += 0.042 * Math.exp(-Math.pow((z - 1.41) / 0.46, 2));  // Muscular front fender (~0.934m)
-        hw += 0.0555 * Math.exp(-Math.pow((z + 1.37) / 0.54, 2)); // Wide rear haunch = 0.9475m (1,895 mm!)
-        hw -= 0.022 * Math.exp(-Math.pow((z - 0.04) / 0.55, 2));  // Sculpted door waist
-        if (z > 1.72) hw -= 0.140 * Math.pow(clamp01((z - 1.72) / 0.42), 2.15);
-        if (z < -1.76) hw -= 0.120 * Math.pow(clamp01((-1.76 - z) / 0.38), 2.10);
-        return hw;
-      };
+    const clamp01 = (x) => Math.max(0, Math.min(1, x));
+    const sstep = (e0, e1, x) => {
+      const t = clamp01((x - e0) / (e1 - e0));
+      return t * t * (3 - 2 * t);
+    };
 
-      const gtrBeltY = (z, isEnd, tx = 0) => {
-        if (isEnd === "front") return 0.635 + 0.018 * (tx * tx);
-        if (isEnd === "rear")  return 0.905 + 0.014 * (1 - tx * tx);
-        if (z >= 0.86) {
-          const u = clamp01((z - 0.86) / (2.14 - 0.86));
-          const base = 0.868 - 0.215 * Math.pow(u, 1.36);
-          const crest = 0.028 * Math.exp(-Math.pow((z - 1.41) / 0.40, 2));
-          return base + crest;
-        } else if (z >= -1.72) {
-          const u = clamp01((0.86 - z) / (0.86 + 1.72));
-          return 0.868 + 0.068 * sstep(0, 1, u);
-        } else {
-          const u = clamp01((-1.72 - z) / (2.14 - 1.72));
-          return 0.936 - 0.028 * Math.pow(u, 1.25);
+    // ------------------------------------------------------------------------
+    // 1:1 CBA/DBA-R35 PARAMETRIC ENVELOPE
+    // ------------------------------------------------------------------------
+    const AXLE_F = 1.39;
+    const AXLE_R = -1.39;
+    const ARCH_R = 0.400;
+    const Z_F_START = 2.06;
+    const Z_R_START = -2.08;
+
+    const gtrHW = (z) => {
+      let hw = 0.892;
+      hw += 0.046 * Math.exp(-Math.pow((z - AXLE_F) / 0.42, 2)); // front fender flare
+      hw += 0.0555 * Math.exp(-Math.pow((z - AXLE_R) / 0.50, 2)); // rear haunch = 0.9475m
+      hw -= 0.022 * Math.exp(-Math.pow((z - 0.02) / 0.52, 2));   // door waist taper
+      if (z > 1.70) hw -= 0.110 * Math.pow(clamp01((z - 1.70) / (Z_F_START - 1.70)), 1.85);
+      if (z < -1.72) hw -= 0.095 * Math.pow(clamp01((-1.72 - z) / (-Z_R_START - 1.72)), 1.85);
+      return hw;
+    };
+
+    const gtrBeltY = (z) => {
+      if (z >= 0.86) {
+        const u = clamp01((z - 0.86) / (Z_F_START - 0.86));
+        const base = 0.870 - 0.255 * Math.pow(u, 1.85);
+        const crest = 0.026 * Math.exp(-Math.pow((z - AXLE_F) / 0.36, 2));
+        return base + crest;
+      } else if (z >= -1.72) {
+        const u = clamp01((0.86 - z) / (0.86 + 1.72));
+        return 0.870 + 0.068 * sstep(0, 1, u);
+      } else {
+        const u = clamp01((-1.72 - z) / (-Z_R_START - 1.72));
+        return 0.938 - 0.024 * Math.pow(u, 1.25);
+      }
+    };
+
+    const gtrBotY = (z) => {
+      let y = 0.150;
+      if (z > 1.86) y += 0.005 * sstep(1.86, Z_F_START, z);
+      else if (z < -1.84) y += 0.065 * sstep(-1.84, Z_R_START, z);
+      const df = Math.abs(z - AXLE_F);
+      if (df < ARCH_R) y = Math.max(y, 0.335 + Math.sqrt(Math.max(0, ARCH_R * ARCH_R - df * df)));
+      const dr = Math.abs(z - AXLE_R);
+      if (dr < ARCH_R) y = Math.max(y, 0.335 + Math.sqrt(Math.max(0, ARCH_R * ARCH_R - dr * dr)));
+      return y;
+    };
+
+    const gtrTopInX = (z) => {
+      if (z > 0.86) return 0.728 - 0.135 * Math.pow(clamp01((z - 0.86) / (Z_F_START - 0.86)), 1.30);
+      if (z > -1.72) return 0.760 + 0.020 * Math.sin(clamp01((0.86 - z) / 2.58) * Math.PI);
+      return 0.745 - 0.065 * Math.pow(clamp01((-1.72 - z) / (-Z_R_START - 1.72)), 1.35);
+    };
+
+    const sideProfileX = (z, v, isArch) => {
+      const hw = gtrHW(z);
+      const tuck = isArch ? 0.0 : (-0.022 * Math.pow(1 - v, 2.0));
+      const bulge = 0.022 * Math.sin(v * Math.PI);
+      let doorSculpt = 0.0;
+      if (z > -0.94 && z < 0.84) {
+        const zEnv = sstep(-0.94, -0.70, z) * sstep(0.84, 0.62, z);
+        const coveCenter = 0.26 + 0.05 * clamp01((0.84 - z) / 1.78);
+        const cove = -0.032 * Math.exp(-Math.pow((v - coveCenter) / 0.13, 2));
+        const ridge = 0.012 * Math.exp(-Math.pow((v - (coveCenter + 0.22)) / 0.09, 2));
+        doorSculpt = zEnv * (cove + ridge);
+      }
+      return hw + tuck + bulge + doorSculpt;
+    };
+
+    const rCornerHW = gtrHW(Z_R_START);
+    const fCornerHW = gtrHW(Z_F_START);
+
+    const frontCurveZ = (xAbs, v) => {
+      const zCenter = 2.335 - 0.095 * Math.pow(clamp01(v), 1.20);
+      const t = clamp01(xAbs / fCornerHW);
+      return Z_F_START + (zCenter - Z_F_START) * Math.pow(Math.max(0, 1 - t * t), 0.56);
+    };
+
+    const rearCurveZ = (xAbs, v = 0.5) => {
+      const zCenter = -2.325 + 0.014 * Math.pow(clamp01(v), 1.20);
+      const t = clamp01(xAbs / rCornerHW);
+      return Z_R_START + (zCenter - Z_R_START) * Math.pow(Math.max(0, 1 - Math.pow(t, 2.6)), 0.55);
+    };
+
+    const hoodSurfY = (px, lz) => {
+      const wz = 0.86 + lz;
+      const uZ = clamp01(lz / 1.38);
+      const halfHoodW = gtrTopInX(Math.min(Z_F_START, wz)) + 0.028;
+      const tx = Math.max(-1, Math.min(1, px / Math.max(0.1, halfHoodW)));
+      const baseY = gtrBeltY(Math.min(Z_F_START, wz)) - 0.870;
+      const noseBlend = sstep(0.68, 1.0, uZ);
+      const camber = (0.022 * (1 - noseBlend) + 0.010 * noseBlend) * (1 - tx * tx);
+      const domeW = 0.40 - 0.08 * uZ;
+      const domeH = 0.022 * Math.sin(uZ * Math.PI) * Math.exp(-Math.pow(tx / domeW, 2));
+      const ridgePos = 0.56 - 0.14 * uZ;
+      const ridge = 0.010 * Math.sin(uZ * Math.PI) * Math.exp(-Math.pow((Math.abs(tx) - ridgePos) / 0.09, 2));
+      const frontTuck = -0.022 * Math.pow(noseBlend, 1.45);
+      return baseY + camber + domeH + ridge + 0.004 + frontTuck;
+    };
+
+    // ------------------------------------------------------------------------
+    // 1. ONE CONTINUOUS WRAP-AROUND SHELL PER SIDE:
+    //    Rear Corner Wrap -> Sculpted Flank (w/ Headlight Bed) -> Front Nose!
+    // ------------------------------------------------------------------------
+    const shellPaint = [], hoodPaint = [];
+    const sideZ = [
+      -2.08, -1.98, -1.89, -1.815,
+      -1.79, -1.74, -1.67, -1.59, -1.49, -1.39, -1.29, -1.19, -1.11, -1.04, -0.99,
+      -0.92, -0.78, -0.60, -0.35, 0.00, 0.35, 0.62, 0.84, 0.90, 0.96,
+      0.99, 1.04, 1.11, 1.19, 1.29, 1.39, 1.49, 1.59, 1.67, 1.74, 1.79,
+      1.86, 1.94, 2.00, 2.06
+    ];
+
+    for (const sx of [-1, 1]) {
+      const continuousRings = [];
+
+      // A) REAR CORNER WRAP (8 smooth stations using EXACT rearCurveZ, framing diffuser!)
+      const yBotR = gtrBotY(Z_R_START);
+      const yBeltR = gtrBeltY(Z_R_START);
+      const xInR = gtrTopInX(Z_R_START);
+      const nR = 8;
+      for (let ri = 0; ri < nR; ri++) {
+        const u = ri / nR;
+        const sU = Math.sin(u * Math.PI * 0.5);
+        const xBase = 0.70 + (rCornerHW - 0.70) * sU;
+        const pts = [];
+        for (let k = 0; k <= 6; k++) {
+          const v = k / 6;
+          const yArch = 0.012 * Math.max(0, 1 - Math.pow(xBase / 0.74, 2)) * v;
+          const y = yBotR + (yBeltR + yArch - yBotR) * v;
+          const bulge = 0.022 * Math.sin(v * Math.PI) - 0.022 * Math.pow(1 - v, 2.0);
+          const xOut = xBase + bulge * sU;
+          const zOut = rearCurveZ(xBase, v);
+          pts.push([sx * xOut, y, zOut]);
         }
-      };
-
-      const gtrBotY = (z, isEnd) => {
-        if (isEnd === "front") return 0.155;
-        if (isEnd === "rear")  return 0.225;
-        let y = 0.155;
-        if (z > 1.92) y += 0.008 * sstep(1.92, 2.14, z);
-        else if (z < -1.88) y += 0.065 * sstep(-1.88, -2.14, z);
-        const df = Math.abs(z - 1.41); if (df < 0.432) y = Math.max(y, 0.330 + Math.sqrt(Math.max(0, 0.432 * 0.432 - df * df)));
-        const dr = Math.abs(z + 1.37); if (dr < 0.432) y = Math.max(y, 0.330 + Math.sqrt(Math.max(0, 0.432 * 0.432 - dr * dr)));
-        return y;
-      };
-
-      const gtrTopInX = (z) => {
-        if (z > 0.86) return 0.725 - 0.115 * Math.pow(clamp01((z - 0.86) / 1.28), 1.35);
-        if (z > -1.72) return 0.755 + 0.025 * Math.sin(clamp01((0.86 - z) / 2.58) * Math.PI);
-        return 0.745 - 0.070 * Math.pow(clamp01((-1.72 - z) / 0.42), 1.35);
-      };
-
-      const hoodSurfY = (px, lz) => {
-        const wz = 0.86 + lz;
-        const uZ = clamp01(lz / 1.48);
-        const halfHoodW = gtrTopInX(Math.min(2.14, wz)) + 0.025;
-        const tx = Math.max(-1, Math.min(1, px / Math.max(0.1, halfHoodW)));
-        const baseY = gtrBeltY(Math.min(2.14, wz), false) - 0.868;
-        const noseBlend = sstep(0.70, 1.0, uZ);
-        const camber = (0.026 * (1 - noseBlend) + 0.012 * noseBlend) * (1 - tx * tx);
-        const domeW  = 0.42 - 0.10 * uZ;
-        const domeH  = 0.024 * Math.sin(uZ * Math.PI) * Math.exp(-Math.pow(tx / domeW, 2));
-        const ridgePos = 0.56 - 0.12 * uZ;
-        const ridge = 0.008 * Math.sin(uZ * Math.PI) * Math.exp(-Math.pow((Math.abs(tx) - ridgePos) / 0.10, 2));
-        const frontTuck = -0.014 * Math.pow(noseBlend, 1.5);
-        return baseY + camber + domeH + ridge + 0.004 + frontTuck;
-      };
-
-      const sideZ = [
-        -2.14, -2.02, -1.90, -1.815,
-        -1.802, -1.775, -1.725, -1.65, -1.56, -1.465, -1.37, -1.275, -1.18, -1.09, -1.015, -0.965, -0.938,
-        -0.915, -0.64, -0.32, 0.00, 0.32, 0.62, 0.86, 0.965,
-        0.978, 1.005, 1.055, 1.13, 1.22, 1.315, 1.41, 1.505, 1.60, 1.69, 1.765, 1.815, 1.842,
-        1.865, 1.96, 2.06, 2.14
-      ];
-
-      // ----------------------------------------------------------------------
-      // 1. SINGLE 360° WATERTIGHT SEAMLESS R35 UNIBODY HULL
-      // ----------------------------------------------------------------------
-      const perim = this._sampleCarPerimeter({
-        zFrontStart: 2.14, zFrontTip: 2.340,
-        zRearStart: -2.14, zRearTip: -2.325,
-        sideZList: sideZ, hwFn: gtrHW, beltFn: gtrBeltY, botFn: gtrBotY, topInXFn: gtrTopInX,
-        topYFn: (xIn, zIn, kind, tx) => {
-          if (kind === "front") return 0.635 + 0.016 * (tx * tx);
-          if (kind === "rear")  return 0.905 + 0.014 * (1 - tx * tx);
-          return (zIn > 0.86) ? (0.868 + hoodSurfY(xIn, zIn - 0.86)) : (gtrBeltY(zIn, false) - 0.005);
-        },
-        creaseFn: (z, isEnd) => (!isEnd && z > -1.20 && z < 0.86
-          ? { y: 0.54 + 0.20 * sstep(0.86, -1.20, z), amt: 0.014 }
-          : null),
-        isArchFn: (z) => (Math.abs(z - 1.41) < 0.432) || (Math.abs(z + 1.37) < 0.432),
-        bulgeSide: 0.024, bulgeEnd: 0.022, nEnd: 16
-      });
-      chassis.add(this._buildSeamlessPerimeterHull(perim.pts, matPaint, 1.2));
-
-      // Rolled dark inner wheel-arch lips & sleek tapered R35 front-fender blade vents!
-      for (const sx of [-1, 1]) {
-        for (const az of [1.41, -1.37]) {
-          const archRings = [];
-          const rArch = 0.432;
-          for (let ai = 0; ai <= 18; ai++) {
-            const ang = Math.PI * (1.0 - ai / 18);
-            const pz = az + Math.cos(ang) * rArch;
-            const py = 0.330 + Math.sin(ang) * rArch;
-            const xOut = gtrHW(pz) - 0.010;
-            const xIn  = xOut - 0.092;
-            archRings.push([[sx * xOut, py, pz], [sx * xIn, py - 0.010, pz]]);
-          }
-          chassis.add(this._buildSmoothLoft(archRings, matGlossBlack, sx < 0, 1.0, false));
-        }
-
-        // Authentic Tapered Trapezoidal R35 Side Fender Vent (wide at top, tapers to sharp point at bottom!)
-        const ventShape = new THREE.Shape();
-        ventShape.moveTo(-0.085,  0.175); // top-rear
-        ventShape.lineTo( 0.045,  0.175); // top-front
-        ventShape.lineTo(-0.020, -0.175); // bottom-front
-        ventShape.lineTo(-0.065, -0.175); // bottom-rear
-        ventShape.closePath();
-        const ventGeo = new THREE.ExtrudeGeometry(ventShape, { depth: 0.016, bevelEnabled: false });
-        ventGeo.rotateY(sx > 0 ? Math.PI / 2 : -Math.PI / 2);
-        const sideVent = new THREE.Mesh(ventGeo, matGlossBlack);
-        sideVent.position.set(sx * (gtrHW(0.86) + 0.012), 0.56, 0.86);
-        chassis.add(sideVent);
-        const ventBadge = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.052, 0.065), matBrightChrom);
-        ventBadge.position.set(sx * (gtrHW(0.84) + 0.018), 0.675, 0.835);
-        chassis.add(ventBadge);
+        const zTop = rearCurveZ(xBase, 1.0);
+        pts.push([sx * ((xBase + xInR) * 0.5), yBeltR + 0.010, zTop + 0.020 * (1 - sU)]);
+        pts.push([sx * (xInR - 0.015), yBeltR + 0.006, zTop + 0.045 * (1 - sU)]);
+        continuousRings.push(pts);
       }
 
-      // ----------------------------------------------------------------------
-      // 2. AUTHENTIC 2017+ R35 NISMO FRONT FASCIA (1:1 REFERENCE MATCH!)
-      //    Continuous Mitered Carbon Arch Beam, Deep Honeycomb V-Motion Grille,
-      //    Tucked Crimson Lower Ducts & Low Flush 6-LED Carbon Cheek Brake Ducts!
+      // B) MAIN SCULPTED FLANK + RECESSED HEADLIGHT BED
+      for (const z of sideZ) {
+        const yBot = gtrBotY(z);
+        const yBelt = gtrBeltY(z);
+        const xIn = gtrTopInX(z);
+        const yTop = (z > 0.86) ? (0.870 + hoodSurfY(sx * xIn, z - 0.86)) : (yBelt + 0.010);
+        const isArch = (Math.abs(z - AXLE_F) < ARCH_R) || (Math.abs(z - AXLE_R) < ARCH_R);
+
+        const pts = [];
+        for (let k = 0; k <= 6; k++) {
+          const v = k / 6;
+          const y = yBot + (yBelt - yBot) * v;
+          const x = sideProfileX(z, v, isArch);
+          pts.push([sx * x, y, z]);
+        }
+        const xBelt = sideProfileX(z, 1.0, isArch);
+        const xMid = (xBelt + xIn) * 0.5 + 0.014;
+        const hlBedMask = sstep(1.64, 1.80, z);
+        const yMid = Math.max(yBelt, yTop) + 0.008 * (1 - hlBedMask) - 0.034 * hlBedMask;
+        pts.push([sx * xMid, yMid, z]);
+        pts.push([sx * (xIn - 0.015), yTop - 0.004 - 0.026 * hlBedMask, z]);
+        continuousRings.push(pts);
+      }
+
+      // C) FRONT CORNER WRAP -> TRAPEZOIDAL GRILLE EDGE
+      const yBotF = gtrBotY(Z_F_START);
+      const yBeltF = gtrBeltY(Z_F_START);
+      const nF = 10;
+      for (let fi = 1; fi <= nF; fi++) {
+        const u = fi / nF;
+        const pts = [];
+        for (let k = 0; k <= 6; k++) {
+          const v = k / 6;
+          const xGrille = 0.44 - 0.12 * v;
+          const xStart = sideProfileX(Z_F_START, v, false);
+          const ease = Math.sin(u * Math.PI * 0.5);
+          const x = xStart + (xGrille - xStart) * (1 - Math.cos(u * Math.PI * 0.5));
+          const yTop = yBeltF + (0.585 - yBeltF) * ease;
+          const y = yBotF + (yTop - yBotF) * v;
+          const z = frontCurveZ(x, v) + 0.012 * Math.sin(v * Math.PI) * u;
+          pts.push([sx * x, y, z]);
+        }
+        const pTop = pts[6];
+        const hlFrontDip = 0.034 * (1 - sstep(0.52, 0.88, u));
+        pts.push([pTop[0] * 0.97, pTop[1] + 0.004 - hlFrontDip, pTop[2] - 0.028]);
+        pts.push([pTop[0] * 0.93, pTop[1] + 0.001 - hlFrontDip, pTop[2] - 0.060]);
+        continuousRings.push(pts);
+      }
+
+      shellPaint.push(this._buildSmoothLoft(continuousRings, matPaint, sx > 0, 1.0, true));
+      chassis.add(shellPaint[shellPaint.length - 1]);
+
+      // Flange running back under hood and lamp from the top edge of the nose (lamp opening is cut later)
       {
-        const nG = 12;
-        // Full-height dark honeycomb trapezoidal R35 mouth proud of hull surface
-        const mouthRings = [];
-        for (let j = 0; j <= nG; j++) {
-          const tx = -0.58 + (1.16 * j) / nG;
-          const xBot = tx * perim.fCornerHW;
-          const xTop = tx * 0.78 * perim.fCornerHW;
-          const zB = perim.fZ(tx) + 0.025;
-          const zT = perim.fZ(tx * 0.78) + 0.025;
-          mouthRings.push([[xBot, 0.175, zB], [xTop, 0.562, zT]]);
-        }
-        chassis.add(this._buildSmoothLoft(mouthRings, matHoneycomb, false, 1.0, false));
+        const flange = continuousRings.slice(-(nF + 1)).map(r => {
+          const e = r[r.length - 1];
+          return [[e[0], e[1] - 0.001, e[2] + 0.006], [e[0], e[1] - 0.012, e[2] - 0.06], [e[0], e[1] - 0.022, e[2] - 0.17]];
+        });
+        shellPaint.push(this._buildSmoothLoft(flange, matPaint, sx > 0, 1.0, true));
+        chassis.add(shellPaint[shellPaint.length - 1]);
+      }
 
-        // Subtle dark-tinted FMIC core behind lower honeycomb mesh
-        const fmicRings = [];
-        for (let j = 0; j <= 8; j++) {
-          const tx = -0.44 + (0.88 * j) / 8;
-          const xW = tx * perim.fCornerHW;
-          const zF = perim.fZ(tx) + 0.026;
-          fmicRings.push([[xW, 0.195, zF], [xW, 0.345, zF]]);
+      // Smooth 16-sample door shutlines
+      for (const seamZ of [0.76, -0.52]) {
+        const seamPts = [];
+        const yB = gtrBotY(seamZ) + 0.025;
+        const yT = gtrBeltY(seamZ) - 0.010;
+        for (let k = 0; k <= 16; k++) {
+          const v = k / 16;
+          const y = yB + (yT - yB) * v;
+          const x = sideProfileX(seamZ, v, false) + 0.004;
+          seamPts.push(new THREE.Vector3(sx * x, y, seamZ));
         }
-        chassis.add(this._buildSmoothLoft(fmicRings, matFmicSilver, false, 1.0, false));
-        chassis.add(this._buildSmoothLoft(fmicRings.map(r => r.map(p => [p[0], p[1], p[2] + 0.005])), matHoneycomb, false, 1.0, false));
+        chassis.add(new THREE.Mesh(
+          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(seamPts), 24, 0.0026, 5, false),
+          matShutline
+        ));
+      }
 
-        // Continuous Mitered Woven-Carbon Π-Arch Bumper Beam (Horizontal Bar + Smooth Tapered Side Legs!)
-        // Sweeps cleanly from left splitter -> up left leg -> across center beam -> down right leg -> right splitter!
-        const archPts = [
-          [-0.60, 0.165, -0.53, 0.165],
-          [-0.57, 0.265, -0.50, 0.265],
-          [-0.54, 0.365, -0.47, 0.355],
-          [-0.50, 0.445, -0.44, 0.362],
-          [-0.32, 0.448, -0.32, 0.364],
-          [ 0.00, 0.448,  0.00, 0.364],
-          [ 0.32, 0.448,  0.32, 0.364],
-          [ 0.50, 0.445,  0.44, 0.362],
-          [ 0.54, 0.365,  0.47, 0.355],
-          [ 0.57, 0.265,  0.50, 0.265],
-          [ 0.60, 0.165,  0.53, 0.165]
-        ];
-        const archRings = [];
-        for (let ai = 0; ai < archPts.length; ai++) {
-          const [txO, yO, txI, yI] = archPts[ai];
-          const xO = txO * perim.fCornerHW, zO = perim.fZ(txO) + 0.036;
-          const xI = txI * perim.fCornerHW, zI = perim.fZ(txI) + 0.036;
-          archRings.push([
-            [xO, yO, zO - 0.022],
-            [xO, yO, zO],
-            [xI, yI, zI],
-            [xI, yI, zI - 0.022]
+      if (sx > 0) {
+        const fuelCap = new THREE.Mesh(new THREE.RingGeometry(0.068, 0.072, 24), matShutline);
+        fuelCap.rotation.y = Math.PI / 2;
+        fuelCap.position.set(sideProfileX(-1.58, 0.80, true) + 0.004, 0.815, -1.58);
+        chassis.add(fuelCap);
+      }
+
+      // PURE LOFTED ENCLOSED WHEEL-WELL TUNNELS (-8 mm strictly INSIDE fenders — ZERO flaps!)
+      for (const az of [AXLE_F, AXLE_R]) {
+        const tunnelRings = [];
+        for (let ai = 0; ai <= 18; ai++) {
+          const ang = Math.PI * (1.0 - ai / 18);
+          const pz = az + Math.cos(ang) * ARCH_R;
+          const py = 0.335 + Math.sin(ang) * ARCH_R;
+          const xOut = gtrHW(pz) - 0.008;
+          const xIn = gtrHW(pz) - 0.34;
+          tunnelRings.push([
+            [sx * xOut, py, pz],
+            [sx * (xOut - 0.08), py - 0.006, pz],
+            [sx * xIn, py - 0.008, pz]
           ]);
         }
-        chassis.add(this._buildSmoothLoft(archRings, matGlossCarbon, true, 1.0, true));
+        chassis.add(this._buildSmoothLoft(tunnelRings, matInteriorDk, sx < 0, 1.0, false));
 
-        // Tucked Crimson-Red NISMO Inner Lower Intake Scoops (flush inside the carbon arch legs!)
-        for (const sx of [-1, 1]) {
-          const redScoopR = [];
-          for (let ri = 0; ri <= 4; ri++) {
-            const u = ri / 4;
-            const y = 0.175 + u * 0.175;
-            const txOut = sx * (0.525 - u * 0.055);
-            const txIn  = sx * (0.485 - u * 0.055);
-            const zOut = perim.fZ(txOut) + 0.030;
-            const zIn  = perim.fZ(txIn)  + 0.026;
-            redScoopR.push([[txOut * perim.fCornerHW, y, zOut], [txIn * perim.fCornerHW, y, zIn]]);
-          }
-          chassis.add(this._buildSmoothLoft(redScoopR, matRedNismo, sx > 0, 1.0, false));
-        }
-
-        // Sleek Gleaming V-Motion Chrome Upper Grille Frame
-        const vCurve = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(-0.315, 0.556, perim.fZ(-0.42) + 0.034),
-          new THREE.Vector3(-0.230, 0.460, perim.fZ(-0.30) + 0.042),
-          new THREE.Vector3(-0.135, 0.450, perim.fZ(-0.18) + 0.044),
-          new THREE.Vector3( 0.000, 0.448, perim.fZ( 0.00) + 0.045),
-          new THREE.Vector3( 0.135, 0.450, perim.fZ( 0.18) + 0.044),
-          new THREE.Vector3( 0.230, 0.460, perim.fZ( 0.30) + 0.042),
-          new THREE.Vector3( 0.315, 0.556, perim.fZ( 0.42) + 0.034)
-        ]);
-        chassis.add(new THREE.Mesh(new THREE.TubeGeometry(vCurve, 24, 0.010, 8, false), matBrightChrom));
-
-        // Center GT-R / PT-R Silver & Crimson Grille Emblem + Subtle Red NISMO tag
-        const zEmb = perim.fZ(0) + 0.036;
-        const ptrSilver = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.056, 0.012), matBrightChrom);
-        ptrSilver.position.set(0, 0.512, zEmb); chassis.add(ptrSilver);
-        const ptrRed = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.024, 0.014), matRedNismo);
-        ptrRed.position.set(0, 0.500, zEmb + 0.002); chassis.add(ptrRed);
-        const nismoTag = new THREE.Mesh(new THREE.BoxGeometry(0.060, 0.014, 0.012), matRedNismo);
-        nismoTag.position.set(-0.185, 0.516, perim.fZ(-0.24) + 0.035); chassis.add(nismoTag);
-
-        // Low, Wide, Contour-Hugging Woven-Carbon Cheek Brake Ducts tucked flush into the curved cheek!
-        for (const sx of [-1, 1]) {
-          const txD = sx * 0.765;
-          const ductGrp = new THREE.Group();
-          ductGrp.position.set(txD * perim.fCornerHW, 0.258, perim.fZ(txD) + 0.011);
-          ductGrp.rotation.y = sx * 0.36;
-          ductGrp.add(new THREE.Mesh(new THREE.BoxGeometry(0.225, 0.160, 0.030), matGlossCarbon));
-          const ductRec = new THREE.Mesh(new THREE.BoxGeometry(0.195, 0.130, 0.016), matGlossBlack);
-          ductRec.position.z = 0.011; ductGrp.add(ductRec);
-          for (const sy of [-0.036, -0.002]) {
-            const slat = new THREE.Mesh(new THREE.BoxGeometry(0.190, 0.013, 0.022), matGlossCarbon);
-            slat.position.set(0, sy, 0.015); ductGrp.add(slat);
-          }
-          for (let di = 0; di < 6; di++) {
-            const dot = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.012, 10), matDrl);
-            dot.rotation.x = Math.PI / 2;
-            dot.position.set(-0.068 + di * 0.027, 0.040 + sx * (di - 2.5) * 0.003, 0.018);
-            ductGrp.add(dot);
-          }
-          chassis.add(ductGrp);
-        }
-
-        // Sleek Curved Carbon-Fiber Front Chin Splitter + Thin Crimson NISMO Pinstripe!
-        const lipRings = [], redRings = [];
-        const nL = 18;
-        for (let i = 0; i <= nL; i++) {
-          const tx = -1 + (2 * i) / nL;
-          const xW = tx * (perim.fCornerHW + 0.055);
-          const zTip = perim.fZ(tx) + 0.052;
-          const tipCurl = Math.pow(Math.max(0, Math.abs(tx) - 0.86) / 0.14, 1.5) * 0.044;
-          const yL = 0.136 + tipCurl;
-          lipRings.push([[xW, yL + 0.028, zTip - 0.22], [xW, yL + 0.024, zTip], [xW, yL, zTip + 0.008], [xW, yL, zTip - 0.22]]);
-          redRings.push([[xW, yL + 0.014, zTip + 0.011], [xW, yL + 0.002, zTip + 0.011]]);
-        }
-        chassis.add(this._buildSmoothLoft(lipRings, matGlossCarbon, true, 1.0, true));
-        chassis.add(this._buildSmoothLoft(redRings, matRedNismo, true, 1.0, false));
+        // Inner wheel-well backing wall strictly at xIn = gtrHW(az) - 0.34
+        const wellBack = new THREE.Mesh(new THREE.CircleGeometry(ARCH_R + 0.005, 24), matInteriorDk);
+        wellBack.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2;
+        wellBack.position.set(sx * (gtrHW(az) - 0.34), 0.335, az);
+        chassis.add(wellBack);
       }
 
-      // ----------------------------------------------------------------------
-      // 3. 100% FLUSH SCULPTED 2017+ R35 HEADLIGHTS (ZERO FLOATING, ZERO CLIPPING!)
-      //    Every station is computed directly from the exact perimeter hull surface
-      //    (+6..10mm proud) with full 4-sided sealed dark housing skirts plunging
-      //    into the fender/bumper so there is ZERO gap from any camera angle!
-      for (const sx of [-1, 1]) {
-        const sideLensMat = (sx < 0) ? matHeadlightL : matHeadlightR;
+      // Authentic DBA-R35 front fender side vent + horizontal chrome upper crest
+      const ventShape = new THREE.Shape();
+      ventShape.moveTo(-0.072, 0.180);
+      ventShape.lineTo(0.040, 0.180);
+      ventShape.lineTo(-0.016, -0.180);
+      ventShape.lineTo(-0.054, -0.180);
+      ventShape.closePath();
+      const ventGeo = new THREE.ExtrudeGeometry(ventShape, { depth: 0.016, bevelEnabled: false });
+      ventGeo.rotateY(sx > 0 ? Math.PI / 2 : -Math.PI / 2);
+      const sideVent = new THREE.Mesh(ventGeo, matMatteBlk);
+      sideVent.position.set(sx * (gtrHW(0.86) + 0.010), 0.56, 0.86);
+      chassis.add(sideVent);
 
-        // Exact front-face surface helper matching _buildSeamlessPerimeterHull
-        const hlFrontPt = (txAbs, yVal, zPad) => {
-          const x = txAbs * perim.fCornerHW;
-          const z = perim.fZ(txAbs);
-          const u = clamp01((yVal - 0.155) / (0.635 + 0.018 * txAbs * txAbs - 0.155));
-          const outOff = -0.042 * Math.pow(1 - u, 2.0) + 0.022 * Math.sin(u * Math.PI) - 0.022 * Math.pow(u, 3.0);
-          const dL = Math.hypot(x, z) || 1;
-          return [x + (x / dL) * outOff, yVal, z + (z / dL) * outOff + zPad];
+      const ventFin = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.038, 0.092), matBrightChrom);
+      ventFin.position.set(sx * (gtrHW(0.86) + 0.016), 0.692, 0.855);
+      chassis.add(ventFin);
+      const ventTag = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.016, 0.028), matRedBadge);
+      ventTag.position.set(sx * (gtrHW(0.86) + 0.018), 0.692, 0.835);
+      chassis.add(ventTag);
+
+      // YXZ-Ordered Tangent-Matched Cheek LED DRL Strip (dead-level & flush)
+      const drlSegs = [
+        { x: 0.565, rotY: 0.336 },
+        { x: 0.650, rotY: 0.451 }
+      ];
+      for (const seg of drlSegs) {
+        const zSeg = frontCurveZ(seg.x, 0.36) + 0.008;
+        const sg = new THREE.Group();
+        sg.rotation.order = 'YXZ';
+        sg.position.set(sx * seg.x, 0.315 + (seg.x - 0.6075) * 0.365, zSeg);
+        sg.rotation.z = sx * 0.35;
+        sg.rotation.y = sx * seg.rotY;
+        sg.rotation.x = -0.15;
+
+        sg.add(new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.028, 0.014), matCharcoalTrim));
+        const sb = new THREE.Mesh(new THREE.BoxGeometry(0.084, 0.018, 0.010), matBrightChrom);
+        sb.position.z = 0.005;
+        sg.add(sb);
+        for (let di = -1; di <= 1; di++) {
+          const led = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.012, 0.008), matDrl);
+          led.position.set(di * 0.026, 0, 0.009);
+          sg.add(led);
+        }
+        chassis.add(sg);
+
+        const cr = new THREE.Mesh(new THREE.BoxGeometry(0.096, 0.016, 0.014), matMatteBlk);
+        cr.rotation.order = 'YXZ';
+        cr.rotation.z = sx * 0.35;
+        cr.position.set(sx * seg.x, 0.240 + (seg.x - 0.6075) * 0.365, frontCurveZ(seg.x, 0.18) + 0.008);
+        cr.rotation.y = sx * seg.rotY;
+        cr.rotation.x = -0.15;
+        chassis.add(cr);
+      }
+    }
+
+    // ------------------------------------------------------------------------
+    // 2. SLEEK CENTER FRONT NOSE BRIDGE, TRAPEZOIDAL GRILLE & CHIN SPLITTER
+    // ------------------------------------------------------------------------
+    {
+      const bridgeRings = [];
+      for (let i = 0; i <= 10; i++) {
+        const x = -0.34 + (0.68 * i) / 10;
+        const zLo = frontCurveZ(Math.abs(x), 0.84);
+        const zHi = frontCurveZ(Math.abs(x), 1.0);
+        bridgeRings.push([
+          [x, 0.520, zLo + 0.008],
+          [x, 0.555, (zLo + zHi) * 0.5 + 0.008],
+          [x, 0.585, zHi - 0.010]
+        ]);
+      }
+      shellPaint.push(this._buildSmoothLoft(bridgeRings, matPaint, false, 1.0, true));
+      chassis.add(shellPaint[shellPaint.length - 1]);
+
+      // Closing strip across the hood-to-bumper joint
+      const joint = [];
+      for (let i = 0; i <= 20; i++) {
+        const x = -0.46 + (0.92 * i) / 20;
+        const z = frontCurveZ(Math.abs(x), 1.0);
+        joint.push([[x, 0.552, z + 0.022], [x, 0.578, z + 0.012], [x, 0.593, z - 0.002], [x, 0.590, z - 0.07]]);
+      }
+      shellPaint.push(this._buildSmoothLoft(joint, matPaint, false, 1.0, true));
+      chassis.add(shellPaint[shellPaint.length - 1]);
+
+      const mouthRings = [];
+      for (let j = 0; j <= 12; j++) {
+        const u = -1 + (2 * j) / 12;
+        const xBot = u * 0.45;
+        const xTop = u * 0.34;
+        const zBot = frontCurveZ(Math.abs(xBot), 0.0) - 0.045;
+        const zTop = frontCurveZ(Math.abs(xTop), 0.90) - 0.045;
+        mouthRings.push([[xBot, 0.155, zBot], [xTop, 0.525, zTop]]);
+      }
+      chassis.add(this._buildSmoothLoft(mouthRings, matHoneycomb, false, 1.0, false));
+
+      // Curved FMIC core matching mouthRings curvature (-10 mm behind mesh -> ZERO clipping!)
+      const fmicRings = [];
+      for (let j = 0; j <= 10; j++) {
+        const u = -1 + (2 * j) / 10;
+        const xF = u * 0.34;
+        const zLo = frontCurveZ(Math.abs(xF), 0.10) - 0.056;
+        const zHi = frontCurveZ(Math.abs(xF), 0.48) - 0.056;
+        fmicRings.push([[xF, 0.185, zLo], [xF, 0.330, zHi]]);
+      }
+      chassis.add(this._buildSmoothLoft(fmicRings, matFmicSilver, false, 1.0, false));
+
+      // Solid dark enclosed front grille radiator box/guards (top, bottom, left, right, back)
+      // so you can NEVER see inside the car through the front grille or nose seams!
+      const grilleBoxBack = new THREE.Mesh(new THREE.BoxGeometry(0.90, 0.38, 0.04), matInteriorDk);
+      grilleBoxBack.position.set(0, 0.345, 1.98);
+      chassis.add(grilleBoxBack);
+      const grilleBoxTop = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.03, 0.14), matInteriorDk);
+      grilleBoxTop.position.set(0, 0.510, 2.04);
+      chassis.add(grilleBoxTop);
+      const grilleBoxBot = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.03, 0.16), matInteriorDk);
+      grilleBoxBot.position.set(0, 0.162, 2.05);
+      chassis.add(grilleBoxBot);
+      for (const sx of [-1, 1]) {
+        const grilleGuard = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.36, 0.14), matInteriorDk);
+        grilleGuard.position.set(sx * 0.40, 0.340, 2.04);
+        grilleGuard.rotation.z = sx * 0.26;
+        chassis.add(grilleGuard);
+      }
+
+      const barRings = [];
+      for (let j = 0; j <= 12; j++) {
+        const xW = -0.35 + (0.70 * j) / 12;
+        const zLo = frontCurveZ(Math.abs(xW), 0.44);
+        const zHi = frontCurveZ(Math.abs(xW), 0.62);
+        barRings.push([
+          [xW, 0.350, zLo - 0.045],
+          [xW, 0.350, zLo + 0.008],
+          [xW, 0.432, zHi + 0.008],
+          [xW, 0.432, zHi - 0.045]
+        ]);
+      }
+      chassis.add(this._buildSmoothLoft(barRings, matCharcoalTrim, true, 1.0, true));
+
+      const upperFrame = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.31, 0.516, frontCurveZ(0.31, 0.84) + 0.004),
+        new THREE.Vector3(-0.28, 0.438, frontCurveZ(0.28, 0.64) + 0.008),
+        new THREE.Vector3( 0.00, 0.434, frontCurveZ(0.00, 0.64) + 0.010),
+        new THREE.Vector3( 0.28, 0.438, frontCurveZ(0.28, 0.64) + 0.008),
+        new THREE.Vector3( 0.31, 0.516, frontCurveZ(0.31, 0.84) + 0.004)
+      ]);
+      chassis.add(new THREE.Mesh(new THREE.TubeGeometry(upperFrame, 24, 0.006, 8, false), matBrightChrom));
+
+      const gtrPlate = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.044, 0.012), matBrightChrom);
+      gtrPlate.position.set(0, 0.478, frontCurveZ(0, 0.74) - 0.012);
+      chassis.add(gtrPlate);
+      const gtrRed = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.018, 0.014), matRedBadge);
+      gtrRed.position.set(0, 0.470, frontCurveZ(0, 0.74) - 0.010);
+      chassis.add(gtrRed);
+
+      const fPlate = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.095, 0.014), matGlossBlack);
+      fPlate.position.set(0, 0.388, frontCurveZ(0, 0.52) + 0.014);
+      fPlate.rotation.x = -0.18;
+      chassis.add(fPlate);
+
+      const lipRings = [];
+      for (let i = 0; i <= 20; i++) {
+        const u = -1 + (2 * i) / 20;
+        const xW = u * (fCornerHW + 0.014);
+        const zTip = frontCurveZ(Math.abs(xW), 0.0) + 0.028;
+        const yL = 0.128 + Math.pow(Math.max(0, Math.abs(u) - 0.84) / 0.16, 1.4) * 0.018;
+        lipRings.push([
+          [xW, yL + 0.028, zTip - 0.22],
+          [xW, yL + 0.024, zTip],
+          [xW, yL, zTip + 0.006],
+          [xW, yL, zTip - 0.22]
+        ]);
+      }
+      chassis.add(this._buildSmoothLoft(lipRings, matMatteBlk, true, 1.0, true));
+    }
+
+    // ------------------------------------------------------------------------
+    // 4. OPENING POWER-DOME HOOD + RECESSED TWIN NACA DUCTS
+    // ------------------------------------------------------------------------
+    hoodPivot.position.set(0, 0.870, 0.86);
+    hoodPivot.rotation.x = 0;
+    {
+      const matHoodUnder = new THREE.MeshStandardMaterial({ color: 0x1a1d23, roughness: 0.72, metalness: 0.22 });
+      const hoodTopRings = [], hoodBotRings = [];
+      const hZ = [0.00, 0.22, 0.44, 0.68, 0.92, 1.15, 1.38];
+      const nHX = 14;
+      for (let hi = 0; hi < hZ.length; hi++) {
+        const isF = (hi === hZ.length - 1);
+        const lzBase = hZ[hi];
+        const noseArc = sstep(0.55, 1.0, lzBase / 1.38);
+        const topRing = [], botRing = [];
+        for (let j = 0; j <= nHX; j++) {
+          const tx = -1 + (2 * j) / nHX;
+          const halfHoodW = isF ? 0.445 : (gtrTopInX(Math.min(Z_F_START, 0.86 + lzBase)) + 0.010);
+          const px = tx * halfHoodW;
+          const lz = isF ? (frontCurveZ(Math.abs(px), 1.0) - 0.008 - 0.86) : (lzBase - 0.120 * (tx * tx) * noseArc);
+          const yTop = isF ? ((0.585 + 0.008 * (tx * tx)) - 0.870 + 0.002) : hoodSurfY(px, lz);
+          topRing.push([px, yTop, lz]);
+          botRing.push([px * 0.985, yTop - 0.022, lz]);
+        }
+        hoodTopRings.push(topRing);
+        hoodBotRings.push(botRing);
+      }
+      hoodPaint.push(this._buildSmoothLoft(hoodTopRings, matPaint, false, 1.0, true));
+      hoodPivot.add(hoodPaint[hoodPaint.length - 1]);
+      hoodPaint.push(this._buildSmoothLoft(hoodBotRings, matHoodUnder, true, 1.0, false));
+      hoodPivot.add(hoodPaint[hoodPaint.length - 1]);
+
+      for (const sx of [-1, 1]) {
+        const nacaZ = [0.34, 0.45, 0.58, 0.72];
+        const nacaBezel = [], nacaPocket = [];
+        for (let ni = 0; ni < nacaZ.length; ni++) {
+          const lz = nacaZ[ni];
+          const u = ni / (nacaZ.length - 1);
+          const halfW = 0.068 * (1.0 - 0.78 * Math.pow(u, 1.15));
+          const cx = sx * (0.312 - 0.018 * u);
+          const yL = hoodSurfY(cx - halfW, lz), yC = hoodSurfY(cx, lz), yR = hoodSurfY(cx + halfW, lz);
+          nacaBezel.push([[cx - halfW, yL + 0.003, lz], [cx, yC + 0.005, lz], [cx + halfW, yR + 0.003, lz]]);
+          const inW = halfW * 0.72;
+          nacaPocket.push([[cx - inW, yL + 0.004, lz], [cx, yC + 0.006, lz], [cx + inW, yR + 0.004, lz]]);
+        }
+        hoodPivot.add(this._buildSmoothLoft(nacaBezel, matMatteBlk, false, 1.0, false));
+        hoodPivot.add(this._buildSmoothLoft(nacaPocket, matExhaustDark, false, 1.0, false));
+      }
+    }
+
+    // ------------------------------------------------------------------------
+    // HEADLIGHTS: real opening cut in hood/fender, black bucket inside, flush glass
+    // ------------------------------------------------------------------------
+    {
+      // Convex top-view outline [x, z] of the right lamp (mirrored for the left)
+      const HL = [[0.455,2.185],[0.600,2.140],[0.700,2.000],[0.755,1.820],[0.750,1.660],[0.450,2.120]];
+      const DEPTH = 0.038;
+      const cx = HL.reduce((t, q) => t + q[0], 0) / HL.length;
+      const cz = HL.reduce((t, q) => t + q[1], 0) / HL.length;
+
+      for (const sx of [-1, 1]) {
+        const surf = [];   // paint triangles around the lamp, used to measure the true surface height
+        const poly = HL.map(q => [sx * q[0], q[1]]);
+        const mx = sx * cx;
+
+        // Cut the outline out of one paint mesh
+        const cut = (mesh, oy, oz) => {
+          const g = mesh.geometry, P = g.attributes.position.array;
+          const N = g.attributes.normal ? g.attributes.normal.array : null;
+          const I = g.index ? g.index.array : null;
+          const out = [], nrm = [];
+          const count = I ? I.length : P.length / 3;
+          const vert = (i) => [P[i*3], P[i*3+1] + oy, P[i*3+2] + oz, N ? N[i*3] : 0, N ? N[i*3+1] : 1, N ? N[i*3+2] : 0];
+          const emit = (pl) => {
+            for (let k = 1; k + 1 < pl.length; k++) for (const v of [pl[0], pl[k], pl[k+1]]) {
+              out.push(v[0], v[1] - oy, v[2] - oz);
+              nrm.push(v[3], v[4], v[5]);
+            }
+          };
+          const clip = (pl, a, b, keepInside) => {
+            const side = (v) => {
+              const c = (b[0]-a[0]) * (v[2]-a[1]) - (b[1]-a[1]) * (v[0]-a[0]);
+              const towardCentre = (b[0]-a[0]) * (cz-a[1]) - (b[1]-a[1]) * (mx-a[0]);
+              return (c * Math.sign(towardCentre)) * (keepInside ? 1 : -1);
+            };
+            const res = [];
+            for (let i = 0; i < pl.length; i++) {
+              const u = pl[i], v = pl[(i+1) % pl.length], du = side(u), dv = side(v);
+              if (du >= 0) res.push(u);
+              if ((du >= 0) !== (dv >= 0)) res.push(u.map((n, k) => n + (v[k]-n) * du / (du-dv)));
+            }
+            return res;
+          };
+          for (let i = 0; i < count; i += 3) {
+            const tri = [0,1,2].map(k => vert(I ? I[i+k] : i+k));
+            // leave the under-body and far-away triangles alone
+            if (Math.max(...tri.map(v => v[1])) < 0.45 || Math.max(...tri.map(v => v[2])) < 1.6 ||
+                Math.max(...tri.map(v => v[0]*sx)) < 0.40) { emit(tri); continue; }
+            surf.push(tri);
+            let rest = tri;
+            for (let e = 0; e < poly.length && rest.length > 2; e++) {
+              const a = poly[e], b = poly[(e+1) % poly.length];
+              emit(clip(rest, a, b, false));
+              rest = clip(rest, a, b, true);
+            }
+          }
+          g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+          g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+          if (g.attributes.uv) g.deleteAttribute('uv');
+          g.setIndex(null);
+        };
+        for (const m of shellPaint) cut(m, 0, 0);
+        for (const m of hoodPaint) cut(m, 0.870, 0.86);
+
+        const heightAt = (x, z) => {
+          let best = null;
+          for (const [a, b, c] of surf) {
+            const d = (b[2]-c[2])*(a[0]-c[0]) + (c[0]-b[0])*(a[2]-c[2]);
+            if (Math.abs(d) < 1e-9) continue;
+            const u = ((b[2]-c[2])*(x-c[0]) + (c[0]-b[0])*(z-c[2])) / d;
+            const v = ((c[2]-a[2])*(x-c[0]) + (a[0]-c[0])*(z-c[2])) / d;
+            if (u < -0.001 || v < -0.001 || u + v > 1.001) continue;
+            const y = u*a[1] + v*b[1] + (1-u-v)*c[1];
+            if (best === null || y > best) best = y;
+          }
+          if (best !== null) return best;
+          let near = 1e9;
+          for (const tri of surf) for (const q of tri) {
+            const d = Math.hypot(q[0]-x, q[2]-z);
+            if (d < near) { near = d; best = q[1]; }
+          }
+          return best === null ? 0.65 : best;
         };
 
-        // 7-station flush headlight contour: front bumper face (hi=0..1) -> corner wrap (hi=2) -> fender slope (hi=3..6)
-        const p0In  = hlFrontPt(0.66, 0.548, 0.008);
-        const p0Out = hlFrontPt(0.84, 0.556, 0.008);
-        const p1In  = hlFrontPt(0.67, 0.608, 0.010);
-        const p1Out = hlFrontPt(0.90, 0.616, 0.010);
-
-        const hlStations = [
-          // [xIn, xOut, yIn, yOut, zIn, zOut]
-          [p0In[0],  p0Out[0], p0In[1],                p0Out[1],               p0In[2],  p0Out[2]], // flush lower front edge
-          [p1In[0],  p1Out[0], p1In[1],                p1Out[1],               p1In[2],  p1Out[2]], // flush mid front bumper
-          [0.525,    0.725,    0.654,                  0.658,                  2.208,    2.148],    // tight corner wrap (+7mm proud of shoulder)
-          [0.575,    0.785,    gtrBeltY(2.06) + 0.010, gtrBeltY(2.04) + 0.004, 2.060,    2.040],    // lower fender sweep
-          [0.630,    0.832,    gtrBeltY(1.94) + 0.010, gtrBeltY(1.92) + 0.004, 1.940,    1.920],    // mid fender sweep
-          [0.690,    0.848,    gtrBeltY(1.83) + 0.009, gtrBeltY(1.82) + 0.003, 1.830,    1.820],    // upper fender taper
-          [0.745,    0.818,    gtrBeltY(1.74) + 0.008, gtrBeltY(1.73) + 0.002, 1.740,    1.730]     // flush swept teardrop tip!
-        ];
-
-        const backRings = [], glassRings = [];
-        for (let hi = 0; hi < hlStations.length; hi++) {
-          const [xi, xo, yi, yo, zi, zo] = hlStations[hi];
-          const xm = (xi + xo) * 0.5;
-          const ym = (yi + yo) * 0.5 + (hi >= 2 ? 0.006 : 0.004);
-          const zm = (zi + zo) * 0.5 + (hi <= 2 ? 0.008 : 0.003);
-          backRings.push([
-            [sx * xi, yi, zi],
-            [sx * xm, ym, zm],
-            [sx * xo, yo, zo]
-          ]);
-          glassRings.push([
-            [sx * xi, yi + 0.004, zi + 0.004],
-            [sx * xm, ym + 0.012, zm + 0.008],
-            [sx * xo, yo + 0.004, zo + 0.004]
-          ]);
+        const rim = [];
+        poly.forEach((a, e) => {
+          const b = poly[(e+1) % poly.length];
+          for (let k = 0; k < 12; k++) rim.push([a[0] + (b[0]-a[0])*k/12, a[1] + (b[1]-a[1])*k/12]);
+        });
+        // average the rim heights so overlapping panels cannot leave steps in the edge
+        let rimY = rim.map(q => heightAt(q[0], q[1]));
+        for (let pass = 0; pass < 12; pass++) {
+          rimY = rimY.map((y, k) => (rimY[(k + rim.length - 1) % rim.length] + 2 * y + rimY[(k + 1) % rim.length]) / 4);
         }
-        chassis.add(this._buildSmoothLoft(backRings, matSmoked, sx < 0, 1.0, false));
-        chassis.add(this._buildSmoothLoft(glassRings, matHeadGlass, sx < 0, 1.0, false));
-
-        // 4-sided solid dark housing skirts plunging cleanly into the hull (ZERO floating from ANY angle!)
-        const inWall = [], outWall = [];
-        for (let hi = 0; hi < hlStations.length; hi++) {
-          const pI = backRings[hi][0], pO = backRings[hi][2];
-          inWall.push([pI, [pI[0] - sx * 0.015, pI[1] - 0.022, pI[2] - 0.028]]);
-          outWall.push([pO, [pO[0] - sx * 0.018, pO[1] - 0.022, pO[2] - 0.028]]);
+        // one smooth curved surface (least-squares quadratic through the rim) for everything inside
+        const basis = (x, z) => { const a = x - mx, b = z - cz; return [1, a, b, a*a, a*b, b*b]; };
+        const M = [0,1,2,3,4,5].map(() => [0,0,0,0,0,0,0]);
+        rim.forEach((q, k) => {
+          const t = basis(q[0], q[1]).concat(rimY[k]);
+          for (let i = 0; i < 6; i++) for (let j = 0; j < 7; j++) M[i][j] += t[i] * t[j];
+        });
+        for (let i = 0; i < 6; i++) for (let r = 0; r < 6; r++) {
+          if (r === i) continue;
+          const f = M[r][i] / M[i][i];
+          for (let j = i; j < 7; j++) M[r][j] -= f * M[i][j];
         }
-        chassis.add(this._buildSmoothLoft(inWall, matGlossBlack, sx > 0, 1.0, false));
-        chassis.add(this._buildSmoothLoft(outWall, matGlossBlack, sx < 0, 1.0, false));
-        // Seal bottom front lip directly back into the white bumper face!
-        const frontLipSeal = [
-          backRings[0],
-          backRings[0].map(p => [p[0] * 0.96, p[1] - 0.010, p[2] - 0.032])
-        ];
-        chassis.add(this._buildSmoothLoft(frontLipSeal, matGlossBlack, sx > 0, 1.0, false));
+        const smoothY = (x, z) => basis(x, z).reduce((t, v, i) => t + v * M[i][6] / M[i][i], 0);
+        // rings from the centre out to the rim, sunk by 'drop' below the paint
+        const sheet = (scale, drop) => scale.map(f => rim.map(q => {
+          const x = mx + (q[0]-mx)*f, z = cz + (q[1]-cz)*f;
+          const k = rim.indexOf(q);   // meet the rim exactly, stay smooth inside
+          return [x, smoothY(x, z) + (rimY[k] - smoothY(q[0], q[1])) * Math.pow(f, 6) - drop, z];
+        }));
+        const build = (rings, mat) => {
+          const pos = [], idx = [], n = rim.length;
+          rings.forEach(r => r.forEach(v => pos.push(...v)));
+          for (let j = 0; j + 1 < rings.length; j++) for (let k = 0; k < n; k++) {
+            const a = j*n+k, b = j*n+(k+1)%n, c = a+n, d = b+n;
+            idx.push(a, c, b, b, c, d);
+          }
+          const g = new THREE.BufferGeometry();
+          g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+          g.setIndex(idx);
+          g.computeVertexNormals();
+          const mesh = new THREE.Mesh(g, mat);
+          chassis.add(mesh);
+          return mesh;
+        };
+        const scales = [0.02, 0.2, 0.35, 0.5, 0.62, 0.74, 0.84, 0.92, 1.0];
+        build(sheet(scales, DEPTH), matSmokedBowl);                                   // floor
+        build([sheet([1], 0)[0], sheet([1], DEPTH)[0]], matMatteBlk);                 // walls
+        build(sheet(scales, 0.002), matHeadGlass).renderOrder = 6;                    // glass
 
-        // Slim flush dark perimeter bezel tracing the exact headlight boundary
-        const bezelPts = [
-          new THREE.Vector3(sx * hlStations[0][0], hlStations[0][2], hlStations[0][4] + 0.003),
-          new THREE.Vector3(sx * hlStations[0][1], hlStations[0][3], hlStations[0][5] + 0.003),
-          new THREE.Vector3(sx * hlStations[2][1], hlStations[2][3], hlStations[2][5] + 0.003),
-          new THREE.Vector3(sx * hlStations[4][1], hlStations[4][3], hlStations[4][5] + 0.003),
-          new THREE.Vector3(sx * hlStations[6][0], hlStations[6][2], hlStations[6][4] + 0.003),
-          new THREE.Vector3(sx * hlStations[4][0], hlStations[4][2], hlStations[4][4] + 0.003),
-          new THREE.Vector3(sx * hlStations[2][0], hlStations[2][2], hlStations[2][4] + 0.003),
-          new THREE.Vector3(sx * hlStations[0][0], hlStations[0][2], hlStations[0][4] + 0.003)
-        ];
+        const at = (x, z, drop) => new THREE.Vector3(sx*x, smoothY(sx*x, z) - drop, z);
+        const strip = (pts, drop, radius, mat) => chassis.add(new THREE.Mesh(
+          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(q => at(q[0], q[1], drop))), 32, radius, 8, false), mat));
+        // smooth body-colour surround covers the cut paint edges, then a thin black seal
+        const lip = rim.map((q, k) => {
+          const d = Math.hypot(q[0] - mx, q[1] - cz);
+          const x = q[0] + (q[0] - mx) / d * 0.018, z = q[1] + (q[1] - cz) / d * 0.018;
+          return [x, Math.max(heightAt(x, z), rimY[k] - 0.012) + 0.0015, z];
+        });
+        build([rim.map((q, k) => [q[0], rimY[k] + 0.0025, q[1]]), lip], matPaint);
+        // body-colour apron under the front of the lamp closes the slot above the bumper
+        {
+          const pos = [], idx = [];
+          lip.forEach((a, k) => {
+            const b = lip[(k + 1) % lip.length];
+            if (a[2] < 1.95 || b[2] < 1.95) return;
+            const n = pos.length / 3;
+            pos.push(a[0], a[1], a[2], b[0], b[1], b[2], a[0], a[1] - 0.11, a[2], b[0], b[1] - 0.11, b[2]);
+            idx.push(n, n+2, n+1, n+1, n+2, n+3);
+          });
+          const g = new THREE.BufferGeometry();
+          g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+          g.setIndex(idx);
+          g.computeVertexNormals();
+          chassis.add(new THREE.Mesh(g, matPaint));
+        }
+        const sealPts = rim.map((q, k) => new THREE.Vector3(q[0], rimY[k] + 0.003, q[1]));
         chassis.add(new THREE.Mesh(
-          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bezelPts, false), 32, 0.006, 6, false),
-          matGlossBlack
-        ));
-
-        // 3 Crisp Chrome-Shrouded LED Projectors seated flush inside the smoked bowl!
-        for (const [px, py, pz, pr] of [
-          [0.548, 0.588, 2.244, 0.026],
-          [0.625, 0.598, 2.208, 0.028],
-          [0.642, 0.664, 2.138, 0.025]
-        ]) {
-          const shroud = new THREE.Mesh(new THREE.TorusGeometry(pr + 0.0045, 0.005, 8, 16), matBrightChrom);
-          shroud.position.set(sx * px, py, pz); shroud.rotation.y = sx * 0.28; chassis.add(shroud);
-          const lens = new THREE.Mesh(new THREE.SphereGeometry(pr, 12, 8), sideLensMat);
-          lens.scale.set(1.0, 0.90, 0.42); lens.position.set(sx * px, py, pz); chassis.add(lens);
+          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(sealPts, true), 144, 0.0032, 8, true), matMatteBlk));
+        // curved panel following the paint, from four [x, z] corners
+        const panel = (q, drop, mat) => {
+          const rows = [], n = 8;
+          for (let j = 0; j <= n; j++) {
+            const v = j / n, row = [];
+            for (let i = 0; i <= n; i++) {
+              const u = i / n;
+              const x = sx * ((q[0][0]*(1-u) + q[1][0]*u)*(1-v) + (q[3][0]*(1-u) + q[2][0]*u)*v);
+              const z = (q[0][1]*(1-u) + q[1][1]*u)*(1-v) + (q[3][1]*(1-u) + q[2][1]*u)*v;
+              row.push([x, smoothY(x, z) - drop, z]);
+            }
+            rows.push(row);
+          }
+          const pos = rows.flat(2), idx = [];
+          for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+            const a = j*(n+1)+i, c = a+n+1;
+            idx.push(a, c, a+1, a+1, c, c+1);
+          }
+          const g = new THREE.BufferGeometry();
+          g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+          g.setIndex(idx);
+          g.computeVertexNormals();
+          chassis.add(new THREE.Mesh(g, mat));
+        };
+        panel([[0.520,2.090],[0.610,2.085],[0.715,1.925],[0.620,1.925]], 0.018, matReflector);  // chrome projector bay
+        panel([[0.640,1.865],[0.705,1.865],[0.740,1.740],[0.732,1.735]], 0.014, matAmberSignal); // amber reflector
+        // white LED lightning bolt: up the inner edge, across, then back to the rear tip
+        strip([[0.485,2.120],[0.520,2.040],[0.580,1.960],[0.630,1.900],[0.698,1.886],[0.730,1.815],[0.742,1.710]], 0.003, 0.007, matDrl);
+        // chrome blade under the LED guide gives it depth
+        strip([[0.485,2.120],[0.520,2.040],[0.580,1.960],[0.630,1.900],[0.698,1.886],[0.730,1.815],[0.742,1.710]], 0.014, 0.009, matBrightChrom);
+        // three projector lenses in chrome rings
+        for (const [x, z, r] of [[0.565,2.065,0.024],[0.625,2.000,0.020],[0.675,1.935,0.019]]) {
+          // upright projector facing forward, leaned back and toed out like the fender
+          const pod = new THREE.Group();
+          pod.position.copy(at(x, z, 0.012));
+          pod.rotation.order = 'YXZ';
+          pod.rotation.y = sx * 0.30;
+          pod.rotation.x = -0.70;
+          const lens = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 10), sx < 0 ? matHeadlightL : matHeadlightR);
+          lens.scale.set(1, 1, 0.7);
+          const barrel = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.003, r * 0.7, 0.024, 24, 1, true), matBrightChrom);
+          barrel.rotation.x = Math.PI / 2;
+          barrel.position.z = -0.012;
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(r + 0.003, 0.0035, 8, 24), matBrightChrom);
+          pod.add(lens, barrel, ring);
+          chassis.add(pod);
         }
+      }
+    }
 
-        // Sharp Iconic Bright White R35 Lightning-Bolt LED DRL hugging the flush smoked glass!
-        const drlCurve = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(sx * 0.755, gtrBeltY(1.85) + 0.012, 1.850),
-          new THREE.Vector3(sx * 0.742, gtrBeltY(2.03) + 0.014, 2.030),
-          new THREE.Vector3(sx * 0.562, 0.662, 2.185),
-          new THREE.Vector3(sx * 0.678, 0.628, 2.200),
-          new THREE.Vector3(sx * 0.630, 0.566, 2.240),
-          new THREE.Vector3(sx * 0.510, 0.558, 2.268)
+    // ------------------------------------------------------------------------
+    // 5. FASTBACK GREENHOUSE (BODY-COLORED ROOF & ZERO-Z-FIGHTING C-PILLARS)
+    // ------------------------------------------------------------------------
+    const gtrRoofY = (z) => {
+      const u = clamp01((0.24 - z) / 1.12);
+      return 1.270 + 0.036 * Math.sin(u * Math.PI) - 0.012 * u;
+    };
+    const gtrRoofW = (z) => {
+      const u = clamp01((0.24 - z) / 1.12);
+      return 0.622 - 0.030 * u;
+    };
+
+    {
+      const wsRings = [];
+      for (let row = 0; row <= 5; row++) {
+        const v = row / 5;
+        const zBase = 0.88 + (0.24 - 0.88) * v;
+        const yBase = 0.866 + (1.270 - 0.866) * Math.pow(v, 0.90);
+        const halfW = 0.768 + (0.622 - 0.768) * v;
+        const bowZ = 0.072 * (1 - 0.35 * v);
+        const ring = [];
+        for (let j = 0; j <= 12; j++) {
+          const tx = -1 + (2 * j) / 12;
+          ring.push([tx * halfW, yBase + 0.024 * (1 - tx * tx), zBase + bowZ * (1 - tx * tx)]);
+        }
+        wsRings.push(ring);
+      }
+      chassis.add(this._buildSmoothLoft(wsRings, matR35Glass, true, 1.0, false));
+
+      const cowl = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.042, 0.14), matGlossBlack);
+      cowl.position.set(0, 0.868, 0.89);
+      chassis.add(cowl);
+
+      const roofRings = [], headlinerRings = [];
+      const rZ = [0.24, 0.04, -0.18, -0.42, -0.66, -0.88];
+      for (let ri = 0; ri < rZ.length; ri++) {
+        const z = rZ[ri], u = ri / (rZ.length - 1);
+        const halfW = gtrRoofW(z), yEdge = gtrRoofY(z);
+        const bowF = 0.047 * Math.pow(1 - u, 2.2);
+        const ring = [], hRing = [];
+        for (let j = 0; j <= 12; j++) {
+          const tx = -1 + (2 * j) / 12;
+          const dome = 0.026 * (1 - tx * tx);
+          const zCur = z + bowF * (1 - tx * tx);
+          ring.push([tx * halfW, yEdge + dome, zCur]);
+          hRing.push([tx * (halfW - 0.014), yEdge + dome - 0.024, zCur]);
+        }
+        roofRings.push(ring);
+        headlinerRings.push(hRing);
+      }
+      chassis.add(this._buildSmoothLoft(roofRings, matPaint, true, 1.0, true));
+      chassis.add(this._buildSmoothLoft(headlinerRings, matInteriorDk, false, 1.0, false));
+
+      const sharkFin = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.076, 4), matPaint);
+      sharkFin.scale.set(0.55, 1.0, 1.85);
+      sharkFin.rotation.x = -0.48;
+      sharkFin.position.set(0, gtrRoofY(-0.72) + 0.032, -0.72);
+      chassis.add(sharkFin);
+    }
+
+    const makeCurvedTubePillar = (p0, p1, r0, r1, mat) => {
+      const dir = new THREE.Vector3().subVectors(p1, p0);
+      const len = dir.length();
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, 8), mat);
+      mesh.position.copy(p0).addScaledVector(dir, 0.5);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      mesh.castShadow = true;
+      return mesh;
+    };
+
+    for (const sx of [-1, 1]) {
+      chassis.add(makeCurvedTubePillar(
+        new THREE.Vector3(sx * 0.762, 0.870, 0.865),
+        new THREE.Vector3(sx * 0.616, 1.252, 0.258),
+        0.028, 0.022, matGlossBlack
+      ));
+
+      const cantRings = [];
+      for (const z of [0.24, 0.04, -0.18, -0.42, -0.66, -0.88]) {
+        const hw = gtrRoofW(z), yE = gtrRoofY(z);
+        cantRings.push([
+          [sx * (hw - 0.012), yE + 0.006, z],
+          [sx * (hw + 0.018), yE - 0.002, z],
+          [sx * (hw + 0.026), yE - 0.034, z]
         ]);
-        chassis.add(new THREE.Mesh(new THREE.TubeGeometry(drlCurve, 26, 0.0075, 8, false), matDrl));
+      }
+      chassis.add(this._buildSmoothLoft(cantRings, matPaint, sx > 0, 1.0, true));
+
+      chassis.add(makeCurvedTubePillar(
+        new THREE.Vector3(sx * 0.768, 0.894, -0.40),
+        new THREE.Vector3(sx * gtrRoofW(-0.44), gtrRoofY(-0.44) - 0.01, -0.44),
+        0.022, 0.020, matGlossBlack
+      ));
+
+      const sailRings = [], sailInnerRings = [];
+      for (let ci = 0; ci <= 8; ci++) {
+        const u = ci / 8;
+        const yTop = gtrRoofY(-0.88) + (0.938 - gtrRoofY(-0.88)) * Math.pow(u, 0.90);
+        const zFront = -0.80 + (-1.20 - (-0.80)) * Math.pow(u, 0.82);
+        const zRear = -0.88 + (-1.76 - (-0.88)) * u;
+        const xOuter = gtrRoofW(-0.88) + (0.805 - gtrRoofW(-0.88)) * Math.pow(u, 0.86);
+        const xInner = 0.535 + (0.652 - 0.535) * u;
+        sailRings.push([
+          [sx * xOuter, yTop - 0.008, zFront],
+          [sx * (xOuter + 0.012), yTop - 0.002, (zFront + zRear) * 0.5],
+          [sx * (xOuter - 0.008), yTop + 0.006, zRear],
+          [sx * xInner, yTop + 0.002, zRear]
+        ]);
+        sailInnerRings.push([
+          [sx * (xOuter - 0.025), yTop - 0.022, zFront],
+          [sx * (xInner - 0.020), yTop - 0.016, zRear]
+        ]);
+      }
+      chassis.add(this._buildSmoothLoft(sailRings, matPaint, sx > 0, 1.0, true));
+      chassis.add(this._buildSmoothLoft(sailInnerRings, matInteriorDk, sx < 0, 1.0, false));
+
+      const sideGlassRings = [
+        [[sx * 0.768, 0.866,  0.84], [sx * gtrRoofW(0.24),  gtrRoofY(0.24)  - 0.01,  0.24]],
+        [[sx * 0.778, 0.882,  0.14], [sx * gtrRoofW(-0.04), gtrRoofY(-0.04) - 0.01, -0.04]],
+        [[sx * 0.780, 0.896, -0.40], [sx * gtrRoofW(-0.44), gtrRoofY(-0.44) - 0.01, -0.44]],
+        [[sx * 0.785, 0.912, -0.88], [sx * gtrRoofW(-0.80), gtrRoofY(-0.80) - 0.01, -0.80]],
+        [[sx * 0.798, 0.930, -1.21], [sx * 0.745, 1.030, -1.10]]
+      ];
+      chassis.add(this._buildSmoothLoft(sideGlassRings, matR35Glass, sx < 0, 1.0, false));
+
+      const doorCard = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.62, 1.72), matInteriorDk);
+      doorCard.position.set(sx * 0.770, 0.54, -0.02);
+      chassis.add(doorCard);
+    }
+
+    // Fastback rear glass
+    {
+      const rwRings = [];
+      const yTopR = gtrRoofY(-0.88);
+      for (let row = 0; row <= 4; row++) {
+        const v = row / 4;
+        const z = -0.88 + (-1.76 - (-0.88)) * v;
+        const y = yTopR + (0.938 - yTopR) * Math.pow(v, 0.95);
+        const halfW = 0.538 + (0.656 - 0.538) * v;
+        const ring = [];
+        for (let j = 0; j <= 10; j++) {
+          const tx = -1 + (2 * j) / 10;
+          ring.push([tx * halfW, y + 0.020 * (1 - tx * tx), z - 0.020 * (1 - tx * tx)]);
+        }
+        rwRings.push(ring);
+      }
+      chassis.add(this._buildSmoothLoft(rwRings, matR35Glass, true, 1.0, false));
+    }
+
+    const firewall = new THREE.Mesh(new THREE.BoxGeometry(1.54, 0.68, 0.08), matInteriorDk);
+    firewall.position.set(0, 0.54, 0.85);
+    chassis.add(firewall);
+    const parcelShelf = new THREE.Mesh(new THREE.BoxGeometry(1.50, 0.06, 0.88), matInteriorDk);
+    parcelShelf.position.set(0, 0.892, -1.36);
+    chassis.add(parcelShelf);
+
+    // ------------------------------------------------------------------------
+    // 6. SILKY-SMOOTH PUNCHED-HOLE REAR FASCIA, TANGENT-ALIGNED RECESSED
+    //    QUAD AFTERBURNER TAILLIGHTS & FLUSH-TUCKED DBA-R35 REAR DIFFUSER!
+    // ------------------------------------------------------------------------
+    {
+      const yBeltR = gtrBeltY(Z_R_START);
+      const rearHalfW = 0.72;
+
+      const deckRings = [];
+      const dZ = [-1.72, -1.92, -2.10, -2.28];
+      for (let di = 0; di < dZ.length; di++) {
+        const isLip = (di === dZ.length - 1);
+        const zBase = dZ[di];
+        const ring = [];
+        for (let j = 0; j <= 16; j++) {
+          const tx = -1 + (2 * j) / 16;
+          const halfW = isLip ? rearHalfW : (gtrTopInX(zBase) + 0.032);
+          const xW = tx * halfW;
+          const zCurve = isLip ? (rearCurveZ(Math.abs(xW), 1.0) + 0.002) : (zBase + 0.032 * (tx * tx));
+          const yBase = isLip ? yBeltR : gtrBeltY(zBase);
+          ring.push([xW, yBase + 0.012 * (1 - tx * tx), zCurve]);
+        }
+        deckRings.push(ring);
+      }
+      chassis.add(this._buildSmoothLoft(deckRings, matPaint, true, 1.0, true));
+
+      const rearShape = new THREE.Shape();
+      rearShape.moveTo(-rearHalfW, 0.425);
+      rearShape.lineTo( rearHalfW, 0.425);
+      rearShape.lineTo( rearHalfW, yBeltR);
+      for (let i = 1; i <= 16; i++) {
+        const tx = 1 - (2 * i) / 16;
+        const xTop = tx * rearHalfW;
+        const yTop = yBeltR + 0.012 * (1 - tx * tx);
+        rearShape.lineTo(xTop, yTop);
+      }
+      rearShape.closePath();
+
+      // [cx, cy, radius, exact_tangent_yaw]
+      const tailSpecs = [
+        [-0.575, 0.788, 0.100,  0.305],
+        [-0.350, 0.788, 0.076,  0.118],
+        [ 0.350, 0.788, 0.076, -0.118],
+        [ 0.575, 0.788, 0.100, -0.305]
+      ];
+      for (const [cx, cy, cr] of tailSpecs) {
+        const hole = new THREE.Path();
+        hole.absarc(cx, cy, cr, 0, Math.PI * 2, true);
+        rearShape.holes.push(hole);
       }
 
-      // 4. OPENING CURVED POWER-DOME HOOD + FLUSH NACA HOOD DUCTS
-      // ----------------------------------------------------------------------
-      hoodPivot.position.set(0, 0.868, 0.86);
-      hoodPivot.rotation.x = 0;
+      const plateHole = new THREE.Path();
+      plateHole.moveTo(-0.23, 0.495);
+      plateHole.lineTo( 0.23, 0.495);
+      plateHole.lineTo( 0.26, 0.665);
+      plateHole.lineTo(-0.26, 0.665);
+      plateHole.closePath();
+      rearShape.holes.push(plateHole);
+
+      const rearGeo = new THREE.ShapeGeometry(rearShape, 24);
+      // ShapeGeometry only has outline vertices: split long edges so bending can follow rearCurveZ
       {
-        const matHoodUnder = new THREE.MeshStandardMaterial({ color: 0x808892, map: this._getCarbonWeaveTex(), roughness: 0.58, metalness: 0.30 });
-        const hoodTopRings = [], hoodBotRings = [];
-        const hZ = [0.00, 0.22, 0.46, 0.72, 0.98, 1.22, 1.46];
-        const nHX = 14;
-        for (let hi = 0; hi < hZ.length; hi++) {
-          const isF = (hi === hZ.length - 1);
-          const lzBase = hZ[hi];
-          const noseArc = sstep(0.55, 1.0, lzBase / 1.46);
-          const topRing = [], botRing = [];
-          for (let j = 0; j <= nHX; j++) {
-            const tx = -1 + (2 * j) / nHX;
-            const lz = isF ? (perim.fZ(tx) - 0.034 - 0.86) : (lzBase - 0.145 * (tx * tx) * noseArc);
-            const wz = 0.86 + lz;
-            const halfHoodW = isF ? (perim.fCornerHW * 0.92) : (gtrTopInX(Math.min(2.14, wz)) + 0.042);
-            const px = tx * halfHoodW;
-            const yTop = isF ? ((0.635 + 0.016 * (tx * tx)) - 0.868 + 0.002) : hoodSurfY(px, lz);
-            topRing.push([px, yTop, lz]);
-            botRing.push([px * 0.985, yTop - 0.022, lz]);
+        const p = Array.from(rearGeo.attributes.position.array);
+        let idx = Array.from(rearGeo.index.array);
+        const MAX_EDGE = 0.07;
+        for (let split = true; split;) {
+          split = false;
+          const cache = new Map(), next = [];
+          const mid = (a, b) => {
+            if (Math.hypot(p[a * 3] - p[b * 3], p[a * 3 + 1] - p[b * 3 + 1]) <= MAX_EDGE) return -1;
+            const key = a < b ? a + "_" + b : b + "_" + a;
+            if (!cache.has(key)) {
+              cache.set(key, p.length / 3);
+              p.push((p[a * 3] + p[b * 3]) / 2, (p[a * 3 + 1] + p[b * 3 + 1]) / 2, 0);
+              split = true;
+            }
+            return cache.get(key);
+          };
+          for (let i = 0; i < idx.length; i += 3) {
+            let v = [idx[i], idx[i + 1], idx[i + 2]];
+            let m = [mid(v[0], v[1]), mid(v[1], v[2]), mid(v[2], v[0])];
+            const n = m.filter(x => x >= 0).length;
+            if (n === 0) { next.push(...v); continue; }
+            // rotate so that the split edges come first
+            while (!(n === 3 || (m[0] >= 0 && (n === 1 || m[1] >= 0)))) {
+              v = [v[1], v[2], v[0]];
+              m = [m[1], m[2], m[0]];
+            }
+            const [a, b, c] = v, [ab, bc, ca] = m;
+            if (n === 1) next.push(a, ab, c, ab, b, c);
+            else if (n === 2) next.push(ab, b, bc, a, ab, bc, a, bc, c);
+            else next.push(a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca);
           }
-          hoodTopRings.push(topRing);
-          hoodBotRings.push(botRing);
+          idx = next;
         }
-        hoodPivot.add(this._buildSmoothLoft(hoodTopRings, matPaint, false, 1.0, true));
-        hoodPivot.add(this._buildSmoothLoft(hoodBotRings, matHoodUnder, true, 1.0, false));
-
-        // Subtle flush twin R35 NACA hood ducts
-        for (const sx of [-1, 1]) {
-          const nacaZ = [0.36, 0.46, 0.58, 0.70];
-          const nacaBezel = [], nacaMouth = [];
-          for (let ni = 0; ni < nacaZ.length; ni++) {
-            const lz = nacaZ[ni];
-            const u = ni / (nacaZ.length - 1);
-            const halfW = 0.072 * (1.0 - 0.80 * Math.pow(u, 1.15));
-            const cx = sx * (0.315 - 0.020 * u);
-            const yL = hoodSurfY(cx - halfW, lz), yC = hoodSurfY(cx, lz), yR = hoodSurfY(cx + halfW, lz);
-            const lipH = 0.008 * (1.0 - 0.70 * u);
-            nacaBezel.push([[cx - halfW, yL + 0.003, lz], [cx, yC + 0.005 + lipH, lz], [cx + halfW, yR + 0.003, lz]]);
-            const inW = halfW * 0.72;
-            nacaMouth.push([[cx - inW, yL + 0.005 + lipH * 0.3, lz], [cx, yC + 0.007 + lipH * 0.4, lz], [cx + inW, yR + 0.005 + lipH * 0.3, lz]]);
-          }
-          hoodPivot.add(this._buildSmoothLoft(nacaBezel, matGlossCarbon, false, 1.0, false));
-          hoodPivot.add(this._buildSmoothLoft(nacaMouth, matGlossBlack, false, 1.0, false));
-        }
+        rearGeo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+        rearGeo.setIndex(idx);
       }
+      const pos = rearGeo.attributes.position;
+      const normals = new Float32Array(pos.count * 3);
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i);
+        const vy = pos.getY(i);
+        const vNorm = clamp01((vy - 0.425) / (yBeltR - 0.425));
+        const zBent = rearCurveZ(Math.abs(vx), vNorm);
+        pos.setZ(i, zBent);
 
-      // ----------------------------------------------------------------------
-      // 5. SMOOTH ARCHED FASTBACK GREENHOUSE (EXACT 1,370 mm HEIGHT, ZERO HORNS,
-      //    SEAMLESS CURVED CANTRAILS & BODY-COLORED C-PILLAR SAIL PANELS!)
-      // ----------------------------------------------------------------------
-      const gtrRoofY = (z) => {
-        const u = clamp01((0.24 - z) / 1.12); // 0 at windshield top (0.24) -> 1 at rear glass top (-0.88)
-        return 1.268 + 0.034 * Math.sin(u * Math.PI) - 0.012 * u; // smooth arched fastback crown!
-      };
-      const gtrRoofW = (z) => {
-        const u = clamp01((0.24 - z) / 1.12);
-        return 0.622 - 0.030 * u;
-      };
-
-      {
-        // Curved Raked Windshield meeting roof front cleanly at z = 0.24, y = 1.268!
-        const wsRings = [];
-        const nWX = 12;
-        for (let row = 0; row <= 5; row++) {
-          const v = row / 5;
-          const zBase = 0.88 + (0.24 - 0.88) * v;
-          const yBase = 0.864 + (1.268 - 0.864) * Math.pow(v, 0.90);
-          const halfW = 0.768 + (0.622 - 0.768) * v;
-          const bowZ  = 0.072 * (1 - 0.35 * v);
-          const ring = [];
-          for (let j = 0; j <= nWX; j++) {
-            const tx = -1 + (2 * j) / nWX;
-            ring.push([tx * halfW, yBase + 0.024 * (1 - tx * tx), zBase + bowZ * (1 - tx * tx)]);
-          }
-          wsRings.push(ring);
-        }
-        chassis.add(this._buildSmoothLoft(wsRings, matR35Glass, true, 1.0, false));
-
-        const cowl = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.042, 0.14), matGlossBlack);
-        cowl.position.set(0, 0.866, 0.89);
-        chassis.add(cowl);
-
-        // Exposed Gloss-Carbon Doubly-Curved Arched Roof (peak y_c = 1.329m -> 1,370 mm exact!)
-        const roofRings = [], headlinerRings = [];
-        const rZ = [0.24, 0.04, -0.18, -0.42, -0.66, -0.88];
-        const nRX = 12;
-        for (let ri = 0; ri < rZ.length; ri++) {
-          const z = rZ[ri], u = ri / (rZ.length - 1);
-          const halfW = gtrRoofW(z), yEdge = gtrRoofY(z);
-          const bowF = 0.047 * Math.pow(1 - u, 2.2);
-          const ring = [], hRing = [];
-          for (let j = 0; j <= nRX; j++) {
-            const tx = -1 + (2 * j) / nRX;
-            const dome = 0.026 * (1 - tx * tx);
-            const zCur = z + bowF * (1 - tx * tx);
-            ring.push([tx * halfW, yEdge + dome, zCur]);
-            hRing.push([tx * (halfW - 0.012), yEdge + dome - 0.022, zCur]);
-          }
-          roofRings.push(ring);
-          headlinerRings.push(hRing);
-        }
-        chassis.add(this._buildSmoothLoft(roofRings, matGlossCarbon, true, 1.0, true));
-        chassis.add(this._buildSmoothLoft(headlinerRings, matInteriorDk, false, 1.0, false));
-
-        const sharkFin = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.088, 4), matGlossBlack);
-        sharkFin.scale.set(0.55, 1.0, 1.85);
-        sharkFin.rotation.x = -0.48;
-        sharkFin.position.set(0, gtrRoofY(-0.72) + 0.036, -0.72);
-        chassis.add(sharkFin);
+        const eps = 0.004;
+        const dzdx = (rearCurveZ(Math.abs(vx + eps), vNorm) - rearCurveZ(Math.abs(vx - eps), vNorm)) / (2 * eps);
+        const dzdy = (rearCurveZ(Math.abs(vx), clamp01(vNorm + 0.01)) - rearCurveZ(Math.abs(vx), clamp01(vNorm - 0.01))) / (0.02 * (yBeltR - 0.425));
+        const nLen = Math.hypot(dzdx, dzdy, -1) || 1;
+        normals[i * 3]     = dzdx / nLen;
+        normals[i * 3 + 1] = dzdy / nLen;
+        normals[i * 3 + 2] = -1.0 / nLen;
       }
+      rearGeo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+      // Flip triangle winding so geometric front-face points toward -Z (prevents DoubleSide normal inversion!)
+      const rIdx = rearGeo.index;
+      if (rIdx) {
+        const arr = rIdx.array;
+        for (let i = 0; i < arr.length; i += 3) {
+          const tmp = arr[i + 1];
+          arr[i + 1] = arr[i + 2];
+          arr[i + 2] = tmp;
+        }
+        rIdx.needsUpdate = true;
+      }
+      const rearPanelMesh = new THREE.Mesh(rearGeo, matPaint);
+      rearPanelMesh.castShadow = true;
+      rearPanelMesh.receiveShadow = true;
+      chassis.add(rearPanelMesh);
 
-      const makeCurvedTubePillar = (p0, p1, r0, r1, mat) => {
-        const dir = new THREE.Vector3().subVectors(p1, p0);
-        const len = dir.length();
-        const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, 8), mat);
-        mesh.position.copy(p0).addScaledVector(dir, 0.5);
-        mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-        mesh.castShadow = true;
-        return mesh;
-      };
+      const rearTub = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.34, 0.36), matInteriorDk);
+      rearTub.position.set(0, 0.34, -2.06);
+      chassis.add(rearTub);
+
+      const zPlateC = rearCurveZ(0, 0.5);
+      // Full 5-sided recessed trapezoidal license plate container (back + top, bottom, left, right walls)
+      // so you can NEVER see inside the rear bumper from any angle!
+      const pocketBack = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.19, 0.014), matPaint);
+      pocketBack.position.set(0, 0.580, zPlateC + 0.056);
+      chassis.add(pocketBack);
+
+      const pWallTop = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.014, 0.068), matPaint);
+      pWallTop.position.set(0, 0.668, zPlateC + 0.026);
+      chassis.add(pWallTop);
+
+      const pWallBot = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.014, 0.068), matPaint);
+      pWallBot.position.set(0, 0.492, zPlateC + 0.026);
+      chassis.add(pWallBot);
 
       for (const sx of [-1, 1]) {
-        // Signature Gloss-Black Floating R35 A-Pillar tucked cleanly into roof header (ZERO horns!)
-        chassis.add(makeCurvedTubePillar(
-          new THREE.Vector3(sx * 0.762, 0.868, 0.865),
-          new THREE.Vector3(sx * 0.616, 1.250, 0.258),
-          0.028, 0.022, matGlossBlack
-        ));
-
-        // Smooth Curved Body-Colored Roof Cantrail Loft sharing EXACT roof edge coordinates!
-        const cantRings = [];
-        for (const z of [0.24, 0.04, -0.18, -0.42, -0.66, -0.88]) {
-          const hw = gtrRoofW(z), yE = gtrRoofY(z);
-          cantRings.push([
-            [sx * (hw - 0.012), yE + 0.006, z],
-            [sx * (hw + 0.016), yE - 0.002, z],
-            [sx * (hw + 0.024), yE - 0.034, z]
-          ]);
-        }
-        chassis.add(this._buildSmoothLoft(cantRings, matPaint, sx > 0, 1.0, true));
-
-        // Slim Gloss-Black B-Pillar
-        chassis.add(makeCurvedTubePillar(
-          new THREE.Vector3(sx * 0.768, 0.892, -0.40),
-          new THREE.Vector3(sx * gtrRoofW(-0.44), gtrRoofY(-0.44) - 0.01, -0.44),
-          0.022, 0.020, matGlossBlack
-        ));
-
-        // Muscular R35 Body-Colored C-Pillar Sail Panel (OUTWARD WHITE PAINT, INWARD DARK LINER!)
-        const sailRings = [];
-        for (let ci = 0; ci <= 8; ci++) {
-          const u = ci / 8;
-          const yTop = gtrRoofY(-0.88) + (0.935 - gtrRoofY(-0.88)) * Math.pow(u, 0.90);
-          const zFront = -0.80 + (-1.20 - (-0.80)) * Math.pow(u, 0.82);
-          const zRear  = -0.88 + (-1.76 - (-0.88)) * u;
-          const xOuter = gtrRoofW(-0.88) + (0.805 - gtrRoofW(-0.88)) * Math.pow(u, 0.86);
-          const xInner = 0.535 + (0.652 - 0.535) * u;
-          sailRings.push([
-            [sx * xOuter, yTop - 0.008, zFront],
-            [sx * (xOuter + 0.010), yTop - 0.002, (zFront + zRear) * 0.5],
-            [sx * (xOuter - 0.010), yTop + 0.006, zRear],
-            [sx * xInner, yTop + 0.002, zRear]
-          ]);
-        }
-        chassis.add(this._buildSmoothLoft(sailRings, matPaint, sx > 0, 1.0, true));
-        chassis.add(this._buildSmoothLoft(sailRings, matInteriorDk, sx < 0, 1.0, false));
-
-        // Curved Side Door & Kinked Triangular Quarter Glass
-        const sideGlassRings = [
-          [[sx * 0.768, 0.864,  0.84], [sx * gtrRoofW(0.24),  gtrRoofY(0.24)  - 0.01,  0.24]],
-          [[sx * 0.778, 0.880,  0.14], [sx * gtrRoofW(-0.04), gtrRoofY(-0.04) - 0.01, -0.04]],
-          [[sx * 0.780, 0.894, -0.40], [sx * gtrRoofW(-0.44), gtrRoofY(-0.44) - 0.01, -0.44]],
-          [[sx * 0.785, 0.910, -0.88], [sx * gtrRoofW(-0.80), gtrRoofY(-0.80) - 0.01, -0.80]],
-          [[sx * 0.798, 0.928, -1.21], [sx * 0.745, 1.028, -1.10]]
-        ];
-        chassis.add(this._buildSmoothLoft(sideGlassRings, matR35Glass, sx < 0, 1.0, false));
-
-        // Solid Dark Interior Door Cards + Engine-Bay Apron
-        const doorCard = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.62, 1.72), matInteriorDk);
-        doorCard.position.set(sx * 0.790, 0.54, -0.02); chassis.add(doorCard);
-        const armRest = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.075, 1.05), matGlossBlack);
-        armRest.position.set(sx * 0.750, 0.66, 0.08); chassis.add(armRest);
-        const engApron = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.36, 0.96), matInteriorDk);
-        engApron.position.set(sx * 0.66, 0.41, 1.34); chassis.add(engApron);
+        const pWallSide = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.182, 0.068), matPaint);
+        pWallSide.position.set(sx * 0.246, 0.580, zPlateC + 0.026);
+        pWallSide.rotation.z = sx * -0.175;
+        chassis.add(pWallSide);
       }
+      const plateRect = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.125, 0.008), matGlossBlack);
+      plateRect.position.set(0, 0.578, zPlateC + 0.044);
+      chassis.add(plateRect);
+      const plateFrame = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.105, 0.008), matBrightChrom);
+      plateFrame.position.set(0, 0.578, zPlateC + 0.040);
+      chassis.add(plateFrame);
 
-      // Fastback Rear Glass
-      {
-        const rwRings = [];
-        const nRX = 10;
-        const yTopR = gtrRoofY(-0.88);
-        for (let row = 0; row <= 4; row++) {
-          const v = row / 4;
-          const z = -0.88 + (-1.76 - (-0.88)) * v;
-          const y = yTopR + (0.935 - yTopR) * Math.pow(v, 0.95);
-          const halfW = 0.538 + (0.656 - 0.538) * v;
-          const ring = [];
-          for (let j = 0; j <= nRX; j++) {
-            const tx = -1 + (2 * j) / nRX;
-            ring.push([tx * halfW, y + 0.020 * (1 - tx * tx), z - 0.020 * (1 - tx * tx)]);
-          }
-          rwRings.push(ring);
-        }
-        chassis.add(this._buildSmoothLoft(rwRings, matR35Glass, true, 1.0, false));
-      }
+      const rearBadge = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.010, 16), matBrightChrom);
+      rearBadge.rotation.x = Math.PI / 2;
+      rearBadge.position.set(0, 0.818, rearCurveZ(0, 0.85) - 0.008);
+      chassis.add(rearBadge);
+      const rearGtrTag = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.038, 0.010), matRedBadge);
+      rearGtrTag.position.set(-0.220, 0.742, rearCurveZ(0.22, 0.75) - 0.008);
+      chassis.add(rearGtrTag);
 
-      const firewall = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.68, 0.08), matInteriorDk);
-      firewall.position.set(0, 0.54, 0.85); chassis.add(firewall);
-      const parcelShelf = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.06, 0.88), matInteriorDk);
-      parcelShelf.position.set(0, 0.892, -1.36); chassis.add(parcelShelf);
-      const rearBulkhead = new THREE.Mesh(new THREE.BoxGeometry(1.54, 0.68, 0.08), matInteriorDk);
-      rearBulkhead.position.set(0, 0.54, -1.12); chassis.add(rearBulkhead);
-
-      // ----------------------------------------------------------------------
-      // 6. SEAMLESS CURVED REAR DECKLID, QUAD AFTERBURNER HALO TAILLIGHTS,
-      //    FLUSH LICENSE PLATE POCKET & SCULPTED CARBON NISMO DIFFUSER!
-      // ----------------------------------------------------------------------
-      {
-        const nRX = 16;
-        const deckRings = [];
-        const dZ = [-1.72, -1.92, -2.10, -2.29];
-        for (let di = 0; di < dZ.length; di++) {
-          const isLip = (di === dZ.length - 1);
-          const zBase = dZ[di];
-          const ring = [];
-          for (let j = 0; j <= nRX; j++) {
-            const tx = -1 + (2 * j) / nRX;
-            const zCurve = isLip ? (perim.rZ(tx) + 0.030) : (zBase + 0.035 * (tx * tx));
-            const halfW  = isLip ? (perim.rCornerHW * 0.94) : (gtrTopInX(zBase) + 0.048);
-            const yBase  = isLip ? 0.905 : gtrBeltY(zBase, false);
-            ring.push([tx * halfW, yBase + 0.015 * (1 - tx * tx), zCurve]);
-          }
-          deckRings.push(ring);
-        }
-        chassis.add(this._buildSmoothLoft(deckRings, matPaint, true, 1.0, true));
-      }
-
-      // Proud, Cleanly Visible Rear License Plate Pocket + Badges (ZERO sunken plate, ZERO taillight overlap!)
-      const platePocket = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.180, 0.018), matGlossBlack);
-      platePocket.position.set(0, 0.585, -2.350); chassis.add(platePocket);
-      const rearBadge = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.014, 14), matBrightChrom);
-      rearBadge.rotation.x = Math.PI / 2; rearBadge.position.set(0, 0.805, -2.354); chassis.add(rearBadge);
-      const rearGtrTag = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.046, 0.014), matRedNismo);
-      rearGtrTag.position.set(-0.215, 0.725, -2.352); chassis.add(rearGtrTag);
-
-      // Quad Iconic Round Afterburner Halo LED Taillights (Outer 112mm, Inner 86mm — proud & unobstructed!)
-      for (const [tx, radT] of [[-0.600, 0.112], [-0.360, 0.086], [0.360, 0.086], [0.600, 0.112]]) {
-        const sx = tx < 0 ? -1 : 1;
+      // Flush Tangent-Aligned Recessed Quad Afterburner Taillights (ZERO side poke-out!)
+      for (const [tx, ty, radT, yawT] of tailSpecs) {
         const tMat = tx < 0 ? matTaillightL : matTaillightR;
-        const tNorm = tx / perim.rCornerHW;
-        const zTail = perim.rZ(tNorm) - 0.024;
-        const tlGrp = new THREE.Group();
-        tlGrp.position.set(tx, 0.785, zTail);
-        tlGrp.rotation.y = sx * -0.14;
+        const zSurf = rearCurveZ(Math.abs(tx), 0.82) + (Math.abs(tx) > 0.5 ? 0.008 : 0.004);
 
-        const bezel = new THREE.Mesh(new THREE.CylinderGeometry(radT + 0.016, radT + 0.018, 0.048, 20), matSmoked);
-        bezel.rotation.x = Math.PI / 2; tlGrp.add(bezel);
-        const outerRing = new THREE.Mesh(new THREE.TorusGeometry(radT * 0.90, 0.020, 10, 22), tMat);
-        outerRing.position.z = -0.024; tlGrp.add(outerRing);
-        const innerRing = new THREE.Mesh(new THREE.TorusGeometry(radT * 0.46, 0.012, 8, 16), tMat);
-        innerRing.position.z = -0.022; tlGrp.add(innerRing);
-        if (Math.abs(tx) < 0.5) {
-          const revDot = new THREE.Mesh(new THREE.CircleGeometry(radT * 0.28, 12), matReverse);
-          revDot.rotation.y = Math.PI; revDot.position.z = -0.023; tlGrp.add(revDot);
-        }
+        const tlGrp = new THREE.Group();
+        tlGrp.position.set(tx, ty, zSurf);
+        tlGrp.rotation.y = yawT;
+
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(radT, 0.006, 10, 28), matMatteBlk);
+        tlGrp.add(rim);
+
+        const bucketWall = new THREE.Mesh(
+          new THREE.CylinderGeometry(radT, radT * 0.85, 0.058, 24, 1, true),
+          matSmokedBowl
+        );
+        bucketWall.rotation.x = Math.PI / 2;
+        bucketWall.position.z = 0.029;
+        tlGrp.add(bucketWall);
+
+        const backPlate = new THREE.Mesh(new THREE.CircleGeometry(radT * 0.86, 20), matTailLensRed);
+        backPlate.rotation.y = Math.PI;
+        backPlate.position.z = 0.050;
+        tlGrp.add(backPlate);
+
+        const outerHalo = new THREE.Mesh(new THREE.TorusGeometry(radT * 0.78, 0.015, 10, 26), tMat);
+        outerHalo.position.z = 0.022;
+        tlGrp.add(outerHalo);
+
+        const innerHalo = new THREE.Mesh(new THREE.TorusGeometry(radT * 0.42, 0.009, 8, 18), tMat);
+        innerHalo.position.z = 0.028;
+        tlGrp.add(innerHalo);
+
+        const centerDot = new THREE.Mesh(
+          new THREE.CircleGeometry(radT * 0.28, 14),
+          Math.abs(tx) < 0.5 ? matReverse : matBrightChrom
+        );
+        centerDot.rotation.y = Math.PI;
+        centerDot.position.z = 0.034;
+        tlGrp.add(centerDot);
+
         chassis.add(tlGrp);
       }
 
-      // Full-Width Sculpted Carbon-Fiber NISMO Rear Diffuser + Arched Red NISMO Outline!
-      {
-        const diffRings = [];
-        const nDF = 16;
-        for (let j = 0; j <= nDF; j++) {
-          const tx = -1 + (2 * j) / nDF;
-          const xW = tx * (perim.rCornerHW + 0.012);
-          const zCurve = perim.rZ(tx) - 0.012;
-          diffRings.push([
-            [xW, 0.20, zCurve + 0.06],
-            [xW, 0.29, zCurve - 0.024],
-            [xW, 0.475, zCurve - 0.012]
-          ]);
-        }
-        chassis.add(this._buildSmoothLoft(diffRings, matGlossCarbon, true, 1.0, true));
+      // Flush-Tucked Trapezoidal DBA-R35 Matte-Black Rear Diffuser (framed cleanly by white cheeks!)
+      const diffRings = [];
+      for (let j = 0; j <= 16; j++) {
+        const tx = -1 + (2 * j) / 16;
+        const xTop = tx * 0.715;
+        const xBot = tx * 0.730;
+        const zTop = rearCurveZ(Math.abs(xTop), 0.30) + 0.006;
+        const zMid = rearCurveZ(Math.abs(xBot), 0.12) + 0.002;
+        const zBot = rearCurveZ(Math.abs(xBot), 0.0) + 0.042;
+        const edgeTaper = 0.032 * Math.pow(Math.abs(tx), 3.0);
+        diffRings.push([
+          [xBot, 0.195, -1.82],
+          [xBot, 0.215, zBot],
+          [xBot, 0.295, zMid],
+          [xTop, 0.428 - edgeTaper, zTop]
+        ]);
+      }
+      chassis.add(this._buildSmoothLoft(diffRings, matMatteBlk, true, 1.0, true));
 
-        const redDiffRings = [];
-        for (let j = 0; j <= 18; j++) {
-          const tx = -1 + (2 * j) / 18;
-          const xW = tx * (perim.rCornerHW + 0.002);
-          const zCurve = perim.rZ(tx) - 0.036;
-          const centerArch = sstep(0.58, 0.44, Math.abs(tx));
-          const yR = 0.222 + 0.205 * centerArch;
-          redDiffRings.push([[xW, yR + 0.018, zCurve], [xW, yR, zCurve]]);
-        }
-        chassis.add(this._buildSmoothLoft(redDiffRings, matRedNismo, false, 1.0, false));
-
-        for (const fx of [-0.29, -0.095, 0.095, 0.29]) {
-          const fin = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.160, 0.22), matGlossCarbon);
-          fin.position.set(fx, 0.280, -2.275); chassis.add(fin);
-        }
-        const fogLamp = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.030, 0.03), matFogRed);
-        fogLamp.position.set(0, 0.315, -2.356); chassis.add(fogLamp);
-
-        for (const sx of [-1, 1]) {
-          const rVent = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.20, 0.110), matGlossBlack);
-          rVent.position.set(sx * (gtrHW(-1.97) + 0.002), 0.34, -1.97);
-          rVent.rotation.y = sx * -0.16; chassis.add(rVent);
-          const rRefl = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.135, 0.022), matRedNismo);
-          rRefl.position.set(sx * (gtrHW(-1.91) + 0.008), 0.65, -1.91); chassis.add(rRefl);
-        }
+      for (const sy of [0.275, 0.325, 0.375]) {
+        const slat = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.014, 0.024), matCharcoalTrim);
+        slat.position.set(0, sy, rearCurveZ(0, 0.18) - 0.002);
+        chassis.add(slat);
       }
 
-      // ----------------------------------------------------------------------
-      // 7. SCULPTED CAMBERED CARBON-FIBER NISMO REAR GT WING
-      // ----------------------------------------------------------------------
-      {
-        const wingRings = [];
-        const nWX = 14;
-        for (let j = 0; j <= nWX; j++) {
-          const tx = -1 + (2 * j) / nWX;
-          const xW = tx * 0.82;
-          const yArch = 1.180 + 0.022 * (1 - tx * tx);
-          const zSweep = -2.10 - 0.042 * (tx * tx);
-          wingRings.push([
-            [xW, yArch - 0.004, zSweep + 0.145],
-            [xW, yArch + 0.022, zSweep + 0.030],
-            [xW, yArch + 0.032, zSweep - 0.155],
-            [xW, yArch + 0.017, zSweep - 0.155],
-            [xW, yArch - 0.009, zSweep + 0.020],
-            [xW, yArch - 0.004, zSweep + 0.145]
-          ]);
-        }
-        chassis.add(this._buildSmoothLoft(wingRings, matGlossCarbon, false, 1.0, true));
+      const fogLamp = new THREE.Mesh(new THREE.BoxGeometry(0.165, 0.024, 0.018), matFogRed);
+      fogLamp.position.set(0, 0.275, rearCurveZ(0, 0.14) - 0.008);
+      chassis.add(fogLamp);
 
-        for (const sx of [-1, 1]) {
-          const strut = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.285, 0.155), matGlossCarbon);
-          strut.position.set(sx * 0.39, 1.045, -2.05); strut.rotation.x = -0.22; strut.castShadow = true; chassis.add(strut);
-          const strutRed = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.225, 0.022), matRedNismo);
-          strutRed.position.set(sx * 0.39, 1.045, -2.122); strutRed.rotation.x = -0.22; chassis.add(strutRed);
-
-          const endp = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.155, 0.345), matGlossCarbon);
-          endp.position.set(sx * 0.825, 1.180, -2.145); endp.rotation.z = sx * -0.06; chassis.add(endp);
-          const endpRed = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.020, 0.335), matRedNismo);
-          endpRed.position.set(sx * 0.828, 1.112, -2.145); endpRed.rotation.z = sx * -0.06; chassis.add(endpRed);
-        }
-      }
-
-      // ----------------------------------------------------------------------
-      // 8. SCULPTED CARBON SIDE SKIRTS, FLUSH DOOR HANDLES & AERO MIRRORS!
-      // ----------------------------------------------------------------------
       for (const sx of [-1, 1]) {
-        const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.100, 0.056, 1.88), matGlossCarbon);
-        skirt.position.set(sx * 0.892, 0.175, 0.02); chassis.add(skirt);
-        const redSkirt = new THREE.Mesh(new THREE.BoxGeometry(0.106, 0.018, 1.88), matRedNismo);
-        redSkirt.position.set(sx * 0.898, 0.152, 0.02); chassis.add(redSkirt);
-        const skirtFin = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.115, 0.145), matGlossCarbon);
-        skirtFin.position.set(sx * 0.935, 0.218, -0.84); skirtFin.rotation.x = 0.25; chassis.add(skirtFin);
+        for (const offset of [0.505, 0.635]) {
+          const ex = sx * offset;
+          const zEx = rearCurveZ(Math.abs(ex), 0.15) - 0.002;
+          const tipGrp = new THREE.Group();
+          tipGrp.position.set(ex, 0.305, zEx);
+          tipGrp.rotation.y = sx * -0.14;
 
-        const dHandle = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.028, 0.145), matBrightChrom);
-        dHandle.position.set(sx * (gtrHW(-0.28) + 0.012), 0.785, -0.28); chassis.add(dHandle);
+          const outerPipe = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.050, 0.048, 0.130, 20, 1, true),
+            matExhaustSteel
+          );
+          outerPipe.rotation.x = Math.PI / 2;
+          outerPipe.position.z = 0.022;
+          tipGrp.add(outerPipe);
 
-        const mGrp = new THREE.Group();
-        mGrp.position.set(sx * 0.835, 0.922, 0.56);
-        const stalk = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.032, 0.060), matGlossBlack);
-        stalk.position.set(sx * 0.03, -0.022, 0); stalk.rotation.z = sx * 0.32; mGrp.add(stalk);
-        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.084, 12, 8), matGlossBlack);
-        cap.scale.set(1.36, 0.66, 0.90); cap.position.set(sx * 0.102, 0.014, -0.01); mGrp.add(cap);
-        const mRed = new THREE.Mesh(new THREE.BoxGeometry(0.198, 0.017, 0.042), matRedNismo);
-        mRed.position.set(sx * 0.106, 0.011, 0.048); mRed.rotation.y = sx * -0.18; mGrp.add(mRed);
-        chassis.add(mGrp);
+          const lipRing = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.005, 8, 20), matExhaustSteel);
+          lipRing.position.z = -0.042;
+          tipGrp.add(lipRing);
+
+          const innerDark = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.043, 0.120, 16), matExhaustDark);
+          innerDark.rotation.x = Math.PI / 2;
+          innerDark.position.z = 0.026;
+          tipGrp.add(innerDark);
+
+          chassis.add(tipGrp);
+        }
+
+        // Flush, exact-tangent slim red side reflector marker (+20.4 deg — ZERO clipping!)
+        const xRefl = sideProfileX(-1.92, 0.68, false) + 0.004;
+        const rRefl = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.145, 0.018), matRedBadge);
+        rRefl.position.set(sx * xRefl, 0.675, -1.92);
+        rRefl.rotation.y = sx * 0.357;
+        chassis.add(rRefl);
+
+        // Sleek low-mounted louvered rear bumper corner vent (+22.5 deg exact fender tangent!)
+        const vGrp = new THREE.Group();
+        vGrp.position.set(sx * (sideProfileX(-1.96, 0.14, false) + 0.004), 0.285, -1.96);
+        vGrp.rotation.y = sx * 0.393;
+        vGrp.add(new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.085, 0.115), matMatteBlk));
+        for (const ly of [-0.018, 0.018]) {
+          const slat = new THREE.Mesh(new THREE.BoxGeometry(0.013, 0.010, 0.110), matCharcoalTrim);
+          slat.position.y = ly;
+          vGrp.add(slat);
+        }
+        chassis.add(vGrp);
       }
+    }
 
-      const floorSpine = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.075, 4.18), matGlossBlack);
-      floorSpine.position.set(0, 0.185, 0.01); chassis.add(floorSpine);
-      const floorMid = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.075, 1.80), matGlossBlack);
-      floorMid.position.set(0, 0.185, 0.02); chassis.add(floorMid);
+    // ------------------------------------------------------------------------
+    // 7. SLEEK BODY-COLORED LOW-SLUNG DBA-R35 PEDESTAL REAR WING
+    // ------------------------------------------------------------------------
+    {
+      const wingRings = [];
+      for (let j = 0; j <= 14; j++) {
+        const tx = -1 + (2 * j) / 14;
+        const xW = tx * 0.72;
+        const yArch = 1.028 + 0.016 * (1 - tx * tx);
+        const zSweep = -2.07 - 0.036 * (tx * tx);
+        wingRings.push([
+          [xW, yArch - 0.005, zSweep + 0.105],
+          [xW, yArch + 0.015, zSweep + 0.018],
+          [xW, yArch + 0.018, zSweep - 0.115],
+          [xW, yArch + 0.006, zSweep - 0.115],
+          [xW, yArch - 0.008, zSweep + 0.012],
+          [xW, yArch - 0.005, zSweep + 0.105]
+        ]);
+      }
+      chassis.add(this._buildSmoothLoft(wingRings, matPaint, false, 1.0, true));
 
-      cockpit = KK.CockpitBuilder ? KK.CockpitBuilder.buildCockpit(chassis, vehicleId, spec, isLocal, true) : null;
+      const centerPillar = new THREE.Mesh(new THREE.BoxGeometry(0.040, 0.105, 0.095), matPaint);
+      centerPillar.position.set(0, 0.975, -2.065);
+      chassis.add(centerPillar);
+
+      const epShape = new THREE.Shape();
+      epShape.moveTo(-0.12, -0.055);
+      epShape.lineTo( 0.10, -0.055);
+      epShape.lineTo( 0.07,  0.045);
+      epShape.lineTo(-0.11,  0.035);
+      epShape.closePath();
+      const epGeo = new THREE.ExtrudeGeometry(epShape, { depth: 0.024, bevelEnabled: false });
+      epGeo.rotateY(Math.PI / 2);
+      for (const sx of [-1, 1]) {
+        const endP = new THREE.Mesh(epGeo, matPaint);
+        endP.position.set(sx * 0.715 - 0.012, 0.985, -2.09);
+        chassis.add(endP);
+      }
+    }
+
+    // ------------------------------------------------------------------------
+    // 8. SIDE SKIRTS, FLUSH DOOR HANDLES & SCULPTED BODY-COLORED MIRRORS
+    // ------------------------------------------------------------------------
+    for (const sx of [-1, 1]) {
+      const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.068, 1.88), matMatteBlk);
+      skirt.position.set(sx * 0.892, 0.172, 0.02);
+      chassis.add(skirt);
+
+      const dHandle = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.026, 0.145), matBrightChrom);
+      dHandle.position.set(sx * (sideProfileX(-0.28, 0.85, false) + 0.006), 0.785, -0.28);
+      chassis.add(dHandle);
+
+      const mGrp = new THREE.Group();
+      mGrp.position.set(sx * 0.832, 0.902, 0.56);
+      const stalk = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.036, 0.056), matMatteBlk);
+      stalk.position.set(sx * 0.018, -0.028, 0);
+      stalk.rotation.z = sx * 0.34;
+      mGrp.add(stalk);
+
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.080, 14, 10), matPaint);
+      cap.scale.set(1.32, 0.68, 0.86);
+      cap.position.set(sx * 0.098, 0.016, -0.008);
+      mGrp.add(cap);
+
+      chassis.add(mGrp);
+    }
+
+    const floorSpine = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.075, 4.18), matMatteBlk);
+    floorSpine.position.set(0, 0.185, 0.01);
+    chassis.add(floorSpine);
+    const floorMid = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.075, 1.80), matMatteBlk);
+    floorMid.position.set(0, 0.185, 0.02);
+    chassis.add(floorMid);
+
+    cockpit = KK.CockpitBuilder ? KK.CockpitBuilder.buildCockpit(chassis, vehicleId, spec, isLocal, true) : null;
+    if (this._addWheelWellLiners) {
       this._addWheelWellLiners(chassis, spec, matMetal, 0.26, 0.78);
+    }
   }
 
   Object.assign(ctx, {
-    cockpit,
-    btrTurretPivot,
-    btrGunGroup,
-    btrMuzzleFlash,
-    btrMuzzleTip,
-    tankTurretPivot,
-    tankGunPitch,
-    tankBarrelSlide,
-    tankMainFlash,
-    tankCoaxFlash,
-    trackSys,
-    tankDriverHoodMesh,
-    tankUpgVisuals,
-    tankXrayAnim,
-    gradTurretPivot,
-    gradPodPitch,
-    gradFlashMesh,
-    shilkaTurretPivot,
-    shilkaGunPitch,
-    shilkaBarrels,
-    shilkaRadarDish,
-    shilkaFlashes,
-    shilkaXrayAnim,
-    p140SturmGroup,
-    p140ApsFlash,
-    p140XrayAnim,
-    p140RwsPivot,
-    p140RwsGunPitch,
-    p140RwsMuzzleTip,
-    matMainBarrelHot,
-    matAutoBarrelHot,
-    plateText,
-    hlY,
-    hlZ,
-    hlSpread,
-    roundHL
+    cockpit, btrTurretPivot, btrGunGroup, btrMuzzleFlash, btrMuzzleTip,
+    tankTurretPivot, tankGunPitch, tankBarrelSlide, tankMainFlash, tankCoaxFlash,
+    trackSys, tankDriverHoodMesh, tankUpgVisuals, tankXrayAnim, gradTurretPivot,
+    gradPodPitch, gradFlashMesh, shilkaTurretPivot, shilkaGunPitch, shilkaBarrels,
+    shilkaRadarDish, shilkaFlashes, shilkaXrayAnim, p140SturmGroup, p140ApsFlash,
+    p140XrayAnim, p140RwsPivot, p140RwsGunPitch, p140RwsMuzzleTip,
+    matMainBarrelHot, matAutoBarrelHot, plateText, hlY, hlZ, hlSpread, roundHL
   });
 });
-if (KK.CockpitBuilder && KK.CockpitBuilder.registerConfig) KK.CockpitBuilder.registerConfig("gtr_r35", { arch: "jdm",      style: "jdm_sports",     rhd: true,  beltY: 0.87, roofY: 1.32, seatZ: -0.06, yFloor: 0.44, cabW: 1.54, windZ: 0.56, windY: 1.09, windTilt: -0.94, dashDrop: 0.085, dashBack: 0.06, special: "r35_mfd" });
+
+if (KK.CockpitBuilder && KK.CockpitBuilder.registerConfig) {
+  KK.CockpitBuilder.registerConfig("gtr_r35", {
+    arch: "jdm", style: "jdm_sports", rhd: true,
+    beltY: 0.87, roofY: 1.32, seatZ: -0.06, yFloor: 0.44,
+    cabW: 1.54, windZ: 0.56, windY: 1.09, windTilt: -0.94,
+    dashDrop: 0.085, dashBack: 0.06, special: "r35_mfd"
+  });
+}

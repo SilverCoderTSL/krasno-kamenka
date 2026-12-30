@@ -341,7 +341,7 @@ Object.assign(KK.VehicleBuilder, {
       toroferro_v12:  [0,     0.335, -2.508],
       dacia_sandero:  [0,     0.445, -2.069],
       delica:         [0,     0.730, -2.222],
-      gtr_r35:        [0,     0.585, -2.377],
+      gtr_r35:        [0,     0.578, -2.287],
       humvee:         [0,     0.580, -2.504],
       humvee_recon:   [0,     0.580, -2.504],
       humvee_turret:  [0,     0.580, -2.504],
