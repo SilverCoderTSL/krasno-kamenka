@@ -896,6 +896,14 @@ Object.assign(KK.VehicleBuilder, {
         p140XrayAnim.turX.visible = true;
         xrayGroup.add(p140XrayAnim.turX);
       }
+      if (p140XrayAnim.partMats) {
+        const pm = p140XrayAnim.partMats;
+        if (pm.engine)     xrayParts.engine     = pm.engine;
+        if (pm.gearbox)    xrayParts.gearbox    = pm.gearbox;
+        if (pm.radiator)   xrayParts.radiator   = pm.radiator;
+        if (pm.fuel)       xrayParts.fuel       = pm.fuel;
+        if (pm.turretRing) xrayParts.turretRing = pm.turretRing;
+      }
     } else if (spec.isSchreckensfurst) {
       addXPart("engine",      new THREE.BoxGeometry(1.56, 0.62, 1.58), 0, 1.08, 1.88);
       addXPart("radiator",    new THREE.BoxGeometry(1.88, 0.14, 0.88), 0, 1.32, 2.58);
@@ -2630,17 +2638,26 @@ Object.assign(KK.VehicleBuilder, {
               setXCol(xrayParts._brakeList[bi].mat, bCol, bEm);
             }
           }
-          if (xrayParts.engine)      setXCol(xrayParts.engine,      hColor(xh.engine));
-          if (xrayParts.crankshaft)  setXCol(xrayParts.crankshaft,  hColor(xh.crankshaft !== undefined ? xh.crankshaft : xh.engine));
-          if (xrayParts.radiator)    setXCol(xrayParts.radiator,    hColor(xh.radiator));
-          if (xrayParts.intercooler) setXCol(xrayParts.intercooler, hColor(xh.intercooler));
-          if (xrayParts.gearbox)     setXCol(xrayParts.gearbox,     hColor(xh.gearbox));
-          if (xrayParts.transfer)    setXCol(xrayParts.transfer,    hColor(xh.transfer));
-          if (xrayParts.driveshaft)  setXCol(xrayParts.driveshaft,  hColor(xh.driveshaft));
-          if (xrayParts.rearAxle)    setXCol(xrayParts.rearAxle,    hColor(xh.rearAxle !== undefined ? xh.rearAxle : xh.driveshaft));
-          if (xrayParts.tieRods)     setXCol(xrayParts.tieRods,     hColor(xh.tieRods));
-          if (xrayParts.trackL)      setXCol(xrayParts.trackL,      hColor(state.trackL !== undefined ? state.trackL : 100));
-          if (xrayParts.trackR)      setXCol(xrayParts.trackR,      hColor(state.trackR !== undefined ? state.trackR : 100));
+          const modEm = (pct) => { const p = (pct === undefined || pct === null) ? 100 : pct; return p <= 10 ? 0.78 : (p <= 68 ? 0.56 : 0.42); };
+          if (xrayParts.engine)      setXCol(xrayParts.engine,      hColor(xh.engine), modEm(xh.engine));
+          if (xrayParts.crankshaft)  setXCol(xrayParts.crankshaft,  hColor(xh.crankshaft !== undefined ? xh.crankshaft : xh.engine), modEm(xh.crankshaft !== undefined ? xh.crankshaft : xh.engine));
+          if (xrayParts.radiator)    setXCol(xrayParts.radiator,    hColor(xh.radiator), modEm(xh.radiator));
+          if (xrayParts.intercooler) setXCol(xrayParts.intercooler, hColor(xh.intercooler), modEm(xh.intercooler));
+          if (xrayParts.gearbox)     setXCol(xrayParts.gearbox,     hColor(xh.gearbox), modEm(xh.gearbox));
+          if (xrayParts.transfer)    setXCol(xrayParts.transfer,    hColor(xh.transfer), modEm(xh.transfer));
+          if (xrayParts.driveshaft)  setXCol(xrayParts.driveshaft,  hColor(xh.driveshaft), modEm(xh.driveshaft));
+          if (xrayParts.rearAxle)    setXCol(xrayParts.rearAxle,    hColor(xh.rearAxle !== undefined ? xh.rearAxle : xh.driveshaft), modEm(xh.rearAxle !== undefined ? xh.rearAxle : xh.driveshaft));
+          if (xrayParts.tieRods)     setXCol(xrayParts.tieRods,     hColor(xh.tieRods), modEm(xh.tieRods));
+          if (xrayParts.fuel) {
+            const fHp = xh.fuelTank !== undefined ? xh.fuelTank : (xh.engine !== undefined ? xh.engine : 100);
+            setXCol(xrayParts.fuel, hColor(fHp), modEm(fHp));
+          }
+          if (xrayParts.turretRing) {
+            const trHp = (state.tankModules && state.tankModules.turretRing !== undefined) ? state.tankModules.turretRing : 100;
+            setXCol(xrayParts.turretRing, hColor(trHp), modEm(trHp));
+          }
+          if (xrayParts.trackL)      setXCol(xrayParts.trackL,      hColor(state.trackL !== undefined ? state.trackL : 100), modEm(state.trackL));
+          if (xrayParts.trackR)      setXCol(xrayParts.trackR,      hColor(state.trackR !== undefined ? state.trackR : 100), modEm(state.trackR));
           // Universal X-Ray Driver, Shotgun Passenger & Tank Crew (hidden when out of vehicle!)
           const crewColor = (hp) => {
             const v = (hp === undefined || hp === null) ? 100 : hp;

@@ -414,6 +414,7 @@ KK.VehicleBuilder.registerCar("pzkpfw_maus_m", function(ctx) {
 
   p140XrayAnim = {
     xrayRoot, turX, breechX, gunPivotX, rackShells, ramShell, ramRod,
+    partMats: { engine: matXEng, gearbox: matXElec },
     breechBaseZ: -0.72, ramShellBaseZ: -1.18, ramRodBaseZ: -1.88, ramStroke: 1.45
   };
 

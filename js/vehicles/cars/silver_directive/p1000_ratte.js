@@ -498,6 +498,7 @@ KK.VehicleBuilder.registerCar("p1000_ratte", function (ctx) {
 
   const p140XrayAnim = {
     xrayRoot, turX, breechX, gunPivotX, rackShells, ramShell, ramRod,
+    partMats: { engine: matXEng, gearbox: matXElec },
     breechBaseZ: -2.15, ramShellBaseZ: -2.00, ramRodBaseZ: -4.10, ramStroke: 3.05
   };
 

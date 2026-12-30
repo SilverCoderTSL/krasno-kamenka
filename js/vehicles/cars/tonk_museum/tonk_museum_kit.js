@@ -413,8 +413,13 @@
   }
 
   function buildWarThunderXray(tankTurretPivot, tankGunPitch, opts) {
-    const { matXEng, matXTrans, matXRad, matXFuel, matXCrew, matXHelm, matXAmmo } = _getXraySharedMats();
-    // Per-tank dynamic X-Ray materials (recolored live by gunBreech/gunBarrel damage)
+    const _sh = _getXraySharedMats();
+    const { matXCrew, matXHelm, matXAmmo } = _sh;
+    // Per-tank dynamic X-Ray module materials (recolored live by engine/gearbox/radiator/fuel/breech/ring damage!)
+    const matXEng    = _sh.matXEng.clone();
+    const matXTrans  = _sh.matXTrans.clone();
+    const matXRad    = _sh.matXRad.clone();
+    const matXFuel   = _sh.matXFuel.clone();
     const matXBreech = new THREE.MeshStandardMaterial({ color: 0x94a3b8, emissive: 0x334155, emissiveIntensity: 0.45, roughness: 0.38, metalness: 0.72 });
     const matXDrive  = new THREE.MeshStandardMaterial({ color: 0x2de08b, emissive: 0x047857, emissiveIntensity: 0.45, roughness: 0.38, metalness: 0.65 });
 
@@ -528,6 +533,13 @@
       xrayRoot, turX, breechX, gunPivotX, rackShells,
       ramShell: null, ramRod: null,
       breechBaseZ: bZ,
+      partMats: {
+        engine: matXEng,
+        gearbox: matXTrans,
+        radiator: matXRad,
+        fuel: matXFuel,
+        turretRing: matXDrive
+      },
       crewRefs: {
         driver:    { grp: drvGrp, mat: mDrv, roleKey: "crewDriver" },
         gunner:    { grp: gunGrp, mat: mGun, roleKey: "crewGunner" },
