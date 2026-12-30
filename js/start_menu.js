@@ -2687,7 +2687,7 @@ KK.StartMenu = class StartMenu {
     const ownedIds = Object.keys(g.ownedVehicles || {});
     if (!g.ownedVehicles[this.selectedVehicleId]) this.selectedVehicleId = ownedIds[0] || "uaz452";
 
-    if (shell) shell.classList.toggle("sm-shell-wide", this.activeTab === "deploy" && this.deployStep === "map");
+    if (shell) shell.classList.toggle("sm-shell-wide", (this.activeTab === "deploy" && this.deployStep === "map") || this.activeTab === "servers");
 
     const balEl = document.getElementById("sm-header-balance");
     if (balEl) balEl.textContent = "$" + Math.floor(Number(g.money) || 0).toLocaleString();
@@ -2783,40 +2783,75 @@ KK.StartMenu = class StartMenu {
     }
 
     // =========================================================================
-    // TAB 2: PUBLIC SERVER BROWSER (LIVE PUBLIC WORLDS — MAX 10 PLAYERS)
+    // TAB 2: PUBLIC SERVER BROWSER (WIDE DIRECTORY — LIVE PUBLIC WORLDS)
     // =========================================================================
     if (this.activeTab === "servers") {
       const net = g.network;
       const isHosting = !!(net && net.isHost && net.mode === "wss_host");
       const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
       const curName = (net && net.roomName) || this._draftPublicRoomName || `${(net && net.callsign) || "Comrade"}'s Oblast`;
+      const curSearch = this._srvSearch || "";
+      const openOnly = !!this._srvOpenOnly;
+      const curCode = (net && net.roomCode) || "";
+      const rosterCount = (net && net.roster && net.roster.length) || 1;
+      const maxP = (net && net.maxPlayers) || 10;
       body.innerHTML = `
-        <div class="sm-section-card">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
-            <label class="sm-lbl" style="margin:0;">HOST A PUBLIC WORLD (MAX 10 PLAYERS)</label>
-            <a href="servers.html" target="_blank" rel="noopener" class="btn small" style="text-decoration:none;font-size:10px;">↗ STANDALONE PAGE</a>
+        <div class="sm-srv-topgrid">
+          <div class="sm-section-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:7px;">
+              <label class="sm-lbl" style="margin:0;">HOST A PUBLIC WORLD (MAX ${maxP} PLAYERS)</label>
+              ${isHosting ? `<span class="sm-srv-cap">${rosterCount}/${maxP} ONLINE</span>` : `<span class="small muted">P2P RELAY</span>`}
+            </div>
+            <div class="sm-srv-host-row">
+              <input id="sm-pub-room-name" class="sm-input" style="flex:1;min-width:170px;" type="text" maxlength="32" value="${esc(curName)}" placeholder="World name (e.g. Zolotoy Drift Convoy)"
+                oninput="window.__GAME__.startMenu._draftPublicRoomName=this.value;" />
+              ${isHosting ? `
+                <button class="btn small ${net.isPublic ? "accent" : "primary"}" onclick="window.__GAME__.startMenu.toggleHostedPublic()">${net.isPublic ? "🌐 PUBLIC: ON" : "🔒 PRIVATE"}</button>
+                <button class="btn small ${net.roomLocked ? "warn" : ""}" onclick="window.__GAME__.startMenu.toggleHostedLock()">${net.roomLocked ? "🔒 LOCKED" : "🔓 OPEN"}</button>
+              ` : `
+                <button class="btn accent small" style="white-space:nowrap;" onclick="window.__GAME__.startMenu.hostPublicFromServersTab()">🌐 HOST PUBLIC</button>
+              `}
+            </div>
+            <div class="sm-srv-session-bar">
+              ${isHosting ? `
+                <span>Hosting <span class="sm-srv-code-chip">${esc(curCode)}</span> • ${net.isPublic ? "<b style='color:#4ade80;'>Listed Publicly</b>" : "<b style='color:#facc15;'>Invite-Only</b>"}</span>
+                <button class="btn small" style="padding:2px 8px;font-size:10px;" onclick="window.__GAME__.startMenu.copyHostedRoomCode()">📋 COPY CODE</button>
+              ` : `
+                <span>Open your world to the public directory so anyone can join in 1 click without exchanging room codes.</span>
+              `}
+            </div>
           </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <input id="sm-pub-room-name" class="sm-input" style="flex:1;min-width:150px;" type="text" maxlength="32" value="${esc(curName)}" placeholder="World name (e.g. Zolotoy Drift Convoy)"
-              oninput="window.__GAME__.startMenu._draftPublicRoomName=this.value;" />
-            ${isHosting ? `
-              <button class="btn small ${net.isPublic ? "accent" : "primary"}" onclick="window.__GAME__.startMenu.toggleHostedPublic()">${net.isPublic ? "🌐 PUBLIC: ON" : "🔒 PRIVATE"}</button>
-              <button class="btn small ${net.roomLocked ? "warn" : ""}" onclick="window.__GAME__.startMenu.toggleHostedLock()">${net.roomLocked ? "🔒 LOCKED" : "🔓 OPEN"}</button>
-            ` : `
-              <button class="btn accent small" style="white-space:nowrap;" onclick="window.__GAME__.startMenu.hostPublicFromServersTab()">🌐 HOST PUBLIC</button>
-            `}
-          </div>
-          <div class="small muted" style="margin-top:6px;">
-            ${isHosting
-              ? `Hosting <b style="color:#4ade80;">${esc(net.roomCode)}</b> (${(net.roster && net.roster.length) || 1}/${net.maxPlayers || 10} players) • ${net.isPublic ? "Visible in Public Browser" : "Private (invite code only)"}`
-              : "Make your world Public so other players can join in 1 click without sharing room codes. Cap: 10 players."}
+
+          <div class="sm-section-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:7px;">
+              <label class="sm-lbl" style="margin:0;">DIRECT JOIN BY ROOM CODE</label>
+              <a href="servers.html" target="_blank" rel="noopener" class="btn small" style="text-decoration:none;font-size:10px;padding:2px 8px;">↗ STANDALONE</a>
+            </div>
+            <div class="sm-srv-host-row">
+              <input id="sm-srv-join-code" class="sm-input" style="flex:1;min-width:120px;text-transform:uppercase;font-family:var(--kk-mono);" type="text" maxlength="16" value="${esc(this._draftJoinCode || "")}" placeholder="e.g. KK-A1B2"
+                oninput="window.__GAME__.startMenu._draftJoinCode=this.value.toUpperCase();"
+                onkeydown="if(event.key==='Enter')window.__GAME__.startMenu.joinCodeFromServersTab();" />
+              <button class="btn primary small" style="white-space:nowrap;" onclick="window.__GAME__.startMenu.joinCodeFromServersTab()">⚡ JOIN CODE</button>
+            </div>
+            <div class="sm-srv-session-bar">
+              <span>${net && net.mode !== "offline"
+                ? `Active Session: <b style="color:#4ade80;">${net.isHost ? "HOSTING" : "JOINED"} ${esc(curCode)}</b>`
+                : `Current Mode: <b style="color:#f59e0b;">SOLO SANDBOX</b>`}</span>
+            </div>
           </div>
         </div>
 
         <div class="sm-section-card" style="margin-top:10px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-            <label class="sm-lbl" style="margin:0;">LIVE PUBLIC WORLDS <span id="sm-srv-status" style="color:#38bdf8;font-weight:700;"></span></label>
-            <button class="btn small" onclick="window.__GAME__.startMenu.refreshPublicServers()">↻ REFRESH</button>
+          <div class="sm-srv-toolbar">
+            <div>
+              <label class="sm-lbl" style="margin:0;">LIVE PUBLIC WORLDS <span id="sm-srv-status" style="color:#38bdf8;font-weight:800;"></span></label>
+            </div>
+            <div class="sm-srv-filter-bar">
+              <input id="sm-srv-search" class="sm-input" style="max-width:220px;padding:5px 9px;font-size:11.5px;" type="text" value="${esc(curSearch)}" placeholder="Filter world, host, or code..."
+                oninput="window.__GAME__.startMenu.setServerFilter(this.value)" />
+              <button id="sm-srv-open-btn" class="btn small ${openOnly ? "accent" : ""}" onclick="window.__GAME__.startMenu.toggleServerOpenOnly()" title="Show only open worlds with free slots">${openOnly ? "✓ OPEN ONLY" : "OPEN ONLY"}</button>
+              <button class="btn small" onclick="window.__GAME__.startMenu.refreshPublicServers()">↻ REFRESH</button>
+            </div>
           </div>
           <div id="sm-srv-list" class="sm-srv-list">
             <div class="sm-srv-empty">Scanning online relays for public worlds...</div>
@@ -3153,6 +3188,43 @@ KK.StartMenu = class StartMenu {
     this.renderTab();
   }
 
+  copyHostedRoomCode() {
+    const g = this.game;
+    const code = g && g.network && g.network.roomCode;
+    if (!code) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(code).catch(() => {});
+    }
+    if (g.ui) g.ui.toast(`📋 Copied room code ${code} to clipboard!`);
+  }
+
+  joinCodeFromServersTab() {
+    const g = this.game;
+    const inp = document.getElementById("sm-srv-join-code");
+    const code = (inp ? inp.value : (this._draftJoinCode || "")).trim().toUpperCase();
+    if (!code) {
+      if (g && g.ui) g.ui.toast("Enter a room code (e.g. KK-A1B2) first!", true);
+      return;
+    }
+    this._draftJoinCode = code;
+    this.joinPublicServer(code);
+  }
+
+  setServerFilter(val) {
+    this._srvSearch = String(val || "");
+    this._renderServerList();
+  }
+
+  toggleServerOpenOnly() {
+    this._srvOpenOnly = !this._srvOpenOnly;
+    const btn = document.getElementById("sm-srv-open-btn");
+    if (btn) {
+      btn.classList.toggle("accent", this._srvOpenOnly);
+      btn.textContent = this._srvOpenOnly ? "✓ OPEN ONLY" : "OPEN ONLY";
+    }
+    this._renderServerList();
+  }
+
   joinPublicServer(roomCode) {
     const g = this.game;
     if (!g.network || !roomCode) return;
@@ -3166,19 +3238,31 @@ KK.StartMenu = class StartMenu {
     const statusEl = document.getElementById("sm-srv-status");
     if (!listEl) return;
     const browser = this._serverBrowser;
-    const rooms = browser ? browser.getRooms() : [];
+    const allRooms = browser ? browser.getRooms() : [];
     const st = browser ? browser.getStatus() : { onlineBrokers: 0, connectingBrokers: 0, totalBrokers: 3 };
+    const q = (this._srvSearch || "").trim().toLowerCase();
+    const openOnly = !!this._srvOpenOnly;
+    const rooms = allRooms.filter((r) => {
+      if (openOnly && (r.locked || r.players >= r.max)) return false;
+      if (q) {
+        const hay = `${r.name || ""} ${r.host || ""} ${r.code || ""} ${r.weather || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
     if (statusEl) {
       statusEl.textContent = st.onlineBrokers > 0
-        ? `(${rooms.length} LIVE • ${st.onlineBrokers}/${st.totalBrokers} RELAYS)`
+        ? `(${rooms.length}${rooms.length !== allRooms.length ? "/" + allRooms.length : ""} LIVE • ${st.onlineBrokers}/${st.totalBrokers} RELAYS)`
         : (st.connectingBrokers > 0 ? "(SCANNING...)" : "(RELAYS OFFLINE)");
     }
     if (rooms.length === 0) {
-      listEl.innerHTML = `<div class="sm-srv-empty">
-        ${st.connectingBrokers > 0 && st.onlineBrokers === 0
+      const msg = allRooms.length > 0
+        ? "No public worlds match your current filter. Clear the search or disable <b>OPEN ONLY</b>."
+        : (st.connectingBrokers > 0 && st.onlineBrokers === 0
           ? "Connecting to online relays..."
-          : "No public worlds online right now. Click <b>🌐 HOST PUBLIC</b> above to open one (up to 10 players)!"}
-      </div>`;
+          : "No public worlds online right now. Click <b>🌐 HOST PUBLIC</b> above to open one (up to 10 players)!");
+      listEl.innerHTML = `<div class="sm-srv-empty">${msg}</div>`;
       return;
     }
     const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
@@ -3187,29 +3271,61 @@ KK.StartMenu = class StartMenu {
       const mm = Math.floor(((t || 0) - Math.floor(t || 0)) * 60);
       return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
     };
+    const wxIcon = (w) => {
+      const s = String(w || "clear").toLowerCase();
+      if (s.includes("storm")) return "⛈";
+      if (s.includes("rain")) return "🌧";
+      if (s.includes("snow") || s.includes("blizz")) return "❄";
+      if (s.includes("fog")) return "🌫";
+      return "☀";
+    };
     const myCode = (this.game && this.game.network && this.game.network.roomCode) || "";
     listEl.innerHTML = rooms.map((r) => {
-      const isFull = r.players >= r.max;
-      const isMine = myCode && myCode === r.code;
-      const capCls = r.locked ? "locked" : (isFull ? "full" : "");
-      let actionHtml = `<button class="btn primary small" onclick="window.__GAME__.startMenu.joinPublicServer('${esc(r.code)}')">JOIN</button>`;
-      if (isMine) actionHtml = `<span class="sm-srv-cap">JOINED</span>`;
+      const maxP = Math.max(1, r.max || 10);
+      const curP = Math.max(0, r.players || 0);
+      const pct = Math.min(100, Math.round((curP / maxP) * 100));
+      const isFull = curP >= maxP;
+      const isMine = !!(myCode && myCode === r.code);
+      const cardCls = isMine ? "is-mine" : (r.locked ? "is-locked" : (isFull ? "is-full" : ""));
+      const dotCls = r.locked ? "locked" : (isFull ? "full" : "");
+      const barCls = isFull ? "full" : (pct >= 75 ? "warn" : "");
+      const statusTxt = isMine ? "YOUR WORLD" : (r.locked ? "LOCKED" : (isFull ? "FULL" : "OPEN"));
+      const wx = String(r.weather || "CLEAR").toUpperCase();
+      let actionHtml = `<button class="btn primary small" style="padding:5px 13px;" onclick="window.__GAME__.startMenu.joinPublicServer('${esc(r.code)}')">JOIN WORLD</button>`;
+      if (isMine) actionHtml = `<span class="sm-srv-cap">✓ JOINED</span>`;
       else if (r.locked) actionHtml = `<button class="btn small" disabled>🔒 LOCKED</button>`;
       else if (isFull) actionHtml = `<button class="btn small" disabled>FULL</button>`;
       return `
-        <div class="sm-srv-card">
-          <div class="sm-srv-info">
-            <div class="sm-srv-title">${esc(r.name)}</div>
-            <div class="sm-srv-meta">
-              <span>HOST: ${esc(r.host)}</span>
-              <span>•</span>
-              <span>${esc(r.code)}</span>
-              <span>•</span>
-              <span>${fmtTime(r.time)} ${esc(r.weather.toUpperCase())}</span>
+        <div class="sm-srv-card ${cardCls}">
+          <div class="sm-srv-card-head">
+            <div class="sm-srv-title-wrap">
+              <span class="sm-srv-dot ${dotCls}"></span>
+              <div class="sm-srv-title" title="${esc(r.name)}">${esc(r.name)}</div>
+            </div>
+            <span class="sm-srv-code-chip">${esc(r.code)}</span>
+          </div>
+          <div class="sm-srv-meta-grid">
+            <div class="sm-srv-stat">
+              <span class="sm-srv-stat-k">HOST</span>
+              <span class="sm-srv-stat-v">${esc(r.host || "Unknown")}</span>
+            </div>
+            <div class="sm-srv-stat">
+              <span class="sm-srv-stat-k">OBLAST TIME</span>
+              <span class="sm-srv-stat-v">${fmtTime(r.time)} ${wxIcon(wx)} ${esc(wx)}</span>
+            </div>
+            <div class="sm-srv-stat">
+              <span class="sm-srv-stat-k">ACCESS</span>
+              <span class="sm-srv-stat-v" style="color:${isMine ? "#38bdf8" : (r.locked ? "#facc15" : (isFull ? "#f87171" : "#4ade80"))};">${statusTxt}</span>
             </div>
           </div>
-          <div class="sm-srv-right">
-            <span class="sm-srv-cap ${capCls}">${r.players}/${r.max}</span>
+          <div class="sm-srv-card-foot">
+            <div class="sm-srv-cap-wrap">
+              <div class="sm-srv-cap-row">
+                <span>PLAYERS</span>
+                <span>${curP} / ${maxP}</span>
+              </div>
+              <div class="sm-srv-cap-bar"><div class="sm-srv-cap-fill ${barCls}" style="width:${pct}%;"></div></div>
+            </div>
             ${actionHtml}
           </div>
         </div>`;

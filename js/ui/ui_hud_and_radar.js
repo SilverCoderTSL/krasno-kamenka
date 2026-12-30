@@ -561,6 +561,21 @@ Object.assign(KK.UIManager.prototype, {
       const e = getEl(id);
       if (e) e.classList.toggle(cls, b);
     };
+    const updateWpDock = (ox, oz, headingDeg) => {
+      if (game.waypoint) {
+        const dx = game.waypoint.x - ox, dz = game.waypoint.z - oz;
+        const distM = Math.hypot(dx, dz);
+        const bearing = (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360;
+        const relDeg = ((bearing - headingDeg + 540) % 360) - 180;
+        setTxt("hud-wp-label", game.waypoint.label || "WAYPOINT");
+        setTxt("hud-wp-dist", distM < 1000 ? `${Math.round(distM)} m` : `${(distM / 1000).toFixed(2)} km`);
+        setTxt("hud-wp-hdg", `HDG ${String(Math.round(bearing) % 360).padStart(3, "0")}°`);
+        setStyle("hud-wp-arrow", "transform", `rotate(${Math.round(relDeg)}deg)`);
+        setCls("hud-waypoint", "hidden", false);
+      } else {
+        setCls("hud-waypoint", "hidden", true);
+      }
+    };
 
     const engOverall = KK.getEngineOverallHealth(vs);
     const activePlane = game.planes ? game.planes.activePlane : null;
@@ -722,14 +737,8 @@ Object.assign(KK.UIManager.prototype, {
       const fltCs = (game.network && game.network.callsign) || (this._cachedFallbackCallsign !== undefined ? this._cachedFallbackCallsign : (this._cachedFallbackCallsign = (localStorage.getItem("kk_callsign") || "DRIVER")));
       setTxt("hud-account-pill", "👤 " + fltCs);
       setCls("hud-cargo-box", "hidden", true);
-      if (game.waypoint) {
-        const dx = game.waypoint.x - activePlane.gx, dz = game.waypoint.z - activePlane.gz;
-        const bearing = (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360;
-        setTxt("hud-waypoint", `GPS: ${game.waypoint.label} — ${(Math.hypot(dx, dz) / 1000).toFixed(2)} km (HDG ${Math.round(bearing)}°)`);
-        setCls("hud-waypoint", "hidden", false);
-      } else {
-        setCls("hud-waypoint", "hidden", true);
-      }
+      const planeHdgDeg = (Math.atan2(Math.sin(activePlane.yaw), -Math.cos(activePlane.yaw)) * 180 / Math.PI + 360) % 360;
+      updateWpDock(activePlane.gx, activePlane.gz, planeHdgDeg);
       const fltWarns = [];
       if ((activePlane.fireLevel || 0) > 0.05) fltWarns.push("🔥 ENGINE FIRE! CUT THROTTLE [S] & DIVE TO EXTINGUISH!");
       if ((activePlane.overspeedSec || 0) > 0.25) fltWarns.push("⚠ OVERSPEED — REDUCE THROTTLE! WING FLUTTER!");
@@ -892,14 +901,8 @@ Object.assign(KK.UIManager.prototype, {
       const boatCs = (game.network && game.network.callsign) || (this._cachedFallbackCallsign !== undefined ? this._cachedFallbackCallsign : (this._cachedFallbackCallsign = (localStorage.getItem("kk_callsign") || "DRIVER")));
       setTxt("hud-account-pill", "👤 " + boatCs);
       setCls("hud-cargo-box", "hidden", true);
-      if (game.waypoint) {
-        const dx = game.waypoint.x - activeBoat.gx, dz = game.waypoint.z - activeBoat.gz;
-        const bearing = (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360;
-        setTxt("hud-waypoint", `GPS: ${game.waypoint.label} — ${(Math.hypot(dx, dz) / 1000).toFixed(2)} km (HDG ${Math.round(bearing)}°)`);
-        setCls("hud-waypoint", "hidden", false);
-      } else {
-        setCls("hud-waypoint", "hidden", true);
-      }
+      const boatHdgDeg = (Math.atan2(Math.sin(activeBoat.yaw), -Math.cos(activeBoat.yaw)) * 180 / Math.PI + 360) % 360;
+      updateWpDock(activeBoat.gx, activeBoat.gz, boatHdgDeg);
       const navWarns = [];
       if (activeBoat.sinking || activeBoat.sunk) navWarns.push("🆘 SINKING — [SPACE] ABANDON");
       else {
@@ -1020,17 +1023,16 @@ Object.assign(KK.UIManager.prototype, {
       setCls("hud-cargo-box", "hidden", true);
     }
 
-    if (game.waypoint) {
-      const dx = game.waypoint.x - v.pos.x, dz = game.waypoint.z - v.pos.z;
-      const bearing = (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360;
-      setTxt("hud-waypoint", `GPS: ${game.waypoint.label} — ${(Math.hypot(dx, dz) / 1000).toFixed(2)} km (HDG ${Math.round(bearing)}°)`);
-      setCls("hud-waypoint", "hidden", false);
-    } else {
-      setCls("hud-waypoint", "hidden", true);
-    }
-
     const focusGx = game.onFoot && game.playerFoot ? game.playerFoot.x : v.pos.x;
     const focusGz = game.onFoot && game.playerFoot ? game.playerFoot.z : v.pos.z;
+    let groundHdgDeg = 0;
+    if (game.onFoot && game.playerFoot) {
+      groundHdgDeg = (Math.atan2(Math.sin(game.playerFoot.yaw), -Math.cos(game.playerFoot.yaw)) * 180 / Math.PI + 360) % 360;
+    } else if (v && v.quat) {
+      const fwd = this._tmpFwd.set(0, 0, 1).applyQuaternion(v.quat);
+      groundHdgDeg = (Math.atan2(fwd.x, -fwd.z) * 180 / Math.PI + 360) % 360;
+    }
+    updateWpDock(focusGx, focusGz, groundHdgDeg);
     this._updateSharedHudSystems(game, getEl, setTxt, setHtml, setCls, focusGx, focusGz);
     this.drawCompassAndRadar(game);
 

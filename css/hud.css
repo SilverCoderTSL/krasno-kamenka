@@ -174,16 +174,96 @@ body.hud-clean #hud-flight:hover {
   height: auto;
   backdrop-filter: none;
 }
-#hud-waypoint {
-  background: rgba(8, 28, 38, 0.88);
-  border: 1px solid rgba(56, 189, 248, 0.55);
-  color: #bae6fd;
-  padding: 4px 14px;
-  border-radius: var(--kk-radius-pill);
+#hud-waypoint.radar-gps-dock {
+  width: 156px;
+  background: rgba(6, 18, 28, 0.90);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-top: 2px solid #38bdf8;
+  border-radius: 8px;
+  padding: 5px 7px 5px 7px;
+  color: #e0f2fe;
   font-family: var(--kk-mono);
-  font-size: 11.5px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(125, 211, 252, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  cursor: default;
+  margin-top: 1px;
+}
+#hud-waypoint.radar-gps-dock.hidden {
+  display: none !important;
+}
+.rgps-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.rgps-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  font-size: 10px;
+  line-height: 1;
+  color: #38bdf8;
+  text-shadow: 0 0 8px rgba(56, 189, 248, 0.85);
+  transition: transform 0.12s linear;
+}
+.rgps-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 10px;
+  font-weight: 800;
+  color: #f0f9ff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: 0.2px;
+}
+.rgps-clear {
+  flex-shrink: 0;
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 3px;
+  background: rgba(15, 23, 42, 0.72);
+  color: #94a3b8;
+  font-size: 9px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+.rgps-clear:hover {
+  color: #fda4af;
+  border-color: rgba(244, 63, 94, 0.65);
+  background: rgba(136, 19, 55, 0.45);
+}
+.rgps-bottom {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 2px;
+  border-top: 1px solid rgba(56, 189, 248, 0.18);
+}
+.rgps-dist {
+  font-size: 11px;
+  font-weight: 900;
+  color: #38bdf8;
+  letter-spacing: 0.3px;
+}
+.rgps-hdg {
+  font-size: 9.5px;
   font-weight: 700;
-  box-shadow: var(--kk-shadow-sm);
+  color: #94a3b8;
+  letter-spacing: 0.4px;
 }
 #hud-warnings {
   color: #fda4af;

@@ -285,7 +285,6 @@
 
     <div class="hud-top-center">
       <canvas id="compass-canvas" width="440" height="44"></canvas>
-      <div id="hud-waypoint" class="hidden">GPS: --</div>
       <div id="hud-warnings"></div>
       <div id="sea-threat-banner" class="sea-threat-banner hidden"></div>
       <div id="cryptid-alert" class="cryptid-alert hidden"></div>
@@ -346,10 +345,21 @@
     </div>
   </div>
 
-  <!-- ROTATING ADAPTIVE LOCAL RADAR -->
+  <!-- ROTATING ADAPTIVE LOCAL RADAR + INTEGRATED GPS NAV DOCK -->
   <div id="mini-radar-wrap" onclick="window.__GAME__.ui.openModal('map')" title="Click to open full 200km GPS Map [M]">
     <canvas id="mini-radar-canvas" width="142" height="142"></canvas>
     <div id="mini-radar-caption" class="radar-caption">1.6KM RADAR [M]</div>
+    <div id="hud-waypoint" class="radar-gps-dock hidden" onclick="event.stopPropagation();" title="Active GPS Waypoint — click radar to open Map [M]">
+      <div class="rgps-top">
+        <span id="hud-wp-arrow" class="rgps-arrow">▲</span>
+        <span id="hud-wp-label" class="rgps-label">--</span>
+        <button type="button" class="rgps-clear" title="Clear GPS Waypoint" onclick="event.stopPropagation(); if(window.__GAME__){window.__GAME__.waypoint=null;}">✕</button>
+      </div>
+      <div class="rgps-bottom">
+        <span id="hud-wp-dist" class="rgps-dist">0.00 km</span>
+        <span id="hud-wp-hdg" class="rgps-hdg">HDG 000°</span>
+      </div>
+    </div>
   </div>
 
   <div id="toast-banner" class="toast-banner"></div>
@@ -780,7 +790,7 @@
   <!-- ========================================================================
        GAME MODULES (Loaded in dependency layers via js/manifest.js)
        ======================================================================== -->
-  <script src="js/manifest.js?v=32.69.26"></script>
+  <script src="js/manifest.js?v=32.69.27"></script>
 
 </body>
 </html>

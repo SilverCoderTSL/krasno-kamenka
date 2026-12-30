@@ -22,7 +22,6 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0f14; c
   max-width: min(440px, 34vw);
   height: auto;
 }
-#hud-waypoint { background: rgba(8, 35, 42, 0.85); border: 1px solid #00f5d4; color: #80ffea; padding: 4px 14px; border-radius: 20px; font-family: monospace; font-size: 12.5px; font-weight: 700; }
 #hud-warnings { color: #ff5c77; font-family: monospace; font-weight: 800; font-size: 13px; text-shadow: 0 1px 4px #000; letter-spacing: 0.4px; }
 
 #mini-radar-wrap {
