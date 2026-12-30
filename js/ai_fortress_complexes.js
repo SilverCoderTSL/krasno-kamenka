@@ -585,7 +585,7 @@
       }
 
       const now = performance.now() * 0.001;
-      if (fnd && !this.vaultUnlocked && (now - (this._lastDamageAt || 0)) >= 45.0) {
+      if (fnd && !this.vaultUnlocked && (now - (this._lastDamageAt || 0)) >= 300.0) {
         this._repairCheckCd -= stepDt;
         if (this._repairCheckCd <= 0 && this.repairDrones.length < 2) {
           this._repairCheckCd = 16.0;
