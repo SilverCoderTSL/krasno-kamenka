@@ -1891,7 +1891,7 @@ KK.HousingDistrict = class HousingDistrict {
             const dropY = (game.world && game.world.getTerrainInfo) ? game.world.getTerrainInfo(drop.x, drop.z, false).height : this.baseH;
             v.pos.set(drop.x, dropY + 0.8, drop.z);
             if (v.vel) v.vel.set(0, 0, 0);
-            v.yaw = drop.yaw; v.angVel = 0;
+            v.yaw = drop.yaw; if (v.angVel && v.angVel.set) v.angVel.set(0, 0, 0);
             if (game.audio && game.audio.playDogBark) game.audio.playDogBark(true);
             if (game.ui && game.ui.toast) {
               game.ui.toast(`🐕🚔 SHIBA TACTICAL TOW! Armor relocated to Mainland Gate${fine > 0 ? ` (−₽${fine.toLocaleString()} Illegal Armor Parking)` : ""}!`, true);

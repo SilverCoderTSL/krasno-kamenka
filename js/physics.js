@@ -1889,6 +1889,7 @@ KK.VehiclePhysics = class VehiclePhysics {
       }
     }
 
+    if (!this.angVel || !this.angVel.addScaledVector) this.angVel = new THREE.Vector3(0, 0, 0);
     this.angVel.addScaledVector(worldAngAccel, dt);
     this.lastGroundedWheels = groundedWheels;
     if (groundedWheels > 0) {

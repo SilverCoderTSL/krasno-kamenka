@@ -82,7 +82,7 @@ Object.assign(KK.Game.prototype, {
           this.vehicle.pos.set(drop.x, dropY + 0.8, drop.z);
           this.vehicle.vel.set(0, 0, 0);
           this.vehicle.yaw = drop.yaw;
-          this.vehicle.angVel = 0;
+          if (this.vehicle.angVel && this.vehicle.angVel.set) this.vehicle.angVel.set(0, 0, 0);
           if (this.onFoot && this.playerFoot) {
             this.playerFoot.x = drop.x - 4.5;
             this.playerFoot.z = drop.z + 3.5;
