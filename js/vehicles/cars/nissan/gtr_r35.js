@@ -366,7 +366,8 @@ KK.VehicleBuilder.registerCar("gtr_r35", function(ctx) {
         chassis.add(this._buildSmoothLoft(tunnelRings, matInteriorDk, sx < 0, 1.0, false));
 
         // Inner wheel-well backing wall strictly at xIn = gtrHW(az) - 0.34
-        const wellBack = new THREE.Mesh(new THREE.CircleGeometry(ARCH_R + 0.005, 24), matInteriorDk);
+        // Upper half-disc only (thetaStart 0, length PI) so nothing hangs below the arch line
+        const wellBack = new THREE.Mesh(new THREE.CircleGeometry(ARCH_R + 0.005, 24, 0, Math.PI), matInteriorDk);
         wellBack.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2;
         wellBack.position.set(sx * (gtrHW(az) - 0.34), 0.335, az);
         chassis.add(wellBack);
@@ -1333,9 +1334,7 @@ KK.VehicleBuilder.registerCar("gtr_r35", function(ctx) {
     chassis.add(floorMid);
 
     cockpit = KK.CockpitBuilder ? KK.CockpitBuilder.buildCockpit(chassis, vehicleId, spec, isLocal, true) : null;
-    if (this._addWheelWellLiners) {
-      this._addWheelWellLiners(chassis, spec, matMetal, 0.26, 0.78);
-    }
+    // No _addWheelWellLiners here: bespoke lofted tunnels above already enclose the wells.
   }
 
   Object.assign(ctx, {
