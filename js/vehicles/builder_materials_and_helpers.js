@@ -1326,21 +1326,15 @@ Object.assign(KK.VehicleBuilder, {
         tips.push({ x: ex, y: exY, z: exZ - 0.20, dir: "rear" });
       }
     } else if (vehicleId === "gtr_r35") {
-      // Quad Wide-Bore Blue-Burnt Titanium NISMO Exhaust Tips tucked cleanly into rear carbon diffuser!
-      const matTiBlue = new THREE.MeshStandardMaterial({ color: 0x5c8ae6, emissive: 0x161230, roughness: 0.22, metalness: 0.90 });
-      const matBoreIn = new THREE.MeshBasicMaterial({ color: 0x090b0e });
-      for (const sx of [-1, 1]) {
-        for (const ox of [0.56, 0.715]) {
-          const tx = sx * ox, ty = 0.305, tz = -2.24;
-          const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.066, 0.22, 14), matTip);
-          barrel.rotation.x = Math.PI / 2; barrel.position.set(tx, ty, tz); chassis.add(barrel);
-          const blueLip = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.011, 8, 16), matTiBlue);
-          blueLip.position.set(tx, ty, tz - 0.11); chassis.add(blueLip);
-          const bore = new THREE.Mesh(new THREE.CircleGeometry(0.052, 12), matBoreIn);
-          bore.rotation.y = Math.PI; bore.position.set(tx, ty, tz - 0.106); chassis.add(bore);
-          tips.push({ x: tx, y: ty, z: tz - 0.19, dir: "rear" });
-        }
-      }
+      // Gen 3 v16 model builds its own quad tips in gtr_r35.js (x ±0.505/±0.635, y 0.305,
+      // toed out sx*-0.14 rad on rearCurveZ). Only emit backfire/flame origins here,
+      // 8 cm past each modelled lip along the toed-out pipe axis.
+      tips.push(
+        { x: -0.652, y: 0.305, z: -2.362, dir: "rear" },
+        { x: -0.522, y: 0.305, z: -2.403, dir: "rear" },
+        { x:  0.522, y: 0.305, z: -2.403, dir: "rear" },
+        { x:  0.652, y: 0.305, z: -2.362, dir: "rear" }
+      );
     } else if (vehicleId === "gr_gt") {
       // Quad Large-Bore Polished Circular Exhausts in Twin Rear Diffuser Arches!
       const matChromeTip = new THREE.MeshStandardMaterial({ color: 0xdce4ee, roughness: 0.16, metalness: 0.92 });
